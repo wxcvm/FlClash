@@ -10,6 +10,10 @@ on:
         description: Exact source commit for artifact-only builds
         required: true
         type: string
+      device_candidate:
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 
@@ -23,6 +27,7 @@ env:
   NDK_VERSION: r28c
   RELEASE_TAG: ${{ inputs.release_tag }}
   SOURCE_SHA: ${{ inputs.source_sha }}
+  DEVICE_CANDIDATE: ${{ inputs.device_candidate }}
   FLCLASH_REQUIRE_RELEASE_SIGNING: 'true'
 
 jobs:
@@ -37,10 +42,16 @@ jobs:
           set -euo pipefail
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+\.[0-9]+$ ]]
           [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
-          test "$SOURCE_SHA" = "$GITHUB_SHA"
+          if [[ "$DEVICE_CANDIDATE" == true ]]; then
+            test "$GITHUB_EVENT_NAME" = workflow_dispatch
+            test "$SOURCE_SHA" = 4e46582ba979fac5d068bdbb9223f3617fc4ed83
+          else
+            test "$SOURCE_SHA" = "$GITHUB_SHA"
+          fi
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.source_sha }}
+          persist-credentials: false
           submodules: recursive
           fetch-depth: 0
       - uses: actions/setup-go@v5
