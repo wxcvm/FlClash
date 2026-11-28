@@ -543,6 +543,21 @@ void main() {
   });
 
   group('SetupAction', () {
+    test('failed initialization is not a newer explicit stop intent', () async {
+      final container = ProviderContainer(
+        overrides: [
+          initProvider.overrideWithBuild((_, _) => true),
+          commonActionProvider.overrideWith(_RaceCommonAction.new),
+          setupActionProvider.overrideWith(_FailingInitialization.new),
+        ],
+      );
+      addTearDown(container.dispose);
+      final action = container.read(setupActionProvider.notifier);
+      final revision = action.runIntentRevision;
+      expect(await action.setRunning(true, initialize: true), isFalse);
+      expect(action.runIntentRevision, revision);
+      expect(container.read(isStartProvider), isFalse);
+    });
     group('rapid status changes', () {
       test('updates runtime and traffic while core start is pending', () async {
         final startCompleter = Completer<bool>();
@@ -631,10 +646,12 @@ void main() {
         action.startCompleter = startCompleter;
 
         final startFuture = action.setRunning(true);
+        final startIntent = action.runIntentRevision;
         await Future<void>.delayed(Duration.zero);
         expect(action.transitions, [true]);
 
         final stopFuture = action.setRunning(false);
+        expect(action.runIntentRevision, greaterThan(startIntent));
         expect(container.read(runTimeProvider), isNull);
 
         startCompleter.complete(true);
@@ -1096,6 +1113,15 @@ class _InitializingSetupAction extends _RaceSetupAction {
     await preloadInvoke?.call();
     return true;
   }
+}
+
+class _FailingInitialization extends _RaceSetupAction {
+  @override
+  Future<bool> applyProfile({
+    bool silence = false,
+    bool force = false,
+    Future<void> Function()? preloadInvoke,
+  }) async => false;
 }
 
 class _RaceCommonAction extends CommonAction {

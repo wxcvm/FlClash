@@ -196,18 +196,31 @@ class Bootstrap {
   }
 
   Future<void> _restoreUpdateRun(WindowsUpdateResume resume) async {
+    final setup = _container.read(setupActionProvider.notifier);
+    var expectedIntent = setup.runIntentRevision;
+    var nativeStoppedByUser = false;
+    var nativeActivated = false;
+    final nativeExit = nativeCoreRuntime.exits.listen((event) {
+      if (nativeActivated && event.expected) nativeStoppedByUser = true;
+    });
+    bool superseded() =>
+        nativeStoppedByUser || setup.runIntentRevision != expectedIntent;
     try {
-      final setup = _container.read(setupActionProvider.notifier);
       globalState.needInitStatus = false;
       final native = resume.manifest['nativeCore'];
       if (resume.running && native is Map<String, dynamic>) {
         await setup.applyProfile(force: true);
+        if (superseded()) {
+          await resume.report('cancelled');
+          return;
+        }
         final spec = NativeCoreSpec(
           kind: NativeCoreKind.values.byName(native['kind'] as String),
           executable: native['executable'] as String,
           configPath: native['configPath'] as String,
         );
         await nativeCoreHandoff.activate(spec);
+        nativeActivated = true;
         final endpoint = await detectNativeHttpEndpoint(spec);
         final tun = await detectNativeTunConfiguration(spec);
         if (endpoint == null && tun == null)
@@ -223,12 +236,23 @@ class Bootstrap {
         final verified =
             routeReady &&
             await verifyUpdateEndpoints(proxyPort: endpoint?.port);
+        if (superseded()) {
+          await resume.report('cancelled');
+          return;
+        }
         if (!verified || !nativeCoreRuntime.isRunning)
           throw StateError('Native reconnect verification failed');
         await resume.report('connected');
         return;
       }
-      if (!await setup.setRunning(resume.running, initialize: true)) {
+      final restoring = setup.setRunning(resume.running, initialize: true);
+      expectedIntent = setup.runIntentRevision;
+      final restored = await restoring;
+      if (superseded()) {
+        await resume.report('cancelled');
+        return;
+      }
+      if (!restored) {
         throw StateError('Update run intent could not be restored');
       }
       if (!resume.running) {
@@ -239,7 +263,7 @@ class Bootstrap {
       await core.checkNetworkHealth();
       final deadline = DateTime.now().add(const Duration(seconds: 28));
       while (DateTime.now().isBefore(deadline)) {
-        if (!_container.read(isStartProvider)) {
+        if (superseded() || !_container.read(isStartProvider)) {
           await resume.report('cancelled');
           return;
         }
@@ -255,7 +279,7 @@ class Bootstrap {
               (routeState == 'samples-covered' ||
                   routeState == 'policy-managed');
           if (!tun || (tunPresent && await verifyUpdateEndpoints())) {
-            await resume.report('connected');
+            await resume.report(superseded() ? 'cancelled' : 'connected');
             return;
           }
         }
@@ -264,6 +288,10 @@ class Bootstrap {
       }
       throw StateError('Update connectivity verification failed');
     } catch (error) {
+      if (superseded()) {
+        await resume.report('cancelled');
+        return;
+      }
       commonPrint.log(
         'Update reconnect validation failed: ${compactError(error)}',
         logLevel: LogLevel.warning,
@@ -273,6 +301,8 @@ class Bootstrap {
       } finally {
         await _container.read(systemActionProvider.notifier).handleExit();
       }
+    } finally {
+      await nativeExit.cancel();
     }
   }
 

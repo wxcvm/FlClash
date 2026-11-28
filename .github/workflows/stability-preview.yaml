@@ -50,6 +50,15 @@ jobs:
           path: normalized-source.patch
       - name: Require committed generated and formatted sources
         run: test ! -s normalized-source.patch
+      - name: Analyze and run stability regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp pubspec.yaml "$RUNNER_TEMP/pubspec-tests.yaml"
+          trap 'cp "$RUNNER_TEMP/pubspec-tests.yaml" pubspec.yaml' EXIT
+          sed -i 's/build_assets: true/build_assets: false/g' pubspec.yaml
+          flutter analyze --no-fatal-infos
+          flutter test test/common/windows_update_test.dart test/core/desktop/network_recovery_test.dart test/core/desktop/network_diagnostics_test.dart test/core/desktop/process_probe_test.dart test/core/desktop/native_proxy_test.dart test/l10n test/lint/dynamic_message_key_test.dart
       - name: Derive artifact version
         id: tag
         shell: bash

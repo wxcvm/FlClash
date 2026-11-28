@@ -121,8 +121,9 @@ final class DesktopNetworkDiagnostics {
           ),
         );
         try {
-          final status = await proxiedHttps(proxyPort)
-              .timeout(const Duration(seconds: 9));
+          final status = await proxiedHttps(
+            proxyPort,
+          ).timeout(const Duration(seconds: 9));
           checks.add(
             NetworkCheck(
               '代理 HTTPS',
@@ -160,8 +161,9 @@ final class DesktopNetworkDiagnostics {
     }
 
     try {
-      final addresses = await systemDns('example.com')
-          .timeout(const Duration(seconds: 4));
+      final addresses = await systemDns(
+        'example.com',
+      ).timeout(const Duration(seconds: 4));
       if (addresses.isEmpty) throw const SocketException('Empty DNS answer');
       final answer = addresses.first.address;
       // A mixed resolver response can contain a real address first and a
@@ -295,9 +297,9 @@ final class DesktopNetworkDiagnostics {
             _ => '没有可用的核心独立 DNS 查询证据',
           };
           final time = valid
-              ? DateTime.fromMillisecondsSinceEpoch(checkedAt)
-                    .toLocal()
-                    .toIso8601String()
+              ? DateTime.fromMillisecondsSinceEpoch(
+                  checkedAt,
+                ).toLocal().toIso8601String()
               : null;
           checks.add(
             NetworkCheck(
@@ -339,8 +341,9 @@ final class DesktopNetworkDiagnostics {
         );
       } else {
         try {
-          final result = await nodeDns!(selectedNodeName)
-              .timeout(const Duration(seconds: 7));
+          final result = await nodeDns!(
+            selectedNodeName,
+          ).timeout(const Duration(seconds: 7));
           final state = result['state'];
           final description = switch (state) {
             'answered' => 'Mihomo 解析器返回地址（可能为 Fake-IP，未验证真实上游或节点握手）',
@@ -396,8 +399,9 @@ final class DesktopNetworkDiagnostics {
         );
       } else {
         try {
-          final result = await nodeHttps!(selectedNodeName)
-              .timeout(const Duration(seconds: 10));
+          final result = await nodeHttps!(
+            selectedNodeName,
+          ).timeout(const Duration(seconds: 10));
           final state = result['state'];
           final status = result['http-status'];
           final code = status is int && status > 0 ? '；HTTP $status' : '';

@@ -109,8 +109,9 @@ final class WindowsUpdateTransaction {
     if (await fileSha256(installer) != installerSha256.toLowerCase()) {
       throw StateError('Installer checksum changed');
     }
-    final stagedInstaller = await File(installer)
-        .copy(p.join(root, 'installer.exe'));
+    final stagedInstaller = await File(
+      installer,
+    ).copy(p.join(root, 'installer.exe'));
     if (await fileSha256(stagedInstaller.path) !=
         installerSha256.toLowerCase()) {
       throw StateError('Staged installer checksum mismatch');
