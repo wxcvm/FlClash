@@ -318,15 +318,19 @@ class CommonAction extends _$CommonAction {
     _installingUpdate = true;
     try {
       final checksum = download.sha256;
-      if (checksum == null) throw StateError('Verified installer digest missing');
+      if (checksum == null)
+        throw StateError('Verified installer digest missing');
       final before = ref.read(configProvider);
       final running = ref.read(isStartProvider) || nativeCoreRuntime.isRunning;
       final native = nativeCoreRuntime.activeSpec;
       if (nativeCoreHandoff.busy) throw StateError('Core handoff is active');
-      if (running && native != null &&
+      if (running &&
+          native != null &&
           await detectNativeHttpEndpoint(native) == null &&
           await detectNativeTunConfiguration(native) == null) {
-        throw StateError('Active native connection has no verifiable HTTP or TUN path');
+        throw StateError(
+          'Active native connection has no verifiable HTTP or TUN path',
+        );
       }
       await preferences.saveConfig(before);
       final transaction = await WindowsUpdateTransaction.prepare(
@@ -339,26 +343,40 @@ class CommonAction extends _$CommonAction {
         tun: before.patchClashConfig.tun.enable,
         systemProxy: before.networkProps.systemProxy,
         mixedPort: before.patchClashConfig.mixedPort,
-        nativeCore: native == null ? null : {
-          'kind': native.kind.name,
-          'executable': native.executable,
-          'configPath': native.absoluteConfigPath,
-        },
+        nativeCore: native == null
+            ? null
+            : {
+                'kind': native.kind.name,
+                'executable': native.executable,
+                'configPath': native.absoluteConfigPath,
+              },
       );
-      await database.customStatement('VACUUM INTO ?', [transaction.databaseSnapshot]);
+      await database.customStatement('VACUUM INTO ?', [
+        transaction.databaseSnapshot,
+      ]);
       if (ref.read(configProvider) != before ||
-          (ref.read(isStartProvider) || nativeCoreRuntime.isRunning) != running ||
-          nativeCoreRuntime.activeSpec != native) throw StateError('Runtime changed while staging update');
-      final started = windows?.runas(transaction.watcher, '--watch-update ${transaction.id}');
+          (ref.read(isStartProvider) || nativeCoreRuntime.isRunning) !=
+              running ||
+          nativeCoreRuntime.activeSpec != native)
+        throw StateError('Runtime changed while staging update');
+      final started = windows?.runas(
+        transaction.watcher,
+        '--watch-update ${transaction.id}',
+      );
       if (started != true || !await transaction.waitUntilArmed()) {
         throw StateError('Offline update watchdog was not armed');
       }
       if (ref.read(configProvider) != before ||
-          (ref.read(isStartProvider) || nativeCoreRuntime.isRunning) != running ||
-          nativeCoreRuntime.activeSpec != native) throw StateError('Runtime changed before update handoff');
+          (ref.read(isStartProvider) || nativeCoreRuntime.isRunning) !=
+              running ||
+          nativeCoreRuntime.activeSpec != native)
+        throw StateError('Runtime changed before update handoff');
       await ref.read(systemActionProvider.notifier).handleExit();
     } catch (error) {
-      commonPrint.log('Update staging failed: ${compactError(error)}', logLevel: LogLevel.warning);
+      commonPrint.log(
+        'Update staging failed: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
       await _showUpdateFailure(currentAppLocalizations.updateInstallFailed);
     } finally {
       _installingUpdate = false;

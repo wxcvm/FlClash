@@ -7693,8 +7693,7 @@ class AppLocalizations {
   String customImportDroppedSubRules(num count, Object label) {
     return Intl.plural(
       count,
-      one:
-          '1 SUB-RULE rule was dropped, since custom profiles do not support sub-rules',
+      one: '1 SUB-RULE rule was dropped, since custom profiles do not support sub-rules',
       other:
           '$label SUB-RULE rules were dropped, since custom profiles do not support sub-rules',
       name: 'customImportDroppedSubRules',
@@ -9098,6 +9097,177 @@ class AppLocalizations {
     return Intl.message(
       'These domains are resolved by Fallback directly.',
       name: 'fallbackFilterDomainDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Tested paths reachable`
+  String get networkHealthVerified {
+    return Intl.message(
+      'Tested paths reachable',
+      name: 'networkHealthVerified',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Partial connectivity; connections preserved`
+  String get networkHealthPartial {
+    return Intl.message(
+      'Partial connectivity; connections preserved',
+      name: 'networkHealthPartial',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Checks the configured endpoint and an independent reference through current rules. Different rules may use different exits. One failed target is not a global outage. DNS is only reported resolved after a separate lookup; diagnostics do not change rules, DNS ownership or manual selections.`
+  String get networkHealthConsensusNote {
+    return Intl.message(
+      'Checks the configured endpoint and an independent reference through current rules. Different rules may use different exits. One failed target is not a global outage. DNS is only reported resolved after a separate lookup; diagnostics do not change rules, DNS ownership or manual selections.',
+      name: 'networkHealthConsensusNote',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `DNS ownership / AdGuard coexistence`
+  String get adguardDnsModeTitle {
+    return Intl.message(
+      'DNS ownership / AdGuard coexistence',
+      name: 'adguardDnsModeTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Profile / FlClash DNS (preserve current policy)`
+  String get adguardDnsProfileMode {
+    return Intl.message(
+      'Profile / FlClash DNS (preserve current policy)',
+      name: 'adguardDnsProfileMode',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Windows / AdGuard DNS (verify interception)`
+  String get adguardDnsSystemMode {
+    return Intl.message(
+      'Windows / AdGuard DNS (verify interception)',
+      name: 'adguardDnsSystemMode',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Restore the saved profile DNS upstreams, fallback, bootstrap, routing policy and TUN DNS settings. Subscription files remain unchanged. Applying the configuration may briefly interrupt connections; a failed apply restores the previous mode.`
+  String get adguardDnsRestorePreview {
+    return Intl.message(
+      'Restore the saved profile DNS upstreams, fallback, bootstrap, routing policy and TUN DNS settings. Subscription files remain unchanged. Applying the configuration may briefly interrupt connections; a failed apply restores the previous mode.',
+      name: 'adguardDnsRestorePreview',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Generated configuration preview:\nDNS nameserver, bootstrap, node and direct resolvers → system://\nPolicy selectors remain; their upstreams → system://\nFallback → empty; respect-rules → false\nTUN DNS mode → disabled; DNS hijack → empty\nSaved settings and subscription files remain unchanged. Windows DNS may return real IPs, changing domain-rule evidence for TUN traffic. This affects Mihomo, not independent native cores. Confirm actual interception with the unique query in AdGuard logs. Applying may briefly interrupt connections; failure restores the previous mode.`
+  String get adguardDnsSystemPreview {
+    return Intl.message(
+      'Generated configuration preview:\nDNS nameserver, bootstrap, node and direct resolvers → system://\nPolicy selectors remain; their upstreams → system://\nFallback → empty; respect-rules → false\nTUN DNS mode → disabled; DNS hijack → empty\nSaved settings and subscription files remain unchanged. Windows DNS may return real IPs, changing domain-rule evidence for TUN traffic. This affects Mihomo, not independent native cores. Confirm actual interception with the unique query in AdGuard logs. Applying may briefly interrupt connections; failure restores the previous mode.',
+      name: 'adguardDnsSystemPreview',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Certificate verification failed; check HTTPS filtering trust`
+  String get networkHealthTlsFailure {
+    return Intl.message(
+      'Certificate verification failed; check HTTPS filtering trust',
+      name: 'networkHealthTlsFailure',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `AdGuard core DNS path evidence`
+  String get networkCoreDnsEvidenceTitle {
+    return Intl.message(
+      'AdGuard core DNS path evidence',
+      name: 'networkCoreDnsEvidenceTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Core query: {host}; state: {state}; resolver: {resolver}; UTC: {timestamp}; PID: {processId}. No address may be a normal negative answer. Only the same hostname, time and process in AdGuard logs establish interception.`
+  String networkCoreDnsEvidenceDetail(
+    Object host,
+    Object state,
+    Object resolver,
+    Object timestamp,
+    Object processId,
+  ) {
+    return Intl.message(
+      'Core query: $host; state: $state; resolver: $resolver; UTC: $timestamp; PID: $processId. No address may be a normal negative answer. Only the same hostname, time and process in AdGuard logs establish interception.',
+      name: 'networkCoreDnsEvidenceDetail',
+      desc: '',
+      args: [host, state, resolver, timestamp, processId],
+    );
+  }
+
+  /// `No valid core query marker was obtained; AdGuard interception remains unverified.`
+  String get networkCoreDnsEvidenceMissing {
+    return Intl.message(
+      'No valid core query marker was obtained; AdGuard interception remains unverified.',
+      name: 'networkCoreDnsEvidenceMissing',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The core query did not complete; system DNS success does not establish core DNS health.`
+  String get networkCoreDnsEvidenceTimeout {
+    return Intl.message(
+      'The core query did not complete; system DNS success does not establish core DNS health.',
+      name: 'networkCoreDnsEvidenceTimeout',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Windows IP Helper interfaces and dual-stack routes`
+  String get networkRouteSnapshotTitle {
+    return Intl.message(
+      'Windows IP Helper interfaces and dual-stack routes',
+      name: 'networkRouteSnapshotTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Snapshot: {state}; interfaces: {interfaces}; routes: {routes}; TUN evidence: {tun}. Uses effective core ranges; sample coverage is not full connectivity. Native cores are not judged by Mihomo TUN settings.`
+  String networkRouteSnapshotDetail(
+    Object state,
+    Object interfaces,
+    Object routes,
+    Object tun,
+  ) {
+    return Intl.message(
+      'Snapshot: $state; interfaces: $interfaces; routes: $routes; TUN evidence: $tun. Uses effective core ranges; sample coverage is not full connectivity. Native cores are not judged by Mihomo TUN settings.',
+      name: 'networkRouteSnapshotDetail',
+      desc: '',
+      args: [state, interfaces, routes, tun],
+    );
+  }
+
+  /// `Structured snapshot unavailable. Diagnostics remain read-only; this does not authorize adapter replacement.`
+  String get networkRouteSnapshotUnavailable {
+    return Intl.message(
+      'Structured snapshot unavailable. Diagnostics remain read-only; this does not authorize adapter replacement.',
+      name: 'networkRouteSnapshotUnavailable',
       desc: '',
       args: [],
     );

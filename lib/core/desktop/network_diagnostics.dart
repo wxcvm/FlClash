@@ -121,9 +121,8 @@ final class DesktopNetworkDiagnostics {
           ),
         );
         try {
-          final status = await proxiedHttps(
-            proxyPort,
-          ).timeout(const Duration(seconds: 9));
+          final status = await proxiedHttps(proxyPort)
+              .timeout(const Duration(seconds: 9));
           checks.add(
             NetworkCheck(
               '代理 HTTPS',
@@ -161,9 +160,8 @@ final class DesktopNetworkDiagnostics {
     }
 
     try {
-      final addresses = await systemDns(
-        'example.com',
-      ).timeout(const Duration(seconds: 4));
+      final addresses = await systemDns('example.com')
+          .timeout(const Duration(seconds: 4));
       if (addresses.isEmpty) throw const SocketException('Empty DNS answer');
       final answer = addresses.first.address;
       // A mixed resolver response can contain a real address first and a
@@ -225,22 +223,46 @@ final class DesktopNetworkDiagnostics {
       }
     }
 
-    if (followingWindowsDns && running && !nativeEngine && coreDnsTrace != null) {
+    if (followingWindowsDns &&
+        running &&
+        !nativeEngine &&
+        coreDnsTrace != null) {
       try {
         final trace = await coreDnsTrace!().timeout(const Duration(seconds: 6));
         final host = trace['host'];
-        final validHost = host is String && RegExp(r'^flclash-core-[a-f0-9]{24}\.example\.com$').hasMatch(host);
+        final validHost =
+            host is String &&
+            RegExp(r'^flclash-core-[a-f0-9]{24}\.example\.com$').hasMatch(host);
         final checkedAt = trace['checked-at'];
-        final timestamp = checkedAt is int ? DateTime.fromMillisecondsSinceEpoch(checkedAt, isUtc: true).toIso8601String() : 'unknown';
-        checks.add(NetworkCheck(
-          currentAppLocalizations.networkCoreDnsEvidenceTitle,
-          NetworkCheckState.warning,
-          validHost
-              ? currentAppLocalizations.networkCoreDnsEvidenceDetail(host, '${trace['state']}', '${trace['resolver']}', timestamp, '${trace['process-id'] ?? 'unknown'}')
-              : currentAppLocalizations.networkCoreDnsEvidenceMissing,
-        ));
+        final timestamp = checkedAt is int
+            ? DateTime.fromMillisecondsSinceEpoch(
+                checkedAt,
+                isUtc: true,
+              ).toIso8601String()
+            : 'unknown';
+        checks.add(
+          NetworkCheck(
+            currentAppLocalizations.networkCoreDnsEvidenceTitle,
+            NetworkCheckState.warning,
+            validHost
+                ? currentAppLocalizations.networkCoreDnsEvidenceDetail(
+                    host,
+                    '${trace['state']}',
+                    '${trace['resolver']}',
+                    timestamp,
+                    '${trace['process-id'] ?? 'unknown'}',
+                  )
+                : currentAppLocalizations.networkCoreDnsEvidenceMissing,
+          ),
+        );
       } on Exception {
-        checks.add(NetworkCheck(currentAppLocalizations.networkCoreDnsEvidenceTitle, NetworkCheckState.warning, currentAppLocalizations.networkCoreDnsEvidenceTimeout));
+        checks.add(
+          NetworkCheck(
+            currentAppLocalizations.networkCoreDnsEvidenceTitle,
+            NetworkCheckState.warning,
+            currentAppLocalizations.networkCoreDnsEvidenceTimeout,
+          ),
+        );
       }
     }
 
@@ -273,9 +295,9 @@ final class DesktopNetworkDiagnostics {
             _ => '没有可用的核心独立 DNS 查询证据',
           };
           final time = valid
-              ? DateTime.fromMillisecondsSinceEpoch(
-                  checkedAt,
-                ).toLocal().toIso8601String()
+              ? DateTime.fromMillisecondsSinceEpoch(checkedAt)
+                    .toLocal()
+                    .toIso8601String()
               : null;
           checks.add(
             NetworkCheck(
@@ -317,9 +339,8 @@ final class DesktopNetworkDiagnostics {
         );
       } else {
         try {
-          final result = await nodeDns!(
-            selectedNodeName,
-          ).timeout(const Duration(seconds: 7));
+          final result = await nodeDns!(selectedNodeName)
+              .timeout(const Duration(seconds: 7));
           final state = result['state'];
           final description = switch (state) {
             'answered' => 'Mihomo 解析器返回地址（可能为 Fake-IP，未验证真实上游或节点握手）',
@@ -375,9 +396,8 @@ final class DesktopNetworkDiagnostics {
         );
       } else {
         try {
-          final result = await nodeHttps!(
-            selectedNodeName,
-          ).timeout(const Duration(seconds: 10));
+          final result = await nodeHttps!(selectedNodeName)
+              .timeout(const Duration(seconds: 10));
           final state = result['state'];
           final status = result['http-status'];
           final code = status is int && status > 0 ? '；HTTP $status' : '';
@@ -459,18 +479,38 @@ final class DesktopNetworkDiagnostics {
 
     if (hostSnapshot != null) {
       try {
-        final snapshot = await hostSnapshot!().timeout(const Duration(seconds: 5));
+        final snapshot = await hostSnapshot!().timeout(
+          const Duration(seconds: 5),
+        );
         final interfaces = snapshot['interfaces'];
         final routes = snapshot['routes'];
-        final state = nativeEngine ? 'native-unverified' : snapshot['state'] == 'observed' ? snapshot['tun-route-state'] : 'inconclusive';
-        checks.add(NetworkCheck(
-          currentAppLocalizations.networkRouteSnapshotTitle,
-          state == 'adapter-missing' || state == 'coverage-mismatch'
-              ? NetworkCheckState.failed : NetworkCheckState.warning,
-          currentAppLocalizations.networkRouteSnapshotDetail('${snapshot['state']}', '${interfaces is List ? interfaces.length : 0}', '${routes is List ? routes.length : 0}', '$state'),
-        ));
+        final state = nativeEngine
+            ? 'native-unverified'
+            : snapshot['state'] == 'observed'
+            ? snapshot['tun-route-state']
+            : 'inconclusive';
+        checks.add(
+          NetworkCheck(
+            currentAppLocalizations.networkRouteSnapshotTitle,
+            state == 'adapter-missing' || state == 'coverage-mismatch'
+                ? NetworkCheckState.failed
+                : NetworkCheckState.warning,
+            currentAppLocalizations.networkRouteSnapshotDetail(
+              '${snapshot['state']}',
+              '${interfaces is List ? interfaces.length : 0}',
+              '${routes is List ? routes.length : 0}',
+              '$state',
+            ),
+          ),
+        );
       } on Exception {
-        checks.add(NetworkCheck(currentAppLocalizations.networkRouteSnapshotTitle, NetworkCheckState.warning, currentAppLocalizations.networkRouteSnapshotUnavailable));
+        checks.add(
+          NetworkCheck(
+            currentAppLocalizations.networkRouteSnapshotTitle,
+            NetworkCheckState.warning,
+            currentAppLocalizations.networkRouteSnapshotUnavailable,
+          ),
+        );
       }
     }
     return checks;

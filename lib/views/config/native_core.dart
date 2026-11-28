@@ -158,9 +158,8 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
       selected = const {};
     }
     if (!mounted) return '未选择配置';
-    final directory = await Directory(
-      await appPath.homeDirPath,
-    ).createTemp('singbox-clash-');
+    final directory = await Directory(await appPath.homeDirPath)
+        .createTemp('singbox-clash-');
     try {
       final candidate = await createClashNativeCandidateFromYaml(
         yaml,
@@ -372,7 +371,8 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
         kind == null && await preferences.getFollowWindowsSystemDns();
     final checks =
         await DesktopNetworkDiagnostics(
-          hostSnapshot: () => ref.read(coreHandlerProvider).getNetworkSnapshot(),
+          hostSnapshot: () =>
+              ref.read(coreHandlerProvider).getNetworkSnapshot(),
           coreDnsTrace: () => ref.read(coreHandlerProvider).traceNetworkDns(),
           coreHealth: () => ref.read(coreHandlerProvider).getNetworkHealth(),
           nodeDns: (name) => ref.read(coreHandlerProvider).checkNodeDns(name),
@@ -619,8 +619,7 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
                 onTap: _busy ? null : () => _perform(_validate),
               ),
             ],
-            footer:
-                '默认使用 Mihomo；独立内核配置可自动识别并一键启动，也可仅识别后手动启动；不会根据测速或当前节点自动切换。启动时先停止 Mihomo 网络监听。sing-box / Xray 使用 JSON，Hysteria 2 使用 YAML。若 sing-box 配有 auto_route TUN，由 sing-box 管理路由与 DNS；否则使用本机 HTTP 入口接管系统代理。已验证本机 HTTP 代理入口的独立内核异常退出时自动重启一次，仍失败则恢复 Mihomo；TUN 异常直接恢复 Mihomo，路由状态未独立验证。',
+            footer: '默认使用 Mihomo；独立内核配置可自动识别并一键启动，也可仅识别后手动启动；不会根据测速或当前节点自动切换。启动时先停止 Mihomo 网络监听。sing-box / Xray 使用 JSON，Hysteria 2 使用 YAML。若 sing-box 配有 auto_route TUN，由 sing-box 管理路由与 DNS；否则使用本机 HTTP 入口接管系统代理。已验证本机 HTTP 代理入口的独立内核异常退出时自动重启一次，仍失败则恢复 Mihomo；TUN 异常直接恢复 Mihomo，路由状态未独立验证。',
           ),
           if (active == NativeCoreKind.singBox)
             generateSection(

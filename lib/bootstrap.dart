@@ -38,7 +38,10 @@ class Bootstrap {
   BootDecision _bootDecision = const BootDecision();
   WindowsUpdateResume? _updateResume;
 
-  Future<ProviderContainer> init(int version, {WindowsUpdateResume? updateResume}) async {
+  Future<ProviderContainer> init(
+    int version, {
+    WindowsUpdateResume? updateResume,
+  }) async {
     _updateResume = updateResume;
     globalState.appEnv = const String.fromEnvironment(
       'APP_ENV',
@@ -154,12 +157,15 @@ class Bootstrap {
 
   Future<void> _initApp() async {
     unawaited(_container.read(systemActionProvider.notifier).updateTray());
-    if (_updateResume == null) unawaited(
-      _container.read(profilesActionProvider.notifier).autoUpdateProfiles(),
-    );
+    if (_updateResume == null)
+      unawaited(
+        _container.read(profilesActionProvider.notifier).autoUpdateProfiles(),
+      );
     if (_updateResume == null) {
       unawaited(clearUpdateDownloads());
-      unawaited(_container.read(commonActionProvider.notifier).autoCheckUpdate());
+      unawaited(
+        _container.read(commonActionProvider.notifier).autoCheckUpdate(),
+      );
     }
     unawaited(
       autoLaunch?.updateStatus(_container.read(appSettingProvider).autoLaunch),
@@ -181,7 +187,9 @@ class Bootstrap {
     _container.read(initProvider.notifier).value = true;
     if (_updateResume == null) {
       unawaited(_container.read(resourcesActionProvider.notifier).autoUpdate());
-      unawaited(_container.read(mitmModulesActionProvider.notifier).autoUpdate());
+      unawaited(
+        _container.read(mitmModulesActionProvider.notifier).autoUpdate(),
+      );
     }
     await bootGuard.markRunning();
     unawaited(_container.read(locationPermissionsProvider.notifier).refresh());
@@ -202,10 +210,21 @@ class Bootstrap {
         await nativeCoreHandoff.activate(spec);
         final endpoint = await detectNativeHttpEndpoint(spec);
         final tun = await detectNativeTunConfiguration(spec);
-        if (endpoint == null && tun == null) throw StateError('Native connection cannot be verified');
-        final routeReady = tun == null || await waitForWindowsNativeTun(tun) == true;
-        final verified = routeReady && await verifyUpdateEndpoints(proxyPort: endpoint?.port);
-        if (!verified || !nativeCoreRuntime.isRunning) throw StateError('Native reconnect verification failed');
+        if (endpoint == null && tun == null)
+          throw StateError('Native connection cannot be verified');
+        final routeReady =
+            tun == null ||
+            await waitForWindowsNativeTun(
+                  tun,
+                  snapshot: () =>
+                      _container.read(coreHandlerProvider).getNetworkSnapshot(),
+                ) ==
+                true;
+        final verified =
+            routeReady &&
+            await verifyUpdateEndpoints(proxyPort: endpoint?.port);
+        if (!verified || !nativeCoreRuntime.isRunning)
+          throw StateError('Native reconnect verification failed');
         await resume.report('connected');
         return;
       }
@@ -225,13 +244,16 @@ class Bootstrap {
           return;
         }
         final health = await core.getNetworkHealth();
-        if (health['state'] == 'reachable' || health['state'] == 'partial-connectivity') {
+        if (health['state'] == 'reachable' ||
+            health['state'] == 'partial-connectivity') {
           final snapshot = await core.getNetworkSnapshot();
           final tun = resume.manifest['tun'] == true;
           final routeState = snapshot['tun-route-state'];
-          final tunPresent = snapshot['state'] == 'observed' &&
+          final tunPresent =
+              snapshot['state'] == 'observed' &&
               snapshot['tun-configured'] == true &&
-              (routeState == 'samples-covered' || routeState == 'policy-managed');
+              (routeState == 'samples-covered' ||
+                  routeState == 'policy-managed');
           if (!tun || (tunPresent && await verifyUpdateEndpoints())) {
             await resume.report('connected');
             return;
@@ -242,7 +264,10 @@ class Bootstrap {
       }
       throw StateError('Update connectivity verification failed');
     } catch (error) {
-      commonPrint.log('Update reconnect validation failed: ${compactError(error)}', logLevel: LogLevel.warning);
+      commonPrint.log(
+        'Update reconnect validation failed: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
       try {
         await resume.report('failed');
       } finally {

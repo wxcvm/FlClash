@@ -10,8 +10,14 @@ import 'package:fl_clash/state.dart';
 final nativeCoreHandoff = NativeCoreHandoff(
   runtime: nativeCoreRuntime,
   restartHttpCoreOnCrash: true,
-  verifyTun: (tun) async =>
-      system.isWindows ? await waitForWindowsNativeTun(tun) : null,
+  verifyTun: (tun) async => system.isWindows
+      ? await waitForWindowsNativeTun(
+          tun,
+          snapshot: () => globalState.container
+              .read(coreHandlerProvider)
+              .getNetworkSnapshot(),
+        )
+      : null,
   useMihomoTun: () =>
       globalState.container.read(patchClashConfigProvider).tun.enable,
   useNativeSystemProxy: () {

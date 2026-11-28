@@ -43,7 +43,7 @@ Future<bool> verifyDesktopNetwork({
           (state == 'dns-failure' || state == 'route-unreachable') &&
           health['attempt'] == 2 &&
           health['confirmed-failures'] == 2 &&
-           hasConfirmedNetworkFailure(health) &&
+          hasConfirmedNetworkFailure(health) &&
           (mayRecover?.call() ?? true);
     }
     await wait();
@@ -58,7 +58,8 @@ bool hasConfirmedNetworkFailure(Map<String, dynamic> health) {
   for (final check in checks) {
     if (check is! Map ||
         (check['state'] != 'dns-failure' &&
-            check['state'] != 'route-unreachable')) return false;
+            check['state'] != 'route-unreachable'))
+      return false;
     final host = check['host'];
     if (host is! String || host.isEmpty) return false;
     hosts.add(host.toLowerCase().replaceFirst(RegExp(r'\.$'), ''));

@@ -166,11 +166,10 @@ class CoreAction extends _$CoreAction {
         startedAt: DateTime.now().millisecondsSinceEpoch,
         refreshPath: refreshPath ? _core.reportNetworkChange : null,
         mayRecover: () {
-                final last = _lastNetworkRecovery;
-                return last == null ||
-                    DateTime.now().difference(last) >=
-                        const Duration(minutes: 2);
-              },
+          final last = _lastNetworkRecovery;
+          return last == null ||
+              DateTime.now().difference(last) >= const Duration(minutes: 2);
+        },
       );
       if (recover && current()) {
         _lastNetworkRecovery = DateTime.now();

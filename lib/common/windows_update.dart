@@ -6,31 +6,45 @@ import 'dart:math';
 import 'package:fl_clash/common/app_update.dart';
 import 'package:path/path.dart' as p;
 
-bool validUpdateTransactionId(String id) => RegExp(r'^[a-f0-9]{32}$').hasMatch(id);
+bool validUpdateTransactionId(String id) =>
+    RegExp(r'^[a-f0-9]{32}$').hasMatch(id);
 
-Future<bool> verifyUpdateEndpoints({int? proxyPort, Future<int> Function(Uri uri)? probe}) async {
+Future<bool> verifyUpdateEndpoints({
+  int? proxyPort,
+  Future<int> Function(Uri uri)? probe,
+}) async {
   Future<int> request(Uri uri) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 3);
-    client.findProxy = (_) => proxyPort == null ? 'DIRECT' : 'PROXY 127.0.0.1:$proxyPort';
+    client.findProxy = (_) =>
+        proxyPort == null ? 'DIRECT' : 'PROXY 127.0.0.1:$proxyPort';
     try {
-      final outgoing = await client.getUrl(uri).timeout(const Duration(seconds: 4));
+      final outgoing = await client
+          .getUrl(uri)
+          .timeout(const Duration(seconds: 4));
       outgoing.followRedirects = false;
-      final response = await outgoing.close().timeout(const Duration(seconds: 5));
+      final response = await outgoing.close().timeout(
+        const Duration(seconds: 5),
+      );
       await response.drain<void>().timeout(const Duration(seconds: 2));
       return response.statusCode;
     } finally {
       client.close(force: true);
     }
   }
-  final results = await Future.wait([
-    'https://www.gstatic.com/generate_204',
-    'https://www.cloudflare.com/cdn-cgi/trace',
-  ].map((target) async {
-    try {
-      final status = await (probe ?? request)(Uri.parse(target));
-      return status >= 200 && status < 300;
-    } on Exception { return false; }
-  }));
+
+  final results = await Future.wait(
+    [
+      'https://www.gstatic.com/generate_204',
+      'https://www.cloudflare.com/cdn-cgi/trace',
+    ].map((target) async {
+      try {
+        final status = await (probe ?? request)(Uri.parse(target));
+        return status >= 200 && status < 300;
+      } on Exception {
+        return false;
+      }
+    }),
+  );
   return results.any((value) => value);
 }
 
@@ -86,19 +100,25 @@ final class WindowsUpdateTransaction {
     required Map<String, dynamic>? nativeCore,
   }) async {
     final random = Random.secure();
-    final id = List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+    final id = List.generate(
+      16,
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
     final root = p.join(windowsUpdateRoot(), id);
     await Directory(p.join(root, 'config')).create(recursive: true);
     if (await fileSha256(installer) != installerSha256.toLowerCase()) {
       throw StateError('Installer checksum changed');
     }
-    final stagedInstaller = await File(installer).copy(p.join(root, 'installer.exe'));
-    if (await fileSha256(stagedInstaller.path) != installerSha256.toLowerCase()) {
+    final stagedInstaller = await File(installer)
+        .copy(p.join(root, 'installer.exe'));
+    if (await fileSha256(stagedInstaller.path) !=
+        installerSha256.toLowerCase()) {
       throw StateError('Staged installer checksum mismatch');
     }
     final helperHash = await fileSha256(helper);
     final stagedHelper = await File(helper).copy(p.join(root, 'watcher.exe'));
-    if (await fileSha256(stagedHelper.path) != helperHash) throw StateError('Staged watchdog checksum mismatch');
+    if (await fileSha256(stagedHelper.path) != helperHash)
+      throw StateError('Staged watchdog checksum mismatch');
     await writeUpdateJson(p.join(root, 'transaction.json'), {
       'version': 1,
       'id': id,
@@ -127,22 +147,36 @@ final class WindowsUpdateResume {
 
   static Future<WindowsUpdateResume?> load(List<String> args) async {
     if (!Platform.isWindows) return null;
-    final ids = args.where((value) => value.startsWith('--resume-update=')).toList();
+    final ids = args
+        .where((value) => value.startsWith('--resume-update='))
+        .toList();
     if (ids.isEmpty) return null;
-    if (ids.length != 1) throw const FormatException('Duplicate update transaction');
+    if (ids.length != 1)
+      throw const FormatException('Duplicate update transaction');
     final id = ids.single.substring('--resume-update='.length);
-    if (!validUpdateTransactionId(id)) throw const FormatException('Invalid update transaction');
-    final phases = args.where((value) => value.startsWith('--update-phase=')).toList();
+    if (!validUpdateTransactionId(id))
+      throw const FormatException('Invalid update transaction');
+    final phases = args
+        .where((value) => value.startsWith('--update-phase='))
+        .toList();
     if (phases.length != 1) throw const FormatException('Missing update phase');
     final phase = phases.single.substring('--update-phase='.length);
-    if (phase != 'candidate' && phase != 'rollback') throw const FormatException('Invalid update phase');
+    if (phase != 'candidate' && phase != 'rollback')
+      throw const FormatException('Invalid update phase');
     final root = p.join(windowsUpdateRoot(), id);
-    final decoded = jsonDecode(await File(p.join(root, 'transaction.json')).readAsString());
-    if (decoded is! Map<String, dynamic> || decoded['id'] != id || decoded['version'] != 1) {
+    final decoded = jsonDecode(
+      await File(p.join(root, 'transaction.json')).readAsString(),
+    );
+    if (decoded is! Map<String, dynamic> ||
+        decoded['id'] != id ||
+        decoded['version'] != 1) {
       throw const FormatException('Invalid update manifest');
     }
     final expected = p.join(decoded['installDir'] as String, 'FlClash.exe');
-    if (!p.equals(p.normalize(expected).toLowerCase(), p.normalize(Platform.resolvedExecutable).toLowerCase())) {
+    if (!p.equals(
+      p.normalize(expected).toLowerCase(),
+      p.normalize(Platform.resolvedExecutable).toLowerCase(),
+    )) {
       throw const FormatException('Update installation mismatch');
     }
     return WindowsUpdateResume(root, phase, decoded);
@@ -152,13 +186,15 @@ final class WindowsUpdateResume {
     final deadline = DateTime.now().add(const Duration(seconds: 20));
     final file = File(p.join(root, 'service-ready-$phase'));
     while (DateTime.now().isBefore(deadline)) {
-      if (await file.exists() && (await file.readAsString()).trim() == '$pid') return;
+      if (await file.exists() && (await file.readAsString()).trim() == '$pid')
+        return;
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
     throw TimeoutException('Update helper did not become ready');
   }
 
-  Future<void> report(String state) => writeUpdateJson(p.join(root, 'receipt-$phase.json'), {
-    'id': manifest['id'], 'phase': phase, 'state': state, 'pid': pid,
-  });
+  Future<void> report(String state) => writeUpdateJson(
+    p.join(root, 'receipt-$phase.json'),
+    {'id': manifest['id'], 'phase': phase, 'state': state, 'pid': pid},
+  );
 }

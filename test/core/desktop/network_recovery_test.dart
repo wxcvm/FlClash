@@ -126,14 +126,24 @@ void main() {
   });
 
   test('inconclusive attempts do not authorize recovery', () async {
-    expect(await verify([{...health('dns-failure')}..remove('checks')]), isFalse);
-    expect(await verify([{
-      ...health('dns-failure'),
-      'checks': [
-        {'host': 'primary.test', 'state': 'dns-failure'},
-        {'host': 'secondary.test', 'state': 'reachable'},
-      ],
-    }]), isFalse);
+    expect(
+      await verify([
+        {...health('dns-failure')}..remove('checks'),
+      ]),
+      isFalse,
+    );
+    expect(
+      await verify([
+        {
+          ...health('dns-failure'),
+          'checks': [
+            {'host': 'primary.test', 'state': 'dns-failure'},
+            {'host': 'secondary.test', 'state': 'reachable'},
+          ],
+        },
+      ]),
+      isFalse,
+    );
     expect(
       await verify([
         health('checking', attempt: 1, failures: 0),

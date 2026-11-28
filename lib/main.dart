@@ -39,7 +39,9 @@ void main(List<String> args) {
       try {
         await RustLib.init();
         final version = await system.init();
-        final resume = safeModeBuild ? null : await WindowsUpdateResume.load(args);
+        final resume = safeModeBuild
+            ? null
+            : await WindowsUpdateResume.load(args);
         final container = await bootstrap.init(version, updateResume: resume);
         await FlClashHttpOverrides.trustCoreRoots();
         HttpOverrides.global = FlClashHttpOverrides(container);
