@@ -1,0 +1,134 @@
+name: Stability preview artifacts
+
+on:
+  push:
+    branches: [codex/stability-adguard]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stability-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+  GO_VERSION: '1.27.1'
+
+jobs:
+  source:
+    if: github.repository == 'wxcvm/FlClash' && startsWith(github.ref, 'refs/heads/codex/stability-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Regenerate localization and verify formatting
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp pubspec.yaml "$RUNNER_TEMP/pubspec.yaml"
+          sed -i 's/build_assets: true/build_assets: false/g' pubspec.yaml
+          flutter pub get
+          dart run intl_utils:generate
+          git diff --name-only origin/main...HEAD -- '*.dart' | xargs -r dart format
+          cp "$RUNNER_TEMP/pubspec.yaml" pubspec.yaml
+          git diff --binary -- lib test tool plugins setup.dart > normalized-source.patch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stability-source-normalization
+          path: normalized-source.patch
+      - name: Require committed generated and formatted sources
+        run: test ! -s normalized-source.patch
+      - name: Derive artifact version
+        id: tag
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version: \([0-9.]*\).*/\1/p' pubspec.yaml)
+          test -n "$version"
+          echo "tag=v${version}-preview.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
+  signing:
+    needs: source
+    uses: ./.github/workflows/android-signing-check.yaml
+    secrets: inherit
+
+  windows:
+    needs: [source, signing]
+    runs-on: windows-2022
+    timeout-minutes: 50
+    env:
+      FLCLASH_PREVIEW_TAG: ${{ needs.source.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: core/go.sum
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            services/helper
+            plugins/rust_api/rust
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          'C:\Program Files (x86)\Inno Setup 6' >> $env:GITHUB_PATH
+      - name: Prepare pinned core sources
+        shell: bash
+        run: |
+          python tool/mihomo-recovery/apply.py core/Clash.Meta
+          bundle=core/Clash.Meta/component/ca/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" https://curl.se/ca/cacert-2026-09-25.pem
+          echo "a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505  $bundle" | sha256sum -c -
+      - name: Offline watchdog fixture tests
+        shell: powershell
+        run: tool/windows/test-update-watchdog.ps1
+      - name: Build Windows installer and portable package
+        shell: pwsh
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: '2'
+        run: |
+          flutter pub get
+          dart setup.dart windows --env pre --targets exe,zip -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Path preview-assets -Force | Out-Null
+          Get-ChildItem dist -Recurse -File | Where-Object { $_.Extension -in '.exe','.zip' } | Copy-Item -Destination preview-assets
+          if ((Get-ChildItem preview-assets -File).Count -lt 2) { throw 'Incomplete Windows packages' }
+          Get-ChildItem preview-assets -File | ForEach-Object { "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" } | Set-Content preview-assets/SHA256SUMS -Encoding ascii
+          "${{ github.sha }}" | Set-Content preview-assets/SOURCE_SHA -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FlClash-Windows-stability-preview
+          path: preview-assets/*
+          if-no-files-found: error
+
+  android:
+    needs: [source, signing]
+    uses: ./.github/workflows/android-preview.yaml
+    with:
+      release_tag: ${{ needs.source.outputs.tag }}
+      source_sha: ${{ github.sha }}
+      artifact_only: true
+    secrets: inherit

@@ -1079,5 +1079,21 @@
   "fakeipFilterDesc": "Ces domaines reçoivent leur vraie IP au lieu d’une Fake-IP. En mode whitelist, eux seuls reçoivent une Fake-IP.",
   "fallbackFilterGeositeDesc": "Les domaines de ces catégories GeoSite sont résolus directement par Fallback.",
   "fallbackFilterIpcidrDesc": "Si Nameserver renvoie une IP de ces plages, la réponse de Fallback est utilisée.",
-  "fallbackFilterDomainDesc": "Ces domaines sont résolus directement par Fallback."
+  "fallbackFilterDomainDesc": "Ces domaines sont résolus directement par Fallback.",
+  "networkHealthVerified": "Chemins testés accessibles",
+  "networkHealthPartial": "Connectivité partielle ; connexions préservées",
+  "networkHealthConsensusNote": "Vérifie la cible configurée et une référence indépendante selon les règles actuelles. Leurs sorties peuvent différer. Un seul échec ne signifie pas une panne générale. Le DNS est évalué séparément. Aucun changement des règles, du gestionnaire DNS ou du choix manuel.",
+  "adguardDnsModeTitle": "Gestion DNS / coexistence AdGuard",
+  "adguardDnsProfileMode": "DNS du profil / FlClash (conserver la politique)",
+  "adguardDnsSystemMode": "DNS Windows / AdGuard (interception à vérifier)",
+  "adguardDnsRestorePreview": "Restaurer le DNS, les serveurs de secours, le bootstrap, la politique et le DNS TUN du profil enregistré. Les abonnements restent inchangés. Une brève interruption est possible ; un échec rétablit le mode précédent.",
+  "adguardDnsSystemPreview": "Aperçu de la configuration générée :\nDNS général, bootstrap, nœuds et DIRECT → system://\nConditions des politiques conservées ; serveurs → system://\nFallback → vide ; respect-rules → false\nDNS TUN → disabled ; détournement DNS → vide\nParamètres et abonnements préservés. Les IP réelles peuvent modifier les règles de domaine applicables. Mihomo uniquement. Confirmer la requête unique dans le journal AdGuard. Une brève interruption est possible ; un échec restaure le mode précédent.",
+  "networkHealthTlsFailure": "Échec de vérification du certificat ; vérifier la confiance du filtrage HTTPS",
+  "networkCoreDnsEvidenceTitle": "Preuve du chemin DNS du cœur via AdGuard",
+  "networkCoreDnsEvidenceDetail": "Requête du cœur : {host} ; état : {state} ; résolveur : {resolver} ; UTC : {timestamp} ; PID : {processId}. Une absence d’adresse peut être une réponse négative normale. Seule la correspondance du nom, de l’heure et du processus dans les journaux AdGuard prouve l’interception.",
+  "networkCoreDnsEvidenceMissing": "Aucun marqueur valide de requête du cœur ; interception par AdGuard non vérifiée.",
+  "networkCoreDnsEvidenceTimeout": "La requête du cœur n’a pas abouti ; un DNS système fonctionnel ne prouve pas la santé du DNS du cœur.",
+  "networkRouteSnapshotTitle": "Interfaces Windows IP Helper et routes IPv4/IPv6",
+  "networkRouteSnapshotDetail": "Instantané : {state} ; interfaces : {interfaces} ; routes : {routes} ; preuve TUN : {tun}. Utilise les plages effectives du cœur. Un échantillon de routes ne garantit pas toute la connectivité ; les cœurs indépendants ne sont pas jugés selon le TUN Mihomo.",
+  "networkRouteSnapshotUnavailable": "Instantané structuré indisponible. Le diagnostic reste en lecture seule et ne déclenche pas la recréation de l’adaptateur."
 }

@@ -120,7 +120,9 @@ class _NetworkHealthSheetState extends ConsumerState<NetworkHealthSheet>
     final status = switch (state) {
       'stopped' => _label(context, '核心未运行', 'Core not running'),
       'checking' => _label(context, '正在验证', 'Checking'),
-      'reachable' => _label(context, '测试地址可达', 'Test endpoint reachable'),
+      'reachable' => context.appLocalizations.networkHealthVerified,
+      'partial-connectivity' => context.appLocalizations.networkHealthPartial,
+      'tls-failure' => context.appLocalizations.networkHealthTlsFailure,
       'http-response' => _label(context, '服务返回异常状态', 'HTTP response received'),
       'dns-failure' => _label(context, 'DNS 解析失败', 'DNS lookup failed'),
       'route-unreachable' => _label(context, '出口请求失败', 'Route request failed'),
@@ -198,12 +200,15 @@ class _NetworkHealthSheetState extends ConsumerState<NetworkHealthSheet>
               _label(context, '最近检测', 'Last check'),
               time == null ? '—' : time.toString().split('.').first,
             ),
+            if (snapshot?['checks'] case final List checks)
+              for (final check in checks.whereType<Map>())
+                _HealthRow(
+                  check['host'] as String? ?? '—',
+                  '${check['state']} · DNS ${check['dns']}'
+                  '${check['http-status'] is int ? ' · HTTP ${check['http-status']}' : ''}',
+                ),
             Text(
-              _label(
-                context,
-                '仅验证配置的测试地址与当前规则路由。单个网站不可达不代表所有网络断开；DNS 未单独检测时不会显示正常。诊断不会修改配置或切换节点。',
-                'Checks the configured endpoint through the current route. One failed site does not prove an outage. DNS is only marked resolved after a separate lookup. Diagnostics do not change configuration or select a node.',
-              ),
+              context.appLocalizations.networkHealthConsensusNote,
               style: AppTextStyle.footnote.of(context),
             ),
           ],

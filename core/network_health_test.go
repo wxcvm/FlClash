@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
 	"net/netip"
 	"testing"
@@ -19,6 +20,7 @@ func TestRecoveryHealthDistinguishesDNSAndRouteFailures(t *testing.T) {
 		{name: "success", probe: &ProbeResult{StatusCode: 204}, want: "reachable"},
 		{name: "http error", probe: &ProbeResult{StatusCode: 403}, want: "http-response"},
 		{name: "busy", want: "inconclusive"},
+		{name: "certificate failure", probe: &ProbeResult{Error: "failed", cause: x509.UnknownAuthorityError{}}, want: "tls-failure"},
 		{name: "dns failure", probe: &ProbeResult{Error: "failed"}, dnsErr: errors.New("DNS timeout"), want: "dns-failure", wantLookup: true},
 		{name: "no DNS answers", probe: &ProbeResult{Error: "failed"}, want: "dns-failure", wantLookup: true},
 		{name: "route failure", probe: &ProbeResult{Error: "timeout"}, addresses: []netip.Addr{netip.MustParseAddr("192.0.2.1")}, want: "route-unreachable", wantLookup: true},

@@ -43,11 +43,27 @@ Future<bool> verifyDesktopNetwork({
           (state == 'dns-failure' || state == 'route-unreachable') &&
           health['attempt'] == 2 &&
           health['confirmed-failures'] == 2 &&
+           hasConfirmedNetworkFailure(health) &&
           (mayRecover?.call() ?? true);
     }
     await wait();
   }
   return false;
+}
+
+bool hasConfirmedNetworkFailure(Map<String, dynamic> health) {
+  final checks = health['checks'];
+  if (checks is! List || checks.length != 2) return false;
+  final hosts = <String>{};
+  for (final check in checks) {
+    if (check is! Map ||
+        (check['state'] != 'dns-failure' &&
+            check['state'] != 'route-unreachable')) return false;
+    final host = check['host'];
+    if (host is! String || host.isEmpty) return false;
+    hosts.add(host.toLowerCase().replaceFirst(RegExp(r'\.$'), ''));
+  }
+  return hosts.length == 2;
 }
 
 /// A local IPC timeout is distinct from an unreachable remote endpoint.

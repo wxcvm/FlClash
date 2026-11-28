@@ -347,6 +347,12 @@ abstract class CoreHandlerInterface {
 
   Future<void> reportNetworkChange() => _command(CoreMethod.networkChanged);
 
+  Future<Map<String, dynamic>> getNetworkSnapshot() =>
+      _query(CoreMethod.networkSnapshot, _json);
+
+  Future<Map<String, dynamic>> traceNetworkDns() =>
+      _query(CoreMethod.networkDnsTrace, _json);
+
   Future<void> recoverNetwork() => _command(CoreMethod.networkRecover);
 
   Future<Map<String, dynamic>> getNetworkHealth() {

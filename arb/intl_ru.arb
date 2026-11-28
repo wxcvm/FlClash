@@ -1079,5 +1079,21 @@
   "fakeipFilterDesc": "Эти домены получают реальные IP вместо Fake-IP. В режиме whitelist Fake-IP получают только они.",
   "fallbackFilterGeositeDesc": "Домены из этих категорий GeoSite сразу разрешаются через Fallback.",
   "fallbackFilterIpcidrDesc": "Если Nameserver возвращает IP из этих диапазонов, используется ответ Fallback.",
-  "fallbackFilterDomainDesc": "Эти домены сразу разрешаются через Fallback."
+  "fallbackFilterDomainDesc": "Эти домены сразу разрешаются через Fallback.",
+  "networkHealthVerified": "Проверенные маршруты доступны",
+  "networkHealthPartial": "Частичная доступность; соединения сохранены",
+  "networkHealthConsensusNote": "Проверяются заданный адрес и независимый контрольный адрес по текущим правилам. Выходы могут различаться. Сбой одного сайта не считается общим сбоем. DNS оценивается после отдельного запроса. Диагностика не меняет правила, владельца DNS и ручной выбор.",
+  "adguardDnsModeTitle": "Управление DNS / совместимость с AdGuard",
+  "adguardDnsProfileMode": "DNS профиля / FlClash (сохранить политику)",
+  "adguardDnsSystemMode": "DNS Windows / AdGuard (проверить перехват)",
+  "adguardDnsRestorePreview": "Восстановить DNS, резервные серверы, начальное разрешение, политику и DNS TUN из сохранённого профиля. Подписки не изменяются. При применении возможен краткий разрыв; при ошибке возвращается предыдущий режим.",
+  "adguardDnsSystemPreview": "Изменения создаваемой конфигурации:\nОсновной DNS, bootstrap, узлы и DIRECT → system://\nУсловия политик сохраняются, серверы → system://\nFallback → пусто; respect-rules → false\nDNS TUN → disabled; перехват DNS → пусто\nНастройки и подписки сохраняются. Реальные IP могут изменить применение доменных правил. Режим относится только к Mihomo. Подтвердите уникальный тестовый запрос в журнале AdGuard. Возможен краткий разрыв; ошибка возвращает предыдущий режим.",
+  "networkHealthTlsFailure": "Ошибка проверки сертификата; проверьте доверие HTTPS-фильтрации",
+  "networkCoreDnsEvidenceTitle": "Подтверждение пути DNS ядра через AdGuard",
+  "networkCoreDnsEvidenceDetail": "Запрос ядра: {host}; состояние: {state}; DNS: {resolver}; UTC: {timestamp}; PID: {processId}. Отсутствие адреса может быть нормальным отрицательным ответом. Перехват подтверждается только совпадением имени, времени и процесса в журнале AdGuard.",
+  "networkCoreDnsEvidenceMissing": "Корректная метка запроса ядра не получена; перехват AdGuard не подтверждён.",
+  "networkCoreDnsEvidenceTimeout": "Запрос ядра не завершён; успешный системный DNS не подтверждает исправность DNS ядра.",
+  "networkRouteSnapshotTitle": "Интерфейсы Windows IP Helper и маршруты IPv4/IPv6",
+  "networkRouteSnapshotDetail": "Снимок: {state}; интерфейсы: {interfaces}; маршруты: {routes}; данные TUN: {tun}. Проверяются фактические диапазоны ядра. Выборка маршрутов не подтверждает полную связность; настройки TUN Mihomo не применяются к независимым ядрам.",
+  "networkRouteSnapshotUnavailable": "Структурированный снимок недоступен. Диагностика остаётся только для чтения и не разрешает пересоздание адаптера."
 }

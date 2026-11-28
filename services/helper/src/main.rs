@@ -10,9 +10,18 @@ use crate::service::hub::run_service;
 use tokio::runtime::Runtime;
 
 mod service;
+#[cfg(any(test, all(feature = "windows-service", target_os = "windows")))]
+mod update_watchdog;
 
 #[cfg(all(feature = "windows-service", target_os = "windows"))]
 pub fn main() -> anyhow::Result<()> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("--watch-update") {
+        if args.len() != 2 {
+            anyhow::bail!("--watch-update takes one transaction ID");
+        }
+        return update_watchdog::run(&args[1]);
+    }
     service::windows::main()
 }
 

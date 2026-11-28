@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/core/desktop/windows_ipv4_routes.dart';
 
 typedef LocalPortProbe = Future<void> Function(int port);
@@ -38,6 +39,8 @@ final class DesktopNetworkDiagnostics {
   final CoreHealthProbe? coreHealth;
   final NodeDnsProbe? nodeDns;
   final NodeHttpsProbe? nodeHttps;
+  final CoreHealthProbe? hostSnapshot;
+  final CoreHealthProbe? coreDnsTrace;
 
   DesktopNetworkDiagnostics({
     LocalPortProbe? localPort,
@@ -47,6 +50,8 @@ final class DesktopNetworkDiagnostics {
     this.coreHealth,
     this.nodeDns,
     this.nodeHttps,
+    this.hostSnapshot,
+    this.coreDnsTrace,
   }) : localPort = localPort ?? _checkLocalPort,
        proxiedHttps = proxiedHttps ?? _checkProxiedHttps,
        systemDns = systemDns ?? InternetAddress.lookup,
@@ -217,6 +222,25 @@ final class DesktopNetworkDiagnostics {
                 '只有日志出现该请求才能确认由 AdGuard 接管',
           ),
         );
+      }
+    }
+
+    if (followingWindowsDns && running && !nativeEngine && coreDnsTrace != null) {
+      try {
+        final trace = await coreDnsTrace!().timeout(const Duration(seconds: 6));
+        final host = trace['host'];
+        final validHost = host is String && RegExp(r'^flclash-core-[a-f0-9]{24}\.example\.com$').hasMatch(host);
+        final checkedAt = trace['checked-at'];
+        final timestamp = checkedAt is int ? DateTime.fromMillisecondsSinceEpoch(checkedAt, isUtc: true).toIso8601String() : 'unknown';
+        checks.add(NetworkCheck(
+          currentAppLocalizations.networkCoreDnsEvidenceTitle,
+          NetworkCheckState.warning,
+          validHost
+              ? currentAppLocalizations.networkCoreDnsEvidenceDetail(host, '${trace['state']}', '${trace['resolver']}', timestamp, '${trace['process-id'] ?? 'unknown'}')
+              : currentAppLocalizations.networkCoreDnsEvidenceMissing,
+        ));
+      } on Exception {
+        checks.add(NetworkCheck(currentAppLocalizations.networkCoreDnsEvidenceTitle, NetworkCheckState.warning, currentAppLocalizations.networkCoreDnsEvidenceTimeout));
       }
     }
 
@@ -433,6 +457,22 @@ final class DesktopNetworkDiagnostics {
       );
     }
 
+    if (hostSnapshot != null) {
+      try {
+        final snapshot = await hostSnapshot!().timeout(const Duration(seconds: 5));
+        final interfaces = snapshot['interfaces'];
+        final routes = snapshot['routes'];
+        final state = nativeEngine ? 'native-unverified' : snapshot['state'] == 'observed' ? snapshot['tun-route-state'] : 'inconclusive';
+        checks.add(NetworkCheck(
+          currentAppLocalizations.networkRouteSnapshotTitle,
+          state == 'adapter-missing' || state == 'coverage-mismatch'
+              ? NetworkCheckState.failed : NetworkCheckState.warning,
+          currentAppLocalizations.networkRouteSnapshotDetail('${snapshot['state']}', '${interfaces is List ? interfaces.length : 0}', '${routes is List ? routes.length : 0}', '$state'),
+        ));
+      } on Exception {
+        checks.add(NetworkCheck(currentAppLocalizations.networkRouteSnapshotTitle, NetworkCheckState.warning, currentAppLocalizations.networkRouteSnapshotUnavailable));
+      }
+    }
     return checks;
   }
 }

@@ -1079,5 +1079,21 @@
   "fakeipFilterDesc": "这些域名不使用 Fake-IP，返回真实 IP；过滤模式为 whitelist 时则只有它们使用 Fake-IP。",
   "fallbackFilterGeositeDesc": "属于这些 GeoSite 分类的域名直接使用 Fallback 解析。",
   "fallbackFilterIpcidrDesc": "Nameserver 返回这些网段内的 IP 时，改用 Fallback 的结果。",
-  "fallbackFilterDomainDesc": "这些域名直接使用 Fallback 解析。"
+  "fallbackFilterDomainDesc": "这些域名直接使用 Fallback 解析。",
+  "networkHealthVerified": "被测通路可达",
+  "networkHealthPartial": "部分通路异常，保留现有连接",
+  "networkHealthConsensusNote": "按当前规则验证主测试地址和独立参考地址；不同目标可能使用不同出口。单站失败不代表全网断开。仅在独立解析后报告 DNS 结果，诊断不改变分流规则、DNS 主控或手选节点。",
+  "adguardDnsModeTitle": "DNS 主控 / AdGuard 共存",
+  "adguardDnsProfileMode": "原配置 / FlClash DNS（保留现有策略）",
+  "adguardDnsSystemMode": "Windows / AdGuard DNS（需验证接管）",
+  "adguardDnsRestorePreview": "恢复保存配置中的 DNS 上游、Fallback、Bootstrap、解析路由策略与 TUN DNS 设置，不改写订阅文件。应用配置可能短暂中断连接；应用失败时恢复上一模式。",
+  "adguardDnsSystemPreview": "生成配置变更预览：\n普通、Bootstrap、节点及直连 DNS → system://\n保留策略选择条件，上游 → system://\nFallback → 空；respect-rules → false\nTUN DNS 模式 → disabled；DNS 劫持 → 空\n保存配置和订阅文件保持不变。Windows DNS 可能返回真实地址，影响 TUN 流量的域名规则证据。此模式仅影响 Mihomo，不修改独立原生内核。需在 AdGuard 日志中核对唯一测试域名确认接管。应用配置可能短暂中断连接；失败时恢复上一模式。",
+  "networkHealthTlsFailure": "证书验证失败，请核对 HTTPS 过滤证书信任",
+  "networkCoreDnsEvidenceTitle": "AdGuard 内核 DNS 路径证据",
+  "networkCoreDnsEvidenceDetail": "内核查询：{host}；结果 {state}；解析配置 {resolver}；UTC {timestamp}；进程 PID {processId}。无地址可能是正常否定回答；只有 AdGuard 日志中同一域名、时间和进程的记录才证明实际接管。",
+  "networkCoreDnsEvidenceMissing": "未取得有效内核查询标记；不据此认定 AdGuard 已接管。",
+  "networkCoreDnsEvidenceTimeout": "内核查询未完成；系统解析成功不代表内核 DNS 路径正常。",
+  "networkRouteSnapshotTitle": "Windows IP Helper 网卡与双栈路由",
+  "networkRouteSnapshotDetail": "快照 {state}；网卡 {interfaces}；路由 {routes}；TUN 证据 {tun}。依据内核当前配置的真实网段，不将抽样覆盖等同于全网连通；独立内核不使用 Mihomo 的 TUN 配置判定。",
+  "networkRouteSnapshotUnavailable": "结构化快照不可用；保留只读诊断，不据此重装网卡。"
 }

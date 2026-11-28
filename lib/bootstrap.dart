@@ -8,6 +8,10 @@ import 'package:fl_clash/common/launch.dart';
 import 'package:fl_clash/common/migration.dart';
 import 'package:fl_clash/common/tray.dart';
 import 'package:fl_clash/common/window.dart';
+import 'package:fl_clash/common/windows_update.dart';
+import 'package:fl_clash/core/desktop/native_core.dart';
+import 'package:fl_clash/core/desktop/native_proxy.dart';
+import 'package:fl_clash/providers/native_core.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
@@ -32,8 +36,10 @@ class Bootstrap {
   }
 
   BootDecision _bootDecision = const BootDecision();
+  WindowsUpdateResume? _updateResume;
 
-  Future<ProviderContainer> init(int version) async {
+  Future<ProviderContainer> init(int version, {WindowsUpdateResume? updateResume}) async {
+    _updateResume = updateResume;
     globalState.appEnv = const String.fromEnvironment(
       'APP_ENV',
       defaultValue: 'pre',
@@ -148,11 +154,13 @@ class Bootstrap {
 
   Future<void> _initApp() async {
     unawaited(_container.read(systemActionProvider.notifier).updateTray());
-    unawaited(
+    if (_updateResume == null) unawaited(
       _container.read(profilesActionProvider.notifier).autoUpdateProfiles(),
     );
-    unawaited(clearUpdateDownloads());
-    unawaited(_container.read(commonActionProvider.notifier).autoCheckUpdate());
+    if (_updateResume == null) {
+      unawaited(clearUpdateDownloads());
+      unawaited(_container.read(commonActionProvider.notifier).autoCheckUpdate());
+    }
     unawaited(
       autoLaunch?.updateStatus(_container.read(appSettingProvider).autoLaunch),
     );
@@ -163,15 +171,84 @@ class Bootstrap {
     }
     await _handleFailedPreference();
     await _showCrashRecoveryTip();
+    await _updateResume?.waitForService();
     await _container.read(coreActionProvider.notifier).startCore();
-    if (!_bootDecision.isDegraded) {
+    if (_updateResume case final resume?) {
+      unawaited(_restoreUpdateRun(resume));
+    } else if (!_bootDecision.isDegraded) {
       await _container.read(setupActionProvider.notifier).initStatus();
     }
     _container.read(initProvider.notifier).value = true;
-    unawaited(_container.read(resourcesActionProvider.notifier).autoUpdate());
-    unawaited(_container.read(mitmModulesActionProvider.notifier).autoUpdate());
+    if (_updateResume == null) {
+      unawaited(_container.read(resourcesActionProvider.notifier).autoUpdate());
+      unawaited(_container.read(mitmModulesActionProvider.notifier).autoUpdate());
+    }
     await bootGuard.markRunning();
     unawaited(_container.read(locationPermissionsProvider.notifier).refresh());
+  }
+
+  Future<void> _restoreUpdateRun(WindowsUpdateResume resume) async {
+    try {
+      final setup = _container.read(setupActionProvider.notifier);
+      globalState.needInitStatus = false;
+      final native = resume.manifest['nativeCore'];
+      if (resume.running && native is Map<String, dynamic>) {
+        await setup.applyProfile(force: true);
+        final spec = NativeCoreSpec(
+          kind: NativeCoreKind.values.byName(native['kind'] as String),
+          executable: native['executable'] as String,
+          configPath: native['configPath'] as String,
+        );
+        await nativeCoreHandoff.activate(spec);
+        final endpoint = await detectNativeHttpEndpoint(spec);
+        final tun = await detectNativeTunConfiguration(spec);
+        if (endpoint == null && tun == null) throw StateError('Native connection cannot be verified');
+        final routeReady = tun == null || await waitForWindowsNativeTun(tun) == true;
+        final verified = routeReady && await verifyUpdateEndpoints(proxyPort: endpoint?.port);
+        if (!verified || !nativeCoreRuntime.isRunning) throw StateError('Native reconnect verification failed');
+        await resume.report('connected');
+        return;
+      }
+      if (!await setup.setRunning(resume.running, initialize: true)) {
+        throw StateError('Update run intent could not be restored');
+      }
+      if (!resume.running) {
+        await resume.report('stopped');
+        return;
+      }
+      final core = _container.read(coreHandlerProvider);
+      await core.checkNetworkHealth();
+      final deadline = DateTime.now().add(const Duration(seconds: 28));
+      while (DateTime.now().isBefore(deadline)) {
+        if (!_container.read(isStartProvider)) {
+          await resume.report('cancelled');
+          return;
+        }
+        final health = await core.getNetworkHealth();
+        if (health['state'] == 'reachable' || health['state'] == 'partial-connectivity') {
+          final snapshot = await core.getNetworkSnapshot();
+          final tun = resume.manifest['tun'] == true;
+          final routeState = snapshot['tun-route-state'];
+          final tunPresent = snapshot['state'] == 'observed' &&
+              snapshot['tun-configured'] == true &&
+              (routeState == 'samples-covered' || routeState == 'policy-managed');
+          if (!tun || (tunPresent && await verifyUpdateEndpoints())) {
+            await resume.report('connected');
+            return;
+          }
+        }
+        if (health['state'] != 'checking' && health['state'] != 'idle') break;
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+      throw StateError('Update connectivity verification failed');
+    } catch (error) {
+      commonPrint.log('Update reconnect validation failed: ${compactError(error)}', logLevel: LogLevel.warning);
+      try {
+        await resume.report('failed');
+      } finally {
+        await _container.read(systemActionProvider.notifier).handleExit();
+      }
+    }
   }
 
   Future<void> _showCrashRecoveryTip() async {

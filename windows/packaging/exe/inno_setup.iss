@@ -21,6 +21,8 @@ ArchitecturesInstallIn64BitMode={{ARCH}}
 [Code]
 const
   SYNCHRONIZE = $00100000;
+  PROCESS_QUERY_LIMITED_INFORMATION = $1000;
+  WAIT_OBJECT_0 = 0;
 
 function OpenProcess(dwDesiredAccess: DWORD; bInheritHandle: BOOL; dwProcessId: DWORD): THandle;
   external 'OpenProcess@kernel32.dll stdcall';
@@ -28,6 +30,10 @@ function WaitForSingleObject(hHandle: THandle; dwMilliseconds: DWORD): DWORD;
   external 'WaitForSingleObject@kernel32.dll stdcall';
 function CloseHandle(hObject: THandle): BOOL;
   external 'CloseHandle@kernel32.dll stdcall';
+function QueryFullProcessImageName(hProcess: THandle; dwFlags: DWORD; lpExeName: String; var lpdwSize: DWORD): BOOL;
+  external 'QueryFullProcessImageNameW@kernel32.dll stdcall';
+function GetLastError(): DWORD;
+  external 'GetLastError@kernel32.dll stdcall';
 
 // The app passes /updatefrom=<pid> (windowsUpdateArguments in lib/common)
 // and exits on its own, stopping the Core and clearing the system proxy.
@@ -41,43 +47,76 @@ begin
   Result := UpdatingAppPid > 0;
 end;
 
-procedure WaitForUpdatingApp;
+function IsUnwatchedAppUpdate: Boolean;
+begin
+  Result := IsAppUpdate and (ExpandConstant('{param:watchupdate|}') = '');
+end;
+
+function WaitForUpdatingApp: String;
 var
   Handle: THandle;
+  Image: String;
+  Size: DWORD;
 begin
+  Result := '';
   if not IsAppUpdate then
     Exit;
-  Handle := OpenProcess(SYNCHRONIZE, False, UpdatingAppPid);
-  if Handle <> 0 then
+  Handle := OpenProcess(SYNCHRONIZE or PROCESS_QUERY_LIMITED_INFORMATION, False, UpdatingAppPid);
+  if Handle = 0 then
   begin
-    WaitForSingleObject(Handle, 15000);
+    if GetLastError() <> 87 then
+      Result := 'The updating application could not be identified. No files were replaced.';
+    Exit;
+  end;
+  try
+    Size := 32768;
+    SetLength(Image, Size);
+    if not QueryFullProcessImageName(Handle, 0, Image, Size) then
+    begin
+      Result := 'The updating process path could not be verified.';
+      Exit;
+    end;
+    SetLength(Image, Size);
+    if CompareText(Image, ExpandConstant('{app}\{{EXECUTABLE_NAME}}')) <> 0 then
+    begin
+      Result := 'The updating process belongs to another installation.';
+      Exit;
+    end;
+    if WaitForSingleObject(Handle, 15000) <> WAIT_OBJECT_0 then
+      Result := 'FlClash has not exited. The existing installation was retained.';
+  finally
     CloseHandle(Handle);
   end;
 end;
 
-procedure KillProcesses;
-var
-  Processes: TArrayOfString;
-  i: Integer;
-  ResultCode: Integer;
-begin
-  Processes := ['FlClash.exe', 'FlClashCore.exe', 'FlClashHelperService.exe'];
-
-  for i := 0 to GetArrayLength(Processes)-1 do
-  begin
-    Exec('taskkill', '/f /im ' + Processes[i], '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  end;
-end;
-
-procedure UnregisterHelperService;
+function UnregisterHelperService: String;
 var
   HelperPath: String;
+  ImagePath: String;
+  QuotedPath: String;
   ResultCode: Integer;
 begin
-  HelperPath := ExpandConstant('{app}\\FlClashHelperService.exe');
+  Result := '';
+  HelperPath := ExpandConstant('{app}\FlClashHelperService.exe');
+  if not RegQueryStringValue(HKLM, 'SYSTEM\CurrentControlSet\Services\FlClashHelperService', 'ImagePath', ImagePath) then
+    Exit;
+  QuotedPath := '"' + HelperPath + '"';
+  if (CompareText(ImagePath, QuotedPath) <> 0) and
+     (CompareText(Copy(ImagePath, 1, Length(QuotedPath) + 1), QuotedPath + ' ') <> 0) then
+  begin
+    Result := 'The helper service belongs to another installation. It was not changed.';
+    Exit;
+  end;
   if FileExists(HelperPath) then
   begin
-    Exec(HelperPath, 'uninstall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    if not Exec(HelperPath, 'uninstall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+      Result := 'The helper service could not be stopped.'
+    else if ResultCode <> 0 then
+      Result := 'The helper service did not confirm shutdown.';
+  end
+  else
+  begin
+    Result := 'The registered helper executable is missing.';
   end;
 end;
 
@@ -124,10 +163,9 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  WaitForUpdatingApp;
-  UnregisterHelperService;
-  KillProcesses;
-  Result := '';
+  Result := WaitForUpdatingApp;
+  if Result <> '' then Exit;
+  Result := UnregisterHelperService;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -139,11 +177,17 @@ begin
 end;
 
 function InitializeUninstall(): Boolean;
+var
+  Error: String;
 begin
-  UnregisterHelperService;
-  KillProcesses;
+  Error := UnregisterHelperService;
+  Result := Error = '';
+  if not Result then
+  begin
+    MsgBox(Error, mbError, MB_OK);
+    Exit;
+  end;
   ClearStaleProxy;
-  Result := True;
 end;
 
 // path_provider names these folders after CompanyName and ProductName in
@@ -213,4 +257,4 @@ Name: "{autoprograms}\\{{DISPLAY_NAME}}"; Filename: "{app}\\{{EXECUTABLE_NAME}}"
 Name: "{autodesktop}\\{{DISPLAY_NAME}}"; Filename: "{app}\\{{EXECUTABLE_NAME}}"; Tasks: desktopicon
 [Run]
 Filename: "{app}\\{{EXECUTABLE_NAME}}"; Description: "{cm:LaunchProgram,{{DISPLAY_NAME}}}"; Flags: {% if PRIVILEGES_REQUIRED == 'admin' %}runascurrentuser{% endif %} nowait postinstall skipifsilent
-Filename: "{app}\\{{EXECUTABLE_NAME}}"; Flags: {% if PRIVILEGES_REQUIRED == 'admin' %}runascurrentuser{% endif %} nowait; Check: IsAppUpdate
+Filename: "{app}\\{{EXECUTABLE_NAME}}"; Flags: {% if PRIVILEGES_REQUIRED == 'admin' %}runascurrentuser{% endif %} nowait; Check: IsUnwatchedAppUpdate

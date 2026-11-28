@@ -14,6 +14,10 @@ Map<String, dynamic> health(
   'attempt': attempt,
   'confirmed-failures': failures ?? attempt,
   'source': 'manual',
+  'checks': [
+    {'host': 'primary.test', 'state': state},
+    {'host': 'secondary.test', 'state': state},
+  ],
 };
 
 Future<bool> verify(List<Map<String, dynamic>> results) {
@@ -71,6 +75,7 @@ void main() {
     for (final state in [
       'reachable',
       'http-response',
+      'partial-connectivity',
       'invalid-test-url',
       'inconclusive',
     ]) {
@@ -121,6 +126,14 @@ void main() {
   });
 
   test('inconclusive attempts do not authorize recovery', () async {
+    expect(await verify([{...health('dns-failure')}..remove('checks')]), isFalse);
+    expect(await verify([{
+      ...health('dns-failure'),
+      'checks': [
+        {'host': 'primary.test', 'state': 'dns-failure'},
+        {'host': 'secondary.test', 'state': 'reachable'},
+      ],
+    }]), isFalse);
     expect(
       await verify([
         health('checking', attempt: 1, failures: 0),

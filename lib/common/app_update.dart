@@ -92,9 +92,10 @@ final class UpdateDownloading extends UpdateDownload {
 }
 
 final class UpdateReady extends UpdateDownload {
-  const UpdateReady(super.tag, this.path);
+  const UpdateReady(super.tag, this.path, {this.sha256});
 
   final String path;
+  final String? sha256;
 }
 
 @visibleForTesting

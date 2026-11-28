@@ -1,5 +1,45 @@
 # Windows AdGuard / FlClash DNS coexistence
 
+## Stability integration
+
+The Network page presents two explicit DNS ownership modes: the saved profile /
+FlClash policy, and Windows / AdGuard collaboration. The existing opt-in preference
+is retained, so upgrades do not change DNS ownership. Selecting a different mode
+shows the generated configuration changes and the impact on domain-rule evidence
+before applying; failed application restores the previous preference and profile.
+
+The health probe now checks the configured target and an independent reference,
+with at most two concurrent probes and two rounds. A single target failure is
+partial connectivity, not permission to tear down sessions. Recovery first resets
+resolver state and verifies again; outbound rebuilding needs fresh multi-target
+failure evidence. Manual selections and DNS ownership are never switched by recovery.
+
+Windows diagnostics also use the IP Helper IPv4/IPv6 route table, including
+interface metrics and the active configuration's Fake-IP ranges. Equal-cost
+ambiguity, failed snapshots, explicit custom routing and intended exclusions do
+not authorize repair. TUN repair confirms a missing adapter or lost default-owned
+coverage twice, uses the existing cooldown and recreates only its own listener.
+A recreated listener invalidates the route epoch before a fresh verification.
+
+The optional core DNS trace emits a fresh `flclash-core-<nonce>.example.com`
+query from Mihomo, separately from the application's system-resolver query.
+Neither a negative answer nor a `system-configured` result proves AdGuard
+interception. Correlate the exact host, time and originating process in AdGuard's
+query log. Private DoH paths and account identifiers are not read or exported.
+
+Windows self-updates stage verified packages and snapshots while the original
+connection is still running. A copied Helper launches an offline transaction
+watchdog, which must acknowledge readiness before the app exits. The updater
+restores the previous run intent independently of the normal auto-run preference.
+A candidate must produce a fresh connectivity receipt, not merely start a process;
+failure restores the prior program and consistent database snapshot and relaunches
+it. A prior stopped state stays stopped. The watchdog does not depend on an online
+agent session, change AdGuard settings, or kill applications by image name.
+
+`tool/windows/test-update-watchdog.ps1` exercises disposable executables and data,
+including installation failure and reconnect failure rollback. It does not test
+AdGuard, the real installer, a real TUN or an active production installation.
+
 This addresses one narrow bootstrap case, not every possible third-party DNS
 interception conflict. In generated Mihomo Fake-IP blacklist configurations,
 encrypted DNS resolver hostnames explicitly present in the active DNS section

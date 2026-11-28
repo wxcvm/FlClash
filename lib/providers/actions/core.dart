@@ -8,7 +8,7 @@ class CoreAction extends _$CoreAction {
   Future<bool>? _restartOperation;
   int _networkEventRevision = 0;
   int _networkVerifications = 0;
-  DateTime? _lastWatchdogRefresh;
+  DateTime? _lastNetworkRecovery;
   DateTime? _lastWatchdogRestart;
 
   @override
@@ -165,23 +165,25 @@ class CoreAction extends _$CoreAction {
         isCurrent: current,
         startedAt: DateTime.now().millisecondsSinceEpoch,
         refreshPath: refreshPath ? _core.reportNetworkChange : null,
-        mayRecover: watchdog
-            ? () {
-                final last = _lastWatchdogRefresh;
+        mayRecover: () {
+                final last = _lastNetworkRecovery;
                 return last == null ||
                     DateTime.now().difference(last) >=
                         const Duration(minutes: 2);
-              }
-            : null,
+              },
       );
       if (recover && current()) {
-        if (watchdog) {
-          // One endpoint is not proof that all traffic is broken. Refresh
-          // resolver transports without closing live connections.
-          _lastWatchdogRefresh = DateTime.now();
-          await reportNetworkChange();
-        } else {
-          await reportNetworkChange(recover: true);
+        _lastNetworkRecovery = DateTime.now();
+        await _core.reportNetworkChange();
+        if (!current()) return;
+        final stillBroken = await verifyDesktopNetwork(
+          check: _core.checkNetworkHealth,
+          read: _core.getNetworkHealth,
+          isCurrent: current,
+          startedAt: DateTime.now().millisecondsSinceEpoch,
+        );
+        if (stillBroken && current()) {
+          await _core.recoverNetwork();
         }
       }
     } catch (error) {

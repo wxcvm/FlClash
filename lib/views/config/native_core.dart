@@ -372,6 +372,8 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
         kind == null && await preferences.getFollowWindowsSystemDns();
     final checks =
         await DesktopNetworkDiagnostics(
+          hostSnapshot: () => ref.read(coreHandlerProvider).getNetworkSnapshot(),
+          coreDnsTrace: () => ref.read(coreHandlerProvider).traceNetworkDns(),
           coreHealth: () => ref.read(coreHandlerProvider).getNetworkHealth(),
           nodeDns: (name) => ref.read(coreHandlerProvider).checkNodeDns(name),
           nodeHttps: (name) =>

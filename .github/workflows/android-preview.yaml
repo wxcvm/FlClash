@@ -14,6 +14,11 @@ on:
         required: false
         type: boolean
         default: false
+      artifact_only:
+        description: Same-repository stability branch artifacts without publication
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 
@@ -32,7 +37,7 @@ env:
 
 jobs:
   android:
-    if: github.repository == 'wxcvm/FlClash' && github.ref == 'refs/heads/main'
+    if: github.repository == 'wxcvm/FlClash' && (github.ref == 'refs/heads/main' || (inputs.artifact_only && startsWith(github.ref, 'refs/heads/codex/stability-')))
     runs-on: ubuntu-latest
     steps:
       - name: Validate build target

@@ -42,15 +42,15 @@ func windowsTunAdapterMissing(name string) bool {
 // Protected by configMu, like the applied configuration and listener changes.
 var lastTunRepair time.Time
 
-func recoverWindowsTunListener(ctx context.Context, valid func() bool) {
+func recoverWindowsTunListener(ctx context.Context, valid func() bool) bool {
 	if runtime.GOOS != "windows" {
-		return
+		return false
 	}
 	configMu.Lock()
 	if ctx.Err() != nil || !valid() || !isRunning.Load() ||
 		currentConfig == nil || appliedConfigDigest == nil {
 		configMu.Unlock()
-		return
+		return false
 	}
 	cfg := currentConfig
 	general := cfg.General
@@ -59,7 +59,7 @@ func recoverWindowsTunListener(ctx context.Context, valid func() bool) {
 	now := time.Now()
 	missing := general.Tun.Enable && actual.Enable &&
 		now.Sub(lastTunRepair) >= 2*time.Minute &&
-		windowsTunAdapterMissing(actual.Device)
+		(windowsTunAdapterMissing(actual.Device) || windowsTunRouteCoverageMissing(cfg, actual))
 	if missing {
 		// Do not hold the configuration lock while waiting for Windows to
 		// finish a transient adapter update.
@@ -68,7 +68,7 @@ func recoverWindowsTunListener(ctx context.Context, valid func() bool) {
 		defer timer.Stop()
 		select {
 		case <-ctx.Done():
-			return
+			return false
 		case <-timer.C:
 		}
 		configMu.Lock()
@@ -76,7 +76,7 @@ func recoverWindowsTunListener(ctx context.Context, valid func() bool) {
 	defer configMu.Unlock()
 	if ctx.Err() != nil || !valid() || !isRunning.Load() ||
 		currentConfig != cfg || appliedConfigDigest == nil {
-		return
+		return false
 	}
 	actual = listener.GetTunConf()
 	now = time.Now()
@@ -86,8 +86,8 @@ func recoverWindowsTunListener(ctx context.Context, valid func() bool) {
 	if !shouldRetryTun(general.Tun.Enable, actual.Enable, lastTunRepair, now) {
 		if !missing || !general.Tun.Enable || !actual.Enable || actual.Device != observedDevice ||
 			now.Sub(lastTunRepair) < 2*time.Minute ||
-			!windowsTunAdapterMissing(actual.Device) {
-			return
+			(!windowsTunAdapterMissing(actual.Device) && !windowsTunRouteCoverageMissing(cfg, actual)) {
+			return false
 		}
 		// ReCreateTun otherwise only calls OnReload for identical options.
 		// Close the missing adapter's stale listener before recreating it.
@@ -95,7 +95,7 @@ func recoverWindowsTunListener(ctx context.Context, valid func() bool) {
 		disabled.Enable = false
 		listener.ReCreateTun(disabled, tunnel.Tunnel)
 		closedMissingAdapter = true
-		log.Warnln("[Network recovery] Windows TUN adapter %s missing; rebuilding listener", observedDevice)
+		log.Warnln("[Network recovery] Windows TUN adapter or owned route coverage missing for %s; rebuilding listener", observedDevice)
 	}
 
 	// Reuse the original startup bootstrap idea: pin physical egress until
@@ -112,7 +112,7 @@ func recoverWindowsTunListener(ctx context.Context, valid func() bool) {
 	// Once a missing adapter has been closed, finish this repair under the
 	// config lock even if the probe expires; the next stop/apply can follow.
 	if !closedMissingAdapter && (ctx.Err() != nil || !valid()) {
-		return
+		return false
 	}
 	lastTunRepair = now
 	listener.ReCreateTun(general.Tun, tunnel.Tunnel)
@@ -121,4 +121,6 @@ func recoverWindowsTunListener(ctx context.Context, valid func() bool) {
 	} else {
 		log.Warnln("[Network recovery] TUN listener still disabled after repair")
 	}
+	bumpRouteEpoch()
+	return true
 }
