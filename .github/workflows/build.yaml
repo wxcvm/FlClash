@@ -67,6 +67,7 @@ jobs:
         run: |
           bash tool/ci/test-wait-main-ci.sh
           bash tool/ci/test-branch-scope.sh
+          bash tool/ci/test-check-device-candidate.sh
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
