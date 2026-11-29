@@ -96,18 +96,14 @@ class CoreAction extends _$CoreAction {
     await _core.closeConnections();
   }
 
-  Future<void> reportNetworkChange({bool recover = false}) async {
+  Future<void> reportNetworkChange() async {
     _networkEventRevision++;
     if (service?.nativeOwnsRuntime == true) return;
     if (ref.read(coreStatusProvider) != CoreStatus.connected) {
       return;
     }
     try {
-      if (recover) {
-        await _core.recoverNetwork();
-      } else {
-        await _core.reportNetworkChange();
-      }
+      await _core.reportNetworkChange();
     } catch (error) {
       commonPrint.log(
         'reportNetworkChange error: $error',

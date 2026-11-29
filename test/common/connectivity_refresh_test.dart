@@ -3,22 +3,25 @@ import 'package:fl_clash/application.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('desktop recovery only follows a physical change or outage', () {
-    const wifi = [ConnectivityResult.wifi];
-    const vpnWifi = [ConnectivityResult.wifi, ConnectivityResult.vpn];
-    const ethernet = [ConnectivityResult.ethernet];
-    const offline = [ConnectivityResult.none];
-    const vpn = [ConnectivityResult.vpn];
+  test(
+    'connected Windows handovers and same-transport events verify the path',
+    () {
+      const wifi = [ConnectivityResult.wifi];
+      const vpnWifi = [ConnectivityResult.wifi, ConnectivityResult.vpn];
+      const ethernet = [ConnectivityResult.ethernet];
+      const offline = [ConnectivityResult.none];
+      const vpn = [ConnectivityResult.vpn];
 
-    expect(shouldRecoverDesktopNetwork(null, wifi), isFalse);
-    expect(shouldRecoverDesktopNetwork(wifi, vpnWifi), isFalse);
-    expect(shouldRecoverDesktopNetwork(wifi, wifi), isFalse);
-    expect(shouldRecoverDesktopNetwork(vpnWifi, offline), isFalse);
-    expect(shouldRecoverDesktopNetwork(offline, vpnWifi), isTrue);
-    expect(shouldRecoverDesktopNetwork(wifi, ethernet), isTrue);
-    expect(shouldRecoverDesktopNetwork(vpn, wifi), isFalse);
-    expect(shouldRecoverDesktopNetwork(wifi, vpn), isFalse);
-  });
+      expect(shouldVerifyWindowsNetwork(null, wifi), isFalse);
+      expect(shouldVerifyWindowsNetwork(wifi, vpnWifi), isFalse);
+      expect(shouldVerifyWindowsNetwork(wifi, wifi), isTrue);
+      expect(shouldVerifyWindowsNetwork(vpnWifi, offline), isFalse);
+      expect(shouldVerifyWindowsNetwork(offline, vpnWifi), isTrue);
+      expect(shouldVerifyWindowsNetwork(wifi, ethernet), isTrue);
+      expect(shouldVerifyWindowsNetwork(vpn, wifi), isTrue);
+      expect(shouldVerifyWindowsNetwork(wifi, vpn), isFalse);
+    },
+  );
 
   test('physical reconnect survives simultaneous VPN changes', () {
     const wifi = [ConnectivityResult.wifi];

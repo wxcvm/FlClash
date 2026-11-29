@@ -85,17 +85,13 @@ Set<ConnectivityResult> physicalNetworks(List<ConnectivityResult> results) =>
         )
         .toSet();
 
-bool shouldRecoverDesktopNetwork(
+bool shouldVerifyWindowsNetwork(
   List<ConnectivityResult>? previous,
   List<ConnectivityResult> current,
-) {
-  if (previous == null) return false;
-  final before = physicalNetworks(previous);
-  final after = physicalNetworks(current);
-  if (after.isEmpty) return false;
-  if (before.isEmpty) return previous.contains(ConnectivityResult.none);
-  return !setEquals(before, after);
-}
+) =>
+    previous != null &&
+    physicalNetworks(current).isNotEmpty &&
+    shouldRefreshAfterConnectivityChange(previous, current);
 
 class Application extends ConsumerStatefulWidget {
   const Application({super.key});
@@ -107,7 +103,6 @@ class Application extends ConsumerStatefulWidget {
 class ApplicationState extends ConsumerState<Application> {
   Timer? _autoUpdateProfilesTaskTimer;
   List<ConnectivityResult>? _previousConnectivityResults;
-  bool _pendingDesktopRecovery = false;
   int _desktopNetworkRevision = 0;
   // Windows can only watch SIGINT and SIGHUP.
   final _terminateSignals = system.isDesktop && !system.isWindows
@@ -190,31 +185,25 @@ class ApplicationState extends ConsumerState<Application> {
           .onAutoSpeedNetworkChange(physicalNetworks(results).isNotEmpty);
       // Android's NetworkObserver tells the Core about a new network itself.
       if (system.isDesktop) {
-        if (physicalNetworks(results).isEmpty) {
-          _pendingDesktopRecovery = false;
-        } else if (system.isWindows &&
-            shouldRecoverDesktopNetwork(previous, results)) {
-          _pendingDesktopRecovery = true;
-        }
+        final verify =
+            system.isWindows && shouldVerifyWindowsNetwork(previous, results);
         final revision = ++_desktopNetworkRevision;
-        debouncer.call(FunctionTag.networkChange, () async {
-          await dnsSync;
-          if (!mounted || revision != _desktopNetworkRevision) return;
-          final recover = _pendingDesktopRecovery;
-          _pendingDesktopRecovery = false;
-          final core = ref.read(coreActionProvider.notifier);
-          await core.reportNetworkChange(recover: recover);
-          if (!mounted || revision != _desktopNetworkRevision) return;
-          // A Wi-Fi reconnect can report the same transport set. Verify
-          // the route after the passive DNS reset instead of closing all
-          // sockets solely because another connectivity event arrived.
-          if (system.isWindows &&
-              !recover &&
-              previous != null &&
-              physicalNetworks(results).isNotEmpty) {
-            await core.verifyNetworkAfterResume();
-          }
-        }, duration: const Duration(milliseconds: 200));
+        debouncer.call(
+          FunctionTag.networkChange,
+          () async {
+            await dnsSync;
+            if (!mounted || revision != _desktopNetworkRevision) return;
+            final core = ref.read(coreActionProvider.notifier);
+            if (verify) {
+              await core.verifyNetworkAfterResume(refreshPath: true);
+            } else {
+              await core.reportNetworkChange();
+            }
+          },
+          duration: verify
+              ? const Duration(seconds: 2)
+              : const Duration(milliseconds: 200),
+        );
       }
     }
   }
