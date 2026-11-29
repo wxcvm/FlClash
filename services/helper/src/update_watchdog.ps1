@@ -67,9 +67,18 @@ namespace FlClash {
     [DllImport("advapi32.dll", SetLastError = true)]
     static extern bool OpenProcessToken(IntPtr process, uint access, out SafeAccessTokenHandle token);
 
+    [DllImport("advapi32.dll", SetLastError = true)]
+    static extern bool DuplicateTokenEx(SafeAccessTokenHandle source, uint access, IntPtr security,
+      int impersonationLevel, int tokenType, out SafeAccessTokenHandle copy);
+
     [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     static extern bool CreateProcessWithTokenW(SafeAccessTokenHandle token, uint logon, string path,
       StringBuilder arguments, uint flags, IntPtr env, string directory,
+      ref Startup startup, out ProcessInfo info);
+
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    static extern bool CreateProcessAsUserW(SafeAccessTokenHandle token, string path, StringBuilder arguments,
+      IntPtr processSecurity, IntPtr threadSecurity, bool inherit, uint flags, IntPtr env, string directory,
       ref Startup startup, out ProcessInfo info);
 
     [DllImport("userenv.dll", SetLastError = true)]
@@ -108,9 +117,12 @@ namespace FlClash {
     static extern bool CloseHandle(IntPtr handle);
 
     public static SafeAccessTokenHandle OpenOwner(Process parent) {
-      SafeAccessTokenHandle token;
-      if (!OpenProcessToken(parent.Handle, 0x000B, out token)) throw LastError("OpenProcessToken");
-      return token;
+      SafeAccessTokenHandle source, copy;
+      if (!OpenProcessToken(parent.Handle, 0x000A, out source)) throw LastError("OpenProcessToken");
+      using (source) {
+        if (!DuplicateTokenEx(source, 0x000F, IntPtr.Zero, 2, 1, out copy)) throw LastError("DuplicateTokenEx");
+        return copy;
+      }
     }
 
     static Win32Exception LastError(string operation) {
@@ -121,6 +133,18 @@ namespace FlClash {
     static void SetKillOnClose(SafeFileHandle job, bool enable) {
       var limits = new Limits { Flags = enable ? KillOnClose : 0 };
       if (!SetInformationJobObject(job, ExtendedLimits, ref limits, Marshal.SizeOf(typeof(Limits)))) throw LastError("SetInformationJobObject");
+    }
+
+    static void CreateOwnerProcess(SafeAccessTokenHandle token, string path, string command, string directory,
+      IntPtr environment, ref Startup startup, out ProcessInfo info) {
+      const uint flags = SuspendedNoWindow | 0x400;
+      if (CreateProcessAsUserW(token, path, new StringBuilder(command), IntPtr.Zero, IntPtr.Zero,
+          false, flags, environment, directory, ref startup, out info)) return;
+      var primary = LastError("CreateProcessAsUserW");
+      if (CreateProcessWithTokenW(token, 0, path, new StringBuilder(command), flags,
+          environment, directory, ref startup, out info)) return;
+      var secondary = LastError("CreateProcessWithTokenW");
+      throw new InvalidOperationException(primary.Message + "; " + secondary.Message, secondary);
     }
 
     public sealed class Lease : IDisposable {
@@ -155,17 +179,19 @@ namespace FlClash {
       var job = CreateJobObjectW(IntPtr.Zero, null);
       if (job.IsInvalid) throw LastError("CreateJobObjectW");
       var startup = new Startup { cb = Marshal.SizeOf(typeof(Startup)) };
-      var command = new StringBuilder("\"" + path + "\" " + arguments);
+      var command = "\"" + path + "\" " + arguments;
       var directory = Path.GetDirectoryName(path);
       var info = new ProcessInfo();
       IntPtr environment = IntPtr.Zero;
       try {
         SetKillOnClose(job, true);
         if (token != null && !CreateEnvironmentBlock(out environment, token, false)) throw LastError("CreateEnvironmentBlock");
-        bool created = token == null
-          ? CreateProcessW(path, command, IntPtr.Zero, IntPtr.Zero, false, SuspendedNoWindow, IntPtr.Zero, directory, ref startup, out info)
-          : CreateProcessWithTokenW(token, 0, path, command, SuspendedNoWindow | 0x400, environment, directory, ref startup, out info);
-        if (!created) throw LastError(token == null ? "CreateProcessW" : "CreateProcessWithTokenW");
+        if (token == null) {
+          if (!CreateProcessW(path, new StringBuilder(command), IntPtr.Zero, IntPtr.Zero, false,
+              SuspendedNoWindow, IntPtr.Zero, directory, ref startup, out info)) throw LastError("CreateProcessW");
+        } else {
+          CreateOwnerProcess(token, path, command, directory, environment, ref startup, out info);
+        }
         if (!AssignProcessToJobObject(job, info.Process)) throw LastError("AssignProcessToJobObject");
         var process = Process.GetProcessById(info.Pid);
         var handle = process.Handle;
