@@ -257,7 +257,7 @@ void main() {
           '/$repository/releases': () => ResponseBody.fromString(page, 200),
           '/$repository/releases/download/$newer/SHA256SUMS': () =>
               ResponseBody.fromString(
-                '$digest  FlClash-0.9.3-preview.10.1-$suffix',
+                '$watchedWindowsInstallerMarker\n$digest  FlClash-0.9.3-preview.10.1-$suffix',
                 200,
               ),
           '/$repository/releases/download/$newer/FlClash-0.9.3-preview.10.1-$suffix':
@@ -290,7 +290,7 @@ void main() {
                 ResponseBody.fromString('', 404),
             '/$repository/releases/download/$older/SHA256SUMS': () =>
                 ResponseBody.fromString(
-                  '$digest  FlClash-0.9.3-preview.9.2-$suffix',
+                  '$watchedWindowsInstallerMarker\n$digest  FlClash-0.9.3-preview.9.2-$suffix',
                   200,
                 ),
             '/$repository/releases/download/$older/FlClash-0.9.3-preview.9.2-$suffix':
@@ -343,7 +343,7 @@ void main() {
           ),
           '/$repository/releases/download/$newer/SHA256SUMS': () =>
               ResponseBody.fromString(
-                '$digest  FlClash-0.9.3-preview.10.1-$suffix',
+                '$watchedWindowsInstallerMarker\n$digest  FlClash-0.9.3-preview.10.1-$suffix',
                 200,
               ),
           '/$repository/releases/download/$newer/FlClash-0.9.3-preview.10.1-$suffix':
@@ -361,40 +361,37 @@ void main() {
       });
     });
 
-    test(
-      'offers the release page when the platform package is missing',
-      () async {
-        final request = Request()
-          ..releaseDio.httpClientAdapter = _PathAdapter({
-            '/repos/$repository/releases?page=1': () => ResponseBody.fromString(
-              jsonEncode([
-                {
-                  'tag_name': newer,
-                  'draft': false,
-                  'assets': [
-                    {'name': releaseChecksumsName},
-                  ],
-                },
-              ]),
-              200,
-              headers: {
-                'content-type': ['application/json'],
+    test('offers the release page when the platform package is missing', () async {
+      final request = Request()
+        ..releaseDio.httpClientAdapter = _PathAdapter({
+          '/repos/$repository/releases?page=1': () => ResponseBody.fromString(
+            jsonEncode([
+              {
+                'tag_name': newer,
+                'draft': false,
+                'assets': [
+                  {'name': releaseChecksumsName},
+                ],
               },
-            ),
-            '/$repository/releases/download/$newer/SHA256SUMS': () =>
-                ResponseBody.fromString(
-                  '$digest  FlClash-0.9.3-preview.10.1-$suffix',
-                  200,
-                ),
-            '/$repository/releases/download/$newer/FlClash-0.9.3-preview.10.1-$suffix':
-                () => ResponseBody.fromString('', 404),
-          });
+            ]),
+            200,
+            headers: {
+              'content-type': ['application/json'],
+            },
+          ),
+          '/$repository/releases/download/$newer/SHA256SUMS': () =>
+              ResponseBody.fromString(
+                '$watchedWindowsInstallerMarker\n$digest  FlClash-0.9.3-preview.10.1-$suffix',
+                200,
+              ),
+          '/$repository/releases/download/$newer/FlClash-0.9.3-preview.10.1-$suffix':
+              () => ResponseBody.fromString('', 404),
+        });
 
-        final release = await request.latestPreviewRelease(suffix);
-        expect(release['tag_name'], newer);
-        expect(release['asset_available'], isFalse);
-      },
-    );
+      final release = await request.latestPreviewRelease(suffix);
+      expect(release['tag_name'], newer);
+      expect(release['asset_available'], isFalse);
+    });
 
     test('skips a preview without the platform checksum', () async {
       final request = Request()
@@ -403,10 +400,13 @@ void main() {
               ResponseBody.fromString('{}', 429),
           '/$repository/releases': () => ResponseBody.fromString(page, 200),
           '/$repository/releases/download/$newer/SHA256SUMS': () =>
-              ResponseBody.fromString('$digest  other.apk', 200),
+              ResponseBody.fromString(
+                '$watchedWindowsInstallerMarker\n$digest  other.apk',
+                200,
+              ),
           '/$repository/releases/download/$older/SHA256SUMS': () =>
               ResponseBody.fromString(
-                '$digest  FlClash-0.9.3-preview.9.2-$suffix',
+                '$watchedWindowsInstallerMarker\n$digest  FlClash-0.9.3-preview.9.2-$suffix',
                 200,
               ),
           '/$repository/releases/download/$older/FlClash-0.9.3-preview.9.2-$suffix':

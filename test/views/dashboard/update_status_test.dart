@@ -69,7 +69,11 @@ void main() {
     );
     expect(bar.value, 0.25);
 
-    download.value = const UpdateReady('v0.9.3', '/update/FlClash.apk');
+    download.value = const UpdateReady(
+      'v0.9.3',
+      '/update/FlClash.apk',
+      sha256: 'test-digest',
+    );
     await tester.pump();
 
     expect(find.text('Update ready'), findsOneWidget);
@@ -85,7 +89,11 @@ void main() {
     expect(tester.getSize(slot).height, 0);
 
     final download = container.read(updateDownloadStateProvider.notifier);
-    download.value = const UpdateReady('v0.9.3', '/update/FlClash.apk');
+    download.value = const UpdateReady(
+      'v0.9.3',
+      '/update/FlClash.apk',
+      sha256: 'test-digest',
+    );
     await tester.pump();
     await tester.pump(commonDuration ~/ 2);
     final midway = tester.getSize(slot).height;
@@ -109,7 +117,11 @@ void main() {
   ) async {
     await pumpCard(tester);
     final download = container.read(updateDownloadStateProvider.notifier);
-    download.value = const UpdateReady('v0.9.3', '/update/FlClash.apk');
+    download.value = const UpdateReady(
+      'v0.9.3',
+      '/update/FlClash.apk',
+      sha256: 'test-digest',
+    );
     await tester.pumpAndSettle();
 
     download.value = null;
