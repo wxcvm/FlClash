@@ -26,8 +26,9 @@ class SystemProxyQueue {
 
   SystemProxyQueue(this._proxy);
 
-  Future<void> apply(ProxyState state) {
-    return _enqueue(() async {
+  Future<bool> apply(ProxyState state) async {
+    var confirmed = false;
+    await _enqueue(() async {
       if (_closed || _nativeOwner) {
         return;
       }
@@ -36,6 +37,7 @@ class SystemProxyQueue {
         var success = false;
         try {
           success = await _proxy.startProxy(state.port, state.bassDomain);
+          confirmed = success;
         } finally {
           if (!success) {
             _logFailure();
@@ -43,9 +45,10 @@ class SystemProxyQueue {
           }
         }
       } else {
-        await _stop();
+        confirmed = await _stop();
       }
     });
+    return confirmed;
   }
 
   /// Explicit handoff must know whether the previous proxy was released.

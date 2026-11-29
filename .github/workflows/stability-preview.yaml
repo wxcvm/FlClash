@@ -58,7 +58,7 @@ jobs:
           trap 'cp "$RUNNER_TEMP/pubspec-tests.yaml" pubspec.yaml' EXIT
           sed -i 's/build_assets: true/build_assets: false/g' pubspec.yaml
           flutter analyze --no-fatal-infos
-          flutter test test/common/windows_update_test.dart test/core/desktop/network_recovery_test.dart test/core/desktop/network_diagnostics_test.dart test/core/desktop/process_probe_test.dart test/core/desktop/native_proxy_test.dart test/l10n test/lint/dynamic_message_key_test.dart
+          flutter test test/common/windows_update_test.dart test/common/app_update_test.dart test/common/request_test.dart test/providers/system_action_test.dart test/core/desktop/network_recovery_test.dart test/core/desktop/network_diagnostics_test.dart test/core/desktop/process_probe_test.dart test/core/desktop/native_proxy_test.dart test/l10n test/lint/dynamic_message_key_test.dart
       - name: Derive artifact version
         id: tag
         shell: bash
@@ -123,10 +123,20 @@ jobs:
           dart setup.dart windows --env pre --targets exe,zip -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Path preview-assets -Force | Out-Null
-          Get-ChildItem dist -Recurse -File | Where-Object { $_.Extension -in '.exe','.zip' } | Copy-Item -Destination preview-assets
-          if ((Get-ChildItem preview-assets -File).Count -lt 2) { throw 'Incomplete Windows packages' }
+          $version = $env:FLCLASH_PREVIEW_TAG.Substring(1)
+          foreach ($suffix in @('windows-amd64-setup.exe','windows-amd64.zip')) {
+            $package = @(Get-ChildItem dist -Recurse -File -Filter "FlClash-*-$suffix")
+            if ($package.Count -ne 1) { throw "Expected one Windows package for $suffix" }
+            Copy-Item -LiteralPath $package[0].FullName -Destination "preview-assets/FlClash-$version-$suffix"
+          }
           Get-ChildItem preview-assets -File | ForEach-Object { "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" } | Set-Content preview-assets/SHA256SUMS -Encoding ascii
+          '# FlClash Windows offline update protocol: 1' | Add-Content preview-assets/SHA256SUMS -Encoding ascii
           "${{ github.sha }}" | Set-Content preview-assets/SOURCE_SHA -Encoding ascii
+      - name: Smoke test the actual Windows installer in the hosted runner
+        shell: powershell
+        run: |
+          $installer = (Get-ChildItem preview-assets -Filter '*.exe').FullName
+          tool/windows/test-preview-installer.ps1 -InstallerPath $installer
       - uses: actions/upload-artifact@v4
         with:
           name: FlClash-Windows-stability-preview

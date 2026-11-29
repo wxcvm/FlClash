@@ -603,6 +603,7 @@ jobs:
         run: |
           cd ./dist
           sha256sum ./* > SHA256SUMS
+          printf '%s\n' '# FlClash Windows offline update protocol: 1' >> SHA256SUMS
 
       - name: Release
         if: ${{ env.IS_STABLE == 'true' }}

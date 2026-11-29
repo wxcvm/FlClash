@@ -29,15 +29,23 @@ class SystemAction extends _$SystemAction {
     return await app?.requestInstalledAppsPermission() ?? false;
   }
 
-  Future<void> handleExit([bool needSave = true]) {
-    final coordinator = _exitCoordinator ??= SystemExitCoordinator(
-      watchdogDuration: exitWatchdogDuration,
-      closeWindow: closeWindow,
-      closeCore: closeCore,
-      exitApplication: exitApplication,
-    );
-    return coordinator.exit(cleanup: () => cleanupExitResources(needSave));
-  }
+  SystemExitCoordinator get _coordinator =>
+      _exitCoordinator ??= SystemExitCoordinator(
+        watchdogDuration: exitWatchdogDuration,
+        closeWindow: closeWindow,
+        closeCore: closeCore,
+        exitApplication: exitApplication,
+      );
+
+  Future<void> handleExit([bool needSave = true]) =>
+      _coordinator.exit(cleanup: () => cleanupExitResources(needSave));
+
+  Future<void> handoffUpdate(WindowsUpdateTransaction transaction) =>
+      _coordinator.exit(
+        cleanup: () => cleanupExitResources(true),
+        handoff: (begin: transaction.beginExit, commit: transaction.commitExit),
+        handoffTimeout: const Duration(seconds: 20),
+      );
 
   @protected
   Duration get exitWatchdogDuration => const Duration(seconds: 3);

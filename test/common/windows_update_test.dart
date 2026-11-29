@@ -5,6 +5,27 @@ import 'package:fl_clash/common/windows_update.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'an update needs fresh 2xx evidence, not only a restricted site response',
+    () {
+      final health = <String, dynamic>{
+        'state': 'partial-connectivity',
+        'checked-at': 100,
+        'checks': [
+          {'state': 'http-response', 'http-status': 403},
+          {'state': 'dns-failure'},
+        ],
+      };
+      expect(hasFreshUpdateConnectivity(health, 100), isFalse);
+      (health['checks'] as List).first = {
+        'state': 'reachable',
+        'http-status': 204,
+      };
+      expect(hasFreshUpdateConnectivity(health, 101), isFalse);
+      expect(hasFreshUpdateConnectivity(health, 100), isTrue);
+    },
+  );
+
   test('transaction IDs cannot select another path', () {
     expect(
       validUpdateTransactionId('0123456789abcdef0123456789abcdef'),

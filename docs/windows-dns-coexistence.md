@@ -28,17 +28,25 @@ interception. Correlate the exact host, time and originating process in AdGuard'
 query log. Private DoH paths and account identifiers are not read or exported.
 
 Windows self-updates stage verified packages and snapshots while the original
-connection is still running. A copied Helper launches an offline transaction
-watchdog, which must acknowledge readiness before the app exits. The updater
+connection is still running. The installed Helper starts its embedded watchdog,
+which binds the selected installer digest and snapshots the program in a
+privileged work directory. A confirmed handoff after Core shutdown is required
+to install; a normal exit cannot activate an armed update. The updater
 restores the previous run intent independently of the normal auto-run preference.
-A candidate must produce a fresh connectivity receipt, not merely start a process;
-failure restores the prior program and consistent database snapshot and relaunches
-it. A prior stopped state stays stopped. The watchdog does not depend on an online
-agent session, change AdGuard settings, or kill applications by image name.
+A candidate restarts with the original application's user token and must prove
+fresh successful HTTPS on the enabled network path, not just process startup.
+Failure stops only the transaction's owned process trees, restores the prior
+program and consistent configuration snapshot, and relaunches it offline.
+A prior stopped state stays stopped. The watchdog does not change AdGuard settings
+or kill applications by image name. In-app Windows installation requires the
+offline-update protocol marker in the published checksum manifest; older
+installers remain manual and do not gain this protocol retroactively.
 
 `tool/windows/test-update-watchdog.ps1` exercises disposable executables and data,
-including installation failure and reconnect failure rollback. It does not test
-AdGuard, the real installer, a real TUN or an active production installation.
+including installer descendant cleanup, interrupted handoff, normal exit and
+reconnect failure rollback. The hosted CI smoke test also runs the actual
+installer with an installed Helper and two process identities. Neither test
+establishes AdGuard interception, sustained TUN connectivity or device acceptance.
 
 This addresses one narrow bootstrap case, not every possible third-party DNS
 interception conflict. In generated Mihomo Fake-IP blacklist configurations,
@@ -55,9 +63,9 @@ hostname is not discovered automatically.
 
 ## Follow AdGuard's configured DNS from FlClash (opt-in)
 
-On Windows, open **Advanced → Network → Follow Windows / AdGuard DNS**
-(高级设置 → 网络 → 跟随 Windows / AdGuard DNS). The switch is off
-by default. It stores a separate preference; the original FlClash DNS fields,
+On Windows, open **Advanced → Network → DNS ownership / AdGuard coexistence**.
+The default is the saved profile / FlClash policy. This stores a separate
+preference; the original FlClash DNS fields,
 subscriptions and AdGuard private DoH URLs are **not overwritten or read**.
 Turning it off rebuilds the original effective DNS configuration. When Mihomo
 is running, switching the option reapplies its profile; this can briefly

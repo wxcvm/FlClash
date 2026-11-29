@@ -223,7 +223,7 @@ class CommonAction extends _$CommonAction {
       await clearUpdateDownloads();
       await Directory(directory).create(recursive: true);
       var shown = 0;
-      final path = await request.downloadVerifiedRelease(
+      final verified = await request.downloadVerifiedRelease(
         tag: tag,
         name: name,
         directory: directory,
@@ -240,7 +240,7 @@ class CommonAction extends _$CommonAction {
           );
         },
       );
-      download.value = UpdateReady(tag, path, sha256: await fileSha256(path));
+      download.value = UpdateReady(tag, verified.path, sha256: verified.sha256);
       dialogs.showBanner(
         currentAppLocalizations.updateReadyTip,
         level: BannerLevel.success,
@@ -318,11 +318,18 @@ class CommonAction extends _$CommonAction {
     _installingUpdate = true;
     try {
       final checksum = download.sha256;
-      if (checksum == null)
-        throw StateError('Verified installer digest missing');
       final before = ref.read(configProvider);
       final running = ref.read(isStartProvider) || nativeCoreRuntime.isRunning;
       final native = nativeCoreRuntime.activeSpec;
+      final setup = ref.read(setupActionProvider.notifier);
+      final runRevision = setup.runIntentRevision;
+      bool runtimeUnchanged() =>
+          ref.read(configProvider) == before &&
+          setup.runIntentRevision == runRevision &&
+          (ref.read(isStartProvider) || nativeCoreRuntime.isRunning) ==
+              running &&
+          nativeCoreRuntime.activeSpec == native &&
+          !nativeCoreHandoff.busy;
       if (nativeCoreHandoff.busy) throw StateError('Core handoff is active');
       if (running &&
           native != null &&
@@ -336,13 +343,11 @@ class CommonAction extends _$CommonAction {
       final transaction = await WindowsUpdateTransaction.prepare(
         installer: download.path,
         installerSha256: checksum,
-        helper: appPath.helperPath,
         installDir: appPath.executableDirPath,
         dataDir: await appPath.homeDirPath,
         running: running,
         tun: before.patchClashConfig.tun.enable,
         systemProxy: before.networkProps.systemProxy,
-        mixedPort: before.patchClashConfig.mixedPort,
         nativeCore: native == null
             ? null
             : {
@@ -354,24 +359,20 @@ class CommonAction extends _$CommonAction {
       await database.customStatement('VACUUM INTO ?', [
         transaction.databaseSnapshot,
       ]);
-      if (ref.read(configProvider) != before ||
-          (ref.read(isStartProvider) || nativeCoreRuntime.isRunning) !=
-              running ||
-          nativeCoreRuntime.activeSpec != native)
+      if (!runtimeUnchanged()) {
         throw StateError('Runtime changed while staging update');
+      }
       final started = windows?.runas(
-        transaction.watcher,
-        '--watch-update ${transaction.id}',
+        appPath.helperPath,
+        '--watch-update ${transaction.id} $checksum $pid',
       );
       if (started != true || !await transaction.waitUntilArmed()) {
         throw StateError('Offline update watchdog was not armed');
       }
-      if (ref.read(configProvider) != before ||
-          (ref.read(isStartProvider) || nativeCoreRuntime.isRunning) !=
-              running ||
-          nativeCoreRuntime.activeSpec != native)
+      if (!runtimeUnchanged()) {
         throw StateError('Runtime changed before update handoff');
-      await ref.read(systemActionProvider.notifier).handleExit();
+      }
+      await ref.read(systemActionProvider.notifier).handoffUpdate(transaction);
     } catch (error) {
       commonPrint.log(
         'Update staging failed: ${compactError(error)}',

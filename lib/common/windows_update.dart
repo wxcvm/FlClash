@@ -7,14 +7,31 @@ import 'package:fl_clash/common/app_update.dart';
 import 'package:path/path.dart' as p;
 
 bool validUpdateTransactionId(String id) =>
-    RegExp(r'^[a-f0-9]{32}$').hasMatch(id);
+    id.length == 32 && RegExp(r'^[a-f0-9]{32}$').hasMatch(id);
+
+bool hasFreshUpdateConnectivity(Map<String, dynamic> health, int startedAt) {
+  final checkedAt = health['checked-at'];
+  final checks = health['checks'];
+  return (health['state'] == 'reachable' ||
+          health['state'] == 'partial-connectivity') &&
+      checkedAt is num &&
+      checkedAt >= startedAt &&
+      checks is List &&
+      checks.any((check) {
+        if (check is! Map || check['state'] != 'reachable') return false;
+        final status = check['http-status'];
+        return status is int && status >= 200 && status < 300;
+      });
+}
 
 Future<bool> verifyUpdateEndpoints({
   int? proxyPort,
   Future<int> Function(Uri uri)? probe,
 }) async {
   Future<int> request(Uri uri) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 3);
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 3)
+      ..badCertificateCallback = null;
     client.findProxy = (_) =>
         proxyPort == null ? 'DIRECT' : 'PROXY 127.0.0.1:$proxyPort';
     try {
@@ -67,7 +84,14 @@ final class WindowsUpdateTransaction {
   final String root;
 
   String get databaseSnapshot => p.join(root, 'config', 'database.sqlite');
-  String get watcher => p.join(root, 'watcher.exe');
+
+  Future<void> beginExit() => _writeHandoff('quiescing');
+  Future<void> commitExit() => _writeHandoff('committed');
+
+  Future<void> _writeHandoff(String state) => writeUpdateJson(
+    p.join(root, 'handoff.json'),
+    {'id': id, 'pid': pid, 'state': state},
+  );
 
   Future<bool> waitUntilArmed({
     Duration timeout = const Duration(seconds: 90),
@@ -90,13 +114,11 @@ final class WindowsUpdateTransaction {
   static Future<WindowsUpdateTransaction> prepare({
     required String installer,
     required String installerSha256,
-    required String helper,
     required String installDir,
     required String dataDir,
     required bool running,
     required bool tun,
     required bool systemProxy,
-    required int mixedPort,
     required Map<String, dynamic>? nativeCore,
   }) async {
     final random = Random.secure();
@@ -116,10 +138,6 @@ final class WindowsUpdateTransaction {
         installerSha256.toLowerCase()) {
       throw StateError('Staged installer checksum mismatch');
     }
-    final helperHash = await fileSha256(helper);
-    final stagedHelper = await File(helper).copy(p.join(root, 'watcher.exe'));
-    if (await fileSha256(stagedHelper.path) != helperHash)
-      throw StateError('Staged watchdog checksum mismatch');
     await writeUpdateJson(p.join(root, 'transaction.json'), {
       'version': 1,
       'id': id,
@@ -130,7 +148,6 @@ final class WindowsUpdateTransaction {
       'running': running,
       'tun': tun,
       'systemProxy': systemProxy,
-      'mixedPort': mixedPort,
       'nativeCore': nativeCore,
     });
     return WindowsUpdateTransaction(id, root);

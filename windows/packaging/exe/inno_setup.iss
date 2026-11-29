@@ -8,6 +8,8 @@ AppSupportURL={{PUBLISHER_URL}}
 AppUpdatesURL={{PUBLISHER_URL}}
 DefaultDirName={{INSTALL_DIR_NAME}}
 DisableProgramGroupPage=yes
+CloseApplications=no
+RestartApplications=no
 OutputDir=.
 OutputBaseFilename={{OUTPUT_BASE_FILENAME}}
 Compression=lzma
@@ -34,12 +36,27 @@ function QueryFullProcessImageName(hProcess: THandle; dwFlags: DWORD; lpExeName:
   external 'QueryFullProcessImageNameW@kernel32.dll stdcall';
 function GetLastError(): DWORD;
   external 'GetLastError@kernel32.dll stdcall';
+function CreateFile(lpFileName: String; dwDesiredAccess, dwShareMode: DWORD; lpSecurityAttributes: Integer; dwCreationDisposition, dwFlagsAndAttributes: DWORD; hTemplateFile: THandle): THandle;
+  external 'CreateFileW@kernel32.dll stdcall';
 
-// The app passes /updatefrom=<pid> (windowsUpdateArguments in lib/common)
+// Legacy callers also pass /updatefrom=<pid>.
 // and exits on its own, stopping the Core and clearing the system proxy.
 function UpdatingAppPid: Integer;
 begin
   Result := StrToIntDef(ExpandConstant('{param:updatefrom|0}'), 0);
+end;
+
+function ApplicationFileAvailable: Boolean;
+var
+  Path: String;
+  Handle: THandle;
+begin
+  Path := ExpandConstant('{app}\{{EXECUTABLE_NAME}}');
+  Result := True;
+  if not FileExists(Path) then Exit;
+  Handle := CreateFile(Path, $40000000, 7, 0, 3, 0, 0);
+  Result := Handle <> THandle(-1);
+  if Result then CloseHandle(Handle);
 end;
 
 function IsAppUpdate: Boolean;
@@ -165,6 +182,11 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := WaitForUpdatingApp;
   if Result <> '' then Exit;
+  if not ApplicationFileAvailable then
+  begin
+    Result := 'Close the FlClash instance from this installation before updating.';
+    Exit;
+  end;
   Result := UnregisterHelperService;
 end;
 
@@ -180,6 +202,12 @@ function InitializeUninstall(): Boolean;
 var
   Error: String;
 begin
+  Result := ApplicationFileAvailable;
+  if not Result then
+  begin
+    MsgBox('Close the FlClash instance from this installation before uninstalling.', mbError, MB_OK);
+    Exit;
+  end;
   Error := UnregisterHelperService;
   Result := Error = '';
   if not Result then

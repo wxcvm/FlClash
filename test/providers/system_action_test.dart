@@ -94,6 +94,71 @@ class _GeometryWindowPort implements WindowPort {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test(
+    'an update commits after the core shuts down and before the window closes',
+    () async {
+      final steps = <String>[];
+      final coordinator = SystemExitCoordinator(
+        watchdogDuration: const Duration(seconds: 1),
+        closeCore: () async => steps.add('core'),
+        closeWindow: () async => steps.add('window'),
+        exitApplication: () async => steps.add('exit'),
+      );
+      await coordinator.exit(
+        cleanup: () async => steps.add('cleanup'),
+        handoff: (
+          begin: () async => steps.add('begin'),
+          commit: () async => steps.add('commit'),
+        ),
+      );
+      expect(steps, ['begin', 'cleanup', 'core', 'commit', 'window', 'exit']);
+    },
+  );
+
+  test('failed core shutdown leaves only the recover-old handoff', () async {
+    final steps = <String>[];
+    final coordinator = SystemExitCoordinator(
+      watchdogDuration: const Duration(seconds: 1),
+      closeCore: () async => throw StateError('unconfirmed exit'),
+      closeWindow: () async => steps.add('window'),
+      exitApplication: () async => steps.add('exit'),
+    );
+    await expectLater(
+      coordinator.exit(
+        cleanup: () async {},
+        handoff: (
+          begin: () async => steps.add('begin'),
+          commit: () async => steps.add('commit'),
+        ),
+      ),
+      throwsStateError,
+    );
+    expect(steps, ['begin', 'window', 'exit']);
+  });
+
+  test('failed handoff marker keeps the existing run intact', () async {
+    final steps = <String>[];
+    final coordinator = SystemExitCoordinator(
+      watchdogDuration: const Duration(seconds: 1),
+      closeCore: () async => steps.add('core'),
+      closeWindow: () async => steps.add('window'),
+      exitApplication: () async => steps.add('exit'),
+    );
+    await expectLater(
+      coordinator.exit(
+        cleanup: () async => steps.add('cleanup'),
+        handoff: (
+          begin: () async => throw StateError('write failed'),
+          commit: () async => steps.add('commit'),
+        ),
+      ),
+      throwsStateError,
+    );
+    expect(steps, isEmpty);
+    await coordinator.exit(cleanup: () async => steps.add('cleanup'));
+    expect(steps, ['cleanup', 'window', 'core', 'exit']);
+  });
+
   test('coalesces repeated exit requests and runs cleanup once', () async {
     final closeCoreCompleter = Completer<void>();
     final calls = <String>[];

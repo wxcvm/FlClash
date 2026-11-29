@@ -28,15 +28,24 @@ public class PROGRAM_NAME {
         string self = Assembly.GetExecutingAssembly().Location;
         string name = Path.GetFileName(self);
         string mode = Environment.GetEnvironmentVariable("FLCLASH_FIXTURE_MODE");
+        if (args.Length == 1 && args[0] == "--fixture-sleep") Thread.Sleep(Timeout.Infinite);
         if (name == "FlClashHelperService.exe") return 0;
         if (name == "installer.exe") {
             if (mode == "installer-failure") return 17;
             string install = null;
             foreach (string a in args) if (a.StartsWith("/DIR=")) install = a.Substring(5);
-            File.Copy(Path.Combine(Path.GetDirectoryName(self),"candidate.exe"),Path.Combine(install,"FlClash.exe"),true);
+            File.Copy(self,Path.Combine(install,"FlClash.exe"),true);
             File.WriteAllText(Path.Combine(Environment.GetEnvironmentVariable("APPDATA"),"com.follow","clash","database.sqlite"),"migrated-db");
             File.WriteAllText(Path.Combine(install,"candidate-only.dll"),"new-library");
             File.WriteAllText(Path.Combine(Environment.GetEnvironmentVariable("APPDATA"),"com.follow","clash","candidate-only.json"),"new-config");
+            if (mode == "installer-child-failure") {
+                string childPath = Path.Combine(install, "candidate-child.exe");
+                File.Copy(self, childPath, true);
+                using (Process child = Process.Start(new ProcessStartInfo(childPath,"--fixture-sleep") { UseShellExecute = false, CreateNoWindow = true })) {
+                    File.WriteAllText(Path.Combine(Path.GetDirectoryName(install),"fixture-child-pid"),child.Id.ToString());
+                }
+                return 17;
+            }
             return 0;
         }
         string id = null, phase = null;
@@ -45,7 +54,9 @@ public class PROGRAM_NAME {
             if (a.StartsWith("--update-phase=")) phase = a.Substring(15);
         }
         if (id != null) {
-            string root = Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA"),"com.follow","clash","update-recovery",id);
+            DirectoryInfo fixture = Directory.GetParent(Path.GetDirectoryName(self));
+            mode = fixture.Name;
+            string root = Path.Combine(fixture.FullName,"local","com.follow","clash","update-recovery",id);
             while (!File.Exists(Path.Combine(root,"service-ready-"+phase))) Thread.Sleep(25);
             string state = mode == "candidate-failure" && phase == "candidate" ? "failed" : mode == "stopped" ? "stopped" : "connected";
             File.WriteAllText(Path.Combine(root,"receipt-"+phase+".json"),"{\"id\":\""+id+"\",\"phase\":\""+phase+"\",\"state\":\""+state+"\",\"pid\":"+Process.GetCurrentProcess().Id+"}");
@@ -64,7 +75,7 @@ try {
     $newExe = Join-Path $fixture 'new.exe'
     Add-Type -TypeDefinition ($source.Replace('PROGRAM_NAME','OldFixture')) -OutputType ConsoleApplication -OutputAssembly $oldExe
     Add-Type -TypeDefinition ($source.Replace('PROGRAM_NAME','NewFixture')) -OutputType ConsoleApplication -OutputAssembly $newExe
-    foreach ($mode in @('connected','candidate-failure','installer-failure','stopped')) {
+    foreach ($mode in @('connected','candidate-failure','installer-failure','installer-child-failure','stopped','ordinary-exit','quiesce-interrupted','staged-installer-changed')) {
         $case = Join-Path $fixture $mode
         $env:LOCALAPPDATA = Join-Path $case 'local'
         $env:APPDATA = Join-Path $case 'roaming'
@@ -77,21 +88,32 @@ try {
         Copy-Item -LiteralPath $oldExe -Destination (Join-Path $install 'FlClash.exe')
         Copy-Item -LiteralPath $oldExe -Destination (Join-Path $install 'FlClashHelperService.exe')
         Copy-Item -LiteralPath $newExe -Destination (Join-Path $root 'installer.exe')
-        Copy-Item -LiteralPath $newExe -Destination (Join-Path $root 'candidate.exe')
         [IO.File]::WriteAllText((Join-Path $data 'database.sqlite'),'original-db')
         [IO.File]::WriteAllText((Join-Path $root 'config\database.sqlite'),'original-db')
         [IO.File]::WriteAllText((Join-Path $data 'shared_preferences.json'),'original-preferences')
         $parent = Invoke-UpdateProcess (Join-Path $install 'FlClash.exe') ''
         $job = $null
         try {
-            @{version=1;id=$id;parentPid=$parent.Id;installDir=$install;dataDir=$data;running=($mode -ne 'stopped');installerSha256=(Get-FileHash -LiteralPath (Join-Path $root 'installer.exe') -Algorithm SHA256).Hash} |
+            $digest = (Get-FileHash -LiteralPath (Join-Path $root 'installer.exe') -Algorithm SHA256).Hash.ToLowerInvariant()
+            @{version=1;id=$id;parentPid=$parent.Id;installDir=$install;dataDir=$data;running=($mode -ne 'stopped');installerSha256=$digest} |
                 ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root 'transaction.json') -Encoding UTF8
-            $job = Start-Job -ArgumentList $script,$id,$env:LOCALAPPDATA,$env:APPDATA,$mode -ScriptBlock {
-                param($Script,$Id,$Local,$Roaming,$Mode)
+            $helper = Join-Path $install 'FlClashHelperService.exe'
+            $job = Start-Job -ArgumentList $script,$id,$env:LOCALAPPDATA,$env:APPDATA,$mode,$digest,$parent.Id,$helper -ScriptBlock {
+                param($Script,$Id,$Local,$Roaming,$Mode,$Digest,$OwnerPid,$Helper)
                 $env:LOCALAPPDATA=$Local; $env:APPDATA=$Roaming; $env:FLCLASH_FIXTURE_MODE=$Mode
+                $env:FLCLASH_UPDATE_HELPER_EXE=$Helper
                 . $Script -TransactionId fixture
                 function Remove-UpdateHelper([string]$InstallDir) {}
-                Invoke-UpdateTransaction $Id
+                function Get-UpdateWorkArea { return $Local }
+                function New-UpdateWorkDirectory([string]$Area) {
+                    return (New-Item -ItemType Directory -Path (Join-Path $Area ('FlClash-Update-' + [Guid]::NewGuid().ToString('N')))).FullName
+                }
+                $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+                $admin = (New-Object Security.Principal.WindowsPrincipal $identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+                if (!$admin) {
+                    function Start-UpdateOwnerProcess([string]$Path, [string]$Arguments) { [FlClash.UpdateProcess]::Launch($null, $Path, $Arguments) }
+                }
+                Invoke-UpdateTransaction $Id $Digest $OwnerPid
             }
             $deadline = [DateTime]::UtcNow.AddSeconds(20)
             do {
@@ -100,19 +122,29 @@ try {
                 $status = if (Test-Path -LiteralPath (Join-Path $root 'status.json')) { Get-Content -LiteralPath (Join-Path $root 'status.json') -Raw | ConvertFrom-Json } else { $null }
             } while ($status.state -ne 'ready' -and [DateTime]::UtcNow -lt $deadline)
             Assert-Equal $status.state 'ready'
+            if ($mode -ne 'ordinary-exit') {
+                $handoff = if ($mode -eq 'quiesce-interrupted') { 'quiescing' } else { 'committed' }
+                @{id=$id;pid=$parent.Id;state=$handoff} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root 'handoff.json') -Encoding UTF8
+            }
+            if ($mode -eq 'staged-installer-changed') { [IO.File]::WriteAllText((Join-Path $root 'installer.exe'),'tampered-after-arming') }
             $parent.Kill()
             $null = $parent.WaitForExit(5000)
             $null = Wait-Job $job -Timeout 40
             Receive-Job $job -ErrorAction Stop
             Assert-Equal $job.State 'Completed'
             $status = Get-Content -LiteralPath (Join-Path $root 'status.json') -Raw | ConvertFrom-Json
-            $expected = if ($mode -in @('candidate-failure','installer-failure')) { 'rolled-back' } else { 'committed' }
+            $expected = if ($mode -eq 'ordinary-exit') { 'aborted' } elseif ($mode -in @('candidate-failure','installer-failure','installer-child-failure','quiesce-interrupted')) { 'rolled-back' } else { 'committed' }
             Assert-Equal $status.state $expected
-            if ($expected -eq 'rolled-back') {
+            if ($expected -ne 'committed') {
                 Assert-Equal ([IO.File]::ReadAllText((Join-Path $data 'database.sqlite'))) 'original-db'
                 Assert-Equal ((Get-FileHash -LiteralPath (Join-Path $install 'FlClash.exe')).Hash) ((Get-FileHash -LiteralPath $oldExe).Hash)
                 Assert-Equal (Test-Path -LiteralPath (Join-Path $install 'candidate-only.dll')) $false
                 Assert-Equal (Test-Path -LiteralPath (Join-Path $data 'candidate-only.json')) $false
+            }
+            if ($mode -eq 'installer-child-failure') {
+                $childPid = [int](Get-Content -LiteralPath (Join-Path $case 'fixture-child-pid'))
+                Assert-Equal (Test-Path -LiteralPath (Join-Path $install 'candidate-child.exe')) $false
+                Assert-Equal ([bool](Get-Process -Id $childPid -ErrorAction SilentlyContinue)) $false
             }
             Write-Output "PASS offline update: $mode"
         } finally {

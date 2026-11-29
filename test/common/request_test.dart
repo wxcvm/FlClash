@@ -442,7 +442,7 @@ void main() {
         });
     }
 
-    Future<String> download(Request request) {
+    Future<({String path, String sha256})> download(Request request) {
       return request.downloadVerifiedRelease(
         tag: 'v1.2.3',
         name: name,
@@ -453,9 +453,10 @@ void main() {
     test('keeps a file matching the published digest', () async {
       final request = requestServing('$digest  ./$name\n', package);
 
-      final path = await download(request);
+      final verified = await download(request);
 
-      expect(await File(path).readAsBytes(), package);
+      expect(await File(verified.path).readAsBytes(), package);
+      expect(verified.sha256, digest);
     });
 
     test('marks checksum transport failures separately', () async {

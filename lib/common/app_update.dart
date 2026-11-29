@@ -12,6 +12,8 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:path/path.dart';
 
 const releaseChecksumsName = 'SHA256SUMS';
+const watchedWindowsInstallerMarker =
+    '# FlClash Windows offline update protocol: 1';
 
 final _previewTagPattern = RegExp(
   r'^v(\d+)\.(\d+)\.(\d+)-preview\.(\d+)\.(\d+)$',
@@ -92,10 +94,10 @@ final class UpdateDownloading extends UpdateDownload {
 }
 
 final class UpdateReady extends UpdateDownload {
-  const UpdateReady(super.tag, this.path, {this.sha256});
+  const UpdateReady(super.tag, this.path, {required this.sha256});
 
   final String path;
-  final String? sha256;
+  final String sha256;
 }
 
 @visibleForTesting
@@ -139,6 +141,16 @@ String? releaseChecksum(String sums, String name) {
   return null;
 }
 
+String? installableReleaseChecksum(String sums, String name) {
+  if (name.endsWith('-setup.exe') &&
+      !const LineSplitter()
+          .convert(sums)
+          .contains(watchedWindowsInstallerMarker)) {
+    return null;
+  }
+  return releaseChecksum(sums, name);
+}
+
 Future<String> fileSha256(String path) {
   return Isolate.run(() async {
     final digest = await sha256.bind(File(path).openRead()).first;
@@ -167,9 +179,4 @@ Future<void> clearUpdateDownloads() async {
 // Inno Setup writes unins000.exe beside the app; the portable zip has none.
 bool get isInstalledWindowsBuild {
   return File(join(appPath.executableDirPath, 'unins000.exe')).existsSync();
-}
-
-// inno_setup.iss waits for `updatefrom` to exit, then relaunches the app.
-String windowsUpdateArguments(int pid) {
-  return '/SILENT /SUPPRESSMSGBOXES /NORESTART /SP- /updatefrom=$pid';
 }

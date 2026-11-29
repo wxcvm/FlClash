@@ -235,7 +235,9 @@ class Bootstrap {
                 true;
         final verified =
             routeReady &&
-            await verifyUpdateEndpoints(proxyPort: endpoint?.port);
+            await verifyUpdateEndpoints(
+              proxyPort: tun == null ? endpoint?.port : null,
+            );
         if (superseded()) {
           await resume.report('cancelled');
           return;
@@ -260,6 +262,7 @@ class Bootstrap {
         return;
       }
       final core = _container.read(coreHandlerProvider);
+      final startedAt = DateTime.now().millisecondsSinceEpoch;
       await core.checkNetworkHealth();
       final deadline = DateTime.now().add(const Duration(seconds: 28));
       while (DateTime.now().isBefore(deadline)) {
@@ -268,17 +271,34 @@ class Bootstrap {
           return;
         }
         final health = await core.getNetworkHealth();
-        if (health['state'] == 'reachable' ||
-            health['state'] == 'partial-connectivity') {
-          final snapshot = await core.getNetworkSnapshot();
+        if (hasFreshUpdateConnectivity(health, startedAt)) {
           final tun = resume.manifest['tun'] == true;
-          final routeState = snapshot['tun-route-state'];
-          final tunPresent =
-              snapshot['state'] == 'observed' &&
-              snapshot['tun-configured'] == true &&
-              (routeState == 'samples-covered' ||
-                  routeState == 'policy-managed');
-          if (!tun || (tunPresent && await verifyUpdateEndpoints())) {
+          var tunReady = !tun;
+          if (tun) {
+            final snapshot = await core.getNetworkSnapshot();
+            final routeState = snapshot['tun-route-state'];
+            tunReady =
+                snapshot['state'] == 'observed' &&
+                snapshot['core-epoch'] == health['core-epoch'] &&
+                snapshot['route-version'] == health['route-version'] &&
+                snapshot['tun-configured'] == true &&
+                (routeState == 'samples-covered' ||
+                    routeState == 'policy-managed') &&
+                await verifyUpdateEndpoints();
+          }
+          final proxyState = _container.read(proxyStateProvider);
+          final proxyReady =
+              resume.manifest['systemProxy'] != true ||
+              (proxyState.systemProxy &&
+                  proxyState.isStart &&
+                  await systemProxyQueue?.apply(proxyState) == true &&
+                  await verifyUpdateEndpoints(proxyPort: proxyState.port));
+          final latest = await core.getNetworkHealth();
+          if (tunReady &&
+              proxyReady &&
+              latest['core-epoch'] == health['core-epoch'] &&
+              latest['route-version'] == health['route-version'] &&
+              hasFreshUpdateConnectivity(latest, startedAt)) {
             await resume.report(superseded() ? 'cancelled' : 'connected');
             return;
           }

@@ -17,10 +17,10 @@ mod update_watchdog;
 pub fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("--watch-update") {
-        if args.len() != 2 {
-            anyhow::bail!("--watch-update takes one transaction ID");
+        if args.len() != 4 {
+            anyhow::bail!("--watch-update requires a transaction ID, SHA-256 and owner PID");
         }
-        return update_watchdog::run(&args[1]);
+        return update_watchdog::run(&args[1], &args[2], args[3].parse()?);
     }
     service::windows::main()
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 typedef ExitStep = Future<void> Function();
+typedef ExitHandoff = ({ExitStep begin, ExitStep commit});
 
 final class SystemExitCoordinator {
   final Duration watchdogDuration;
@@ -18,17 +19,38 @@ final class SystemExitCoordinator {
     required this.exitApplication,
   });
 
-  Future<void> exit({required ExitStep cleanup}) {
+  Future<void> exit({
+    required ExitStep cleanup,
+    ExitHandoff? handoff,
+    Duration? handoffTimeout,
+  }) {
     final activeOperation = _operation;
     if (activeOperation != null) {
+      if (handoff != null) {
+        return Future.error(
+          StateError('Application exit is already in progress'),
+        );
+      }
       return activeOperation;
     }
-    final operation = _run(cleanup);
+    final operation = _run(cleanup, handoff, handoffTimeout);
     _operation = operation;
     return operation;
   }
 
-  Future<void> _run(ExitStep cleanup) async {
+  Future<void> _run(
+    ExitStep cleanup,
+    ExitHandoff? handoff,
+    Duration? handoffTimeout,
+  ) async {
+    if (handoff != null) {
+      try {
+        await Future<void>.sync(handoff.begin);
+      } catch (_) {
+        _operation = null;
+        rethrow;
+      }
+    }
     Object? firstError;
     StackTrace? firstStackTrace;
 
@@ -41,13 +63,24 @@ final class SystemExitCoordinator {
       }
     }
 
-    final watchdog = Timer(watchdogDuration, () {
-      unawaited(_exitApplicationOnce().catchError((_) {}));
-    });
+    final watchdog = Timer(
+      handoff == null ? watchdogDuration : handoffTimeout ?? watchdogDuration,
+      () {
+        unawaited(_exitApplicationOnce().catchError((_) {}));
+      },
+    );
     try {
       await runStep(cleanup);
-      await runStep(closeWindow);
-      await runStep(closeCore);
+      if (handoff == null) {
+        await runStep(closeWindow);
+        await runStep(closeCore);
+      } else {
+        await runStep(closeCore);
+        if (firstError == null && _applicationExitOperation == null) {
+          await runStep(handoff.commit);
+        }
+        await runStep(closeWindow);
+      }
     } finally {
       watchdog.cancel();
       await runStep(_exitApplicationOnce);
