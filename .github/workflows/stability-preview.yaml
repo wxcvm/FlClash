@@ -62,10 +62,24 @@ jobs:
       - name: Derive artifact version
         id: tag
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           version=$(sed -n 's/^version: \([0-9.]*\).*/\1/p' pubspec.yaml)
           test -n "$version"
-          echo "tag=v${version}-preview.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+          prefix="v${version}-preview."
+          refs=$(git ls-remote --tags --refs origin "refs/tags/${prefix}*")
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          greatest=$(printf '%s\n%s\n' "$refs" "$releases" |
+            awk -v prefix="$prefix" '{sub(/^.*\t/, ""); sub(/^refs\/tags\//, "")} index($0,prefix)==1 {
+              suffix=substr($0,length(prefix)+1); if (suffix ~ /^[0-9]+\.[0-9]+$/) {
+                split(suffix,parts,"."); if (parts[1]+0>max) max=parts[1]+0
+              }
+            } END {print max+0}')
+          number=$GITHUB_RUN_NUMBER
+          if (( number <= greatest )); then number=$((greatest+1)); fi
+          echo "tag=${prefix}${number}.${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
 
   signing:
     needs: source
