@@ -106,20 +106,27 @@ begin
   end;
 end;
 
+function StartsWithExecutable(ImagePath, Executable: String): Boolean;
+begin
+  Result := (CompareText(ImagePath, Executable) = 0) or
+            (CompareText(Copy(ImagePath, 1, Length(Executable) + 1), Executable + ' ') = 0) or
+            (CompareText(Copy(ImagePath, 1, Length(Executable) + 1), Executable + #9) = 0);
+end;
+
 function UnregisterHelperService: String;
 var
   HelperPath: String;
   ImagePath: String;
-  QuotedPath: String;
   ResultCode: Integer;
 begin
   Result := '';
   HelperPath := ExpandConstant('{app}\FlClashHelperService.exe');
   if not RegQueryStringValue(HKLM, 'SYSTEM\CurrentControlSet\Services\FlClashHelperService', 'ImagePath', ImagePath) then
     Exit;
-  QuotedPath := '"' + HelperPath + '"';
-  if (CompareText(ImagePath, QuotedPath) <> 0) and
-     (CompareText(Copy(ImagePath, 1, Length(QuotedPath) + 1), QuotedPath + ' ') <> 0) then
+  ImagePath := Trim(ImagePath);
+  if not StartsWithExecutable(ImagePath, '"' + HelperPath + '"') and
+     not ((Pos(' ', HelperPath) = 0) and (Pos(#9, HelperPath) = 0) and
+          StartsWithExecutable(ImagePath, HelperPath)) then
   begin
     Result := 'The helper service belongs to another installation. It was not changed.';
     Exit;

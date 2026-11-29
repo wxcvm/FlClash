@@ -347,14 +347,23 @@ function Stop-TransactionChild($Process) {
     }
 }
 
+function Test-UpdateHelperImage([string]$ImagePath, [string]$Helper) {
+    $image = $ImagePath.Trim()
+    $forms = @('"' + $Helper + '"')
+    if ($Helper -notmatch '\s') { $forms += $Helper }
+    foreach ($form in $forms) {
+        if ($image.Equals($form,[StringComparison]::OrdinalIgnoreCase) -or
+            $image.StartsWith($form + ' ',[StringComparison]::OrdinalIgnoreCase) -or
+            $image.StartsWith($form + "`t",[StringComparison]::OrdinalIgnoreCase)) { return $true }
+    }
+    return $false
+}
+
 function Get-InstalledUpdateHelper([string]$InstallDir) {
     $service = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\FlClashHelperService' -ErrorAction SilentlyContinue
     if ($null -eq $service) { return }
     $helper = Get-ContainedPath $InstallDir 'FlClashHelperService.exe'
-    $image = $service.ImagePath.Trim()
-    $expected = '"' + $helper + '"'
-    if (!$image.Equals($expected,[StringComparison]::OrdinalIgnoreCase) -and
-        !$image.StartsWith($expected + ' ',[StringComparison]::OrdinalIgnoreCase)) { throw 'Helper belongs to another installation' }
+    if (!(Test-UpdateHelperImage $service.ImagePath $helper)) { throw 'Helper belongs to another installation' }
     return $helper
 }
 

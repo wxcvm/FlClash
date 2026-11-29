@@ -71,6 +71,13 @@ try {
     Assert-Throws { Get-ContainedPath $fixture '..\escape' }
     Assert-Throws { Get-ContainedPath $fixture 'C:\escape' }
     Assert-Throws { Invoke-UpdateTransaction '..\escape' }
+    $plain = 'C:\Fixture\FlClashHelperService.exe'
+    $spaced = 'C:\Program Files\FlClash\FlClashHelperService.exe'
+    Assert-Equal (Test-UpdateHelperImage "$plain --owner-sid SAMPLE" $plain) $true
+    Assert-Equal (Test-UpdateHelperImage "`"$spaced`" --owner-sid SAMPLE" $spaced) $true
+    Assert-Equal (Test-UpdateHelperImage "$spaced --owner-sid SAMPLE" $spaced) $false
+    Assert-Equal (Test-UpdateHelperImage "$plain.old --owner-sid SAMPLE" $plain) $false
+    Write-Output 'PASS exact helper image matching: quoted and unquoted executable paths'
     $oldExe = Join-Path $fixture 'old.exe'
     $newExe = Join-Path $fixture 'new.exe'
     Add-Type -TypeDefinition ($source.Replace('PROGRAM_NAME','OldFixture')) -OutputType ConsoleApplication -OutputAssembly $oldExe
