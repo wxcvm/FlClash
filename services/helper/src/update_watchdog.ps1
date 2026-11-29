@@ -109,13 +109,18 @@ namespace FlClash {
 
     public static SafeAccessTokenHandle OpenOwner(Process parent) {
       SafeAccessTokenHandle token;
-      if (!OpenProcessToken(parent.Handle, 0x000B, out token)) throw new Win32Exception();
+      if (!OpenProcessToken(parent.Handle, 0x000B, out token)) throw LastError("OpenProcessToken");
       return token;
+    }
+
+    static Win32Exception LastError(string operation) {
+      int code = Marshal.GetLastWin32Error();
+      return new Win32Exception(code, operation + " failed (" + code + "): " + new Win32Exception(code).Message);
     }
 
     static void SetKillOnClose(SafeFileHandle job, bool enable) {
       var limits = new Limits { Flags = enable ? KillOnClose : 0 };
-      if (!SetInformationJobObject(job, ExtendedLimits, ref limits, Marshal.SizeOf(typeof(Limits)))) throw new Win32Exception();
+      if (!SetInformationJobObject(job, ExtendedLimits, ref limits, Marshal.SizeOf(typeof(Limits)))) throw LastError("SetInformationJobObject");
     }
 
     public sealed class Lease : IDisposable {
@@ -128,13 +133,13 @@ namespace FlClash {
 
       bool IsEmpty() {
         Accounting counts;
-        if (!QueryInformationJobObject(job, BasicAccounting, out counts, Marshal.SizeOf(typeof(Accounting)), IntPtr.Zero)) throw new Win32Exception();
+        if (!QueryInformationJobObject(job, BasicAccounting, out counts, Marshal.SizeOf(typeof(Accounting)), IntPtr.Zero)) throw LastError("QueryInformationJobObject");
         return counts.Active == 0;
       }
 
       public void Stop() {
         if (IsEmpty()) return;
-        if (!TerminateJobObject(job, 1)) throw new Win32Exception();
+        if (!TerminateJobObject(job, 1)) throw LastError("TerminateJobObject");
         var timer = Stopwatch.StartNew();
         do {
           if (IsEmpty()) return;
@@ -148,23 +153,23 @@ namespace FlClash {
 
     public static Lease Launch(SafeAccessTokenHandle token, string path, string arguments) {
       var job = CreateJobObjectW(IntPtr.Zero, null);
-      if (job.IsInvalid) throw new Win32Exception();
-      var startup = new Startup { cb = Marshal.SizeOf(typeof(Startup)), Desktop = @"winsta0\default" };
+      if (job.IsInvalid) throw LastError("CreateJobObjectW");
+      var startup = new Startup { cb = Marshal.SizeOf(typeof(Startup)) };
       var command = new StringBuilder("\"" + path + "\" " + arguments);
       var directory = Path.GetDirectoryName(path);
       var info = new ProcessInfo();
       IntPtr environment = IntPtr.Zero;
       try {
         SetKillOnClose(job, true);
-        if (token != null && !CreateEnvironmentBlock(out environment, token, false)) throw new Win32Exception();
+        if (token != null && !CreateEnvironmentBlock(out environment, token, false)) throw LastError("CreateEnvironmentBlock");
         bool created = token == null
           ? CreateProcessW(path, command, IntPtr.Zero, IntPtr.Zero, false, SuspendedNoWindow, IntPtr.Zero, directory, ref startup, out info)
           : CreateProcessWithTokenW(token, 0, path, command, SuspendedNoWindow | 0x400, environment, directory, ref startup, out info);
-        if (!created) throw new Win32Exception();
-        if (!AssignProcessToJobObject(job, info.Process)) throw new Win32Exception();
+        if (!created) throw LastError(token == null ? "CreateProcessW" : "CreateProcessWithTokenW");
+        if (!AssignProcessToJobObject(job, info.Process)) throw LastError("AssignProcessToJobObject");
         var process = Process.GetProcessById(info.Pid);
         var handle = process.Handle;
-        if (ResumeThread(info.Thread) == UInt32.MaxValue) throw new Win32Exception();
+        if (ResumeThread(info.Thread) == UInt32.MaxValue) throw LastError("ResumeThread");
         return new Lease(job, process);
       } catch {
         if (info.Process != IntPtr.Zero) TerminateProcess(info.Process, 1);
@@ -196,6 +201,13 @@ function Start-UpdateOwnerProcess([string]$Path, [string]$Arguments) {
 function Start-UpdatePrivilegedChild([string]$Path, [string]$Arguments) {
     Assert-OrdinaryPath $Path
     return [FlClash.UpdateProcess]::Launch($null, $Path, $Arguments)
+}
+
+function Assert-UpdateOwnerLaunch {
+    $probe = Start-UpdateOwnerProcess (Join-Path ([Environment]::SystemDirectory) 'whoami.exe') ''
+    try {
+        if (!(Wait-UpdateProcess $probe.Process 10) -or $probe.Process.ExitCode -ne 0) { throw 'Original-session launch preflight failed' }
+    } finally { $probe.Dispose() }
 }
 
 function Invoke-UpdateHelper([string]$Path, [string]$Arguments) {
@@ -401,6 +413,7 @@ function Invoke-UpdateTransaction([string]$Id, [string]$Digest, [int]$OwnerPid) 
     $preserveWork = $false
     try {
         Open-UpdateOwner $parent
+        Assert-UpdateOwnerLaunch
         Invoke-StagedUpdate $Id $Digest $parent $installDir $work ([ref]$preserveWork)
     } finally {
         $env:TEMP, $env:TMP = $oldTemp, $oldTmp
