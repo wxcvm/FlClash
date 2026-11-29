@@ -48,6 +48,25 @@ reconnect failure rollback. The hosted CI smoke test also runs the actual
 installer with an installed Helper and two process identities. Neither test
 establishes AdGuard interception, sustained TUN connectivity or device acceptance.
 
+### Windows live acceptance
+
+Run the preview on a separate Windows test system with the same AdGuard build and
+DNS protection enabled. Keep system proxy and TUN separate for the first pass, and
+compare both DNS modes without changing the node, rules or AdGuard resolver. In the
+diagnostic report compare the OS and core marker hostnames independently with the
+AdGuard log, and record when a marker does not appear. Check HTTP from applications
+that do and do not use the OS proxy; a core HTTPS probe alone does not exercise
+the host's virtual adapter.
+
+Soak TUN and AdGuard together for two hours, including sleep/resume and network
+handover. Keep an established connection active alongside short probes. Record
+whether the app restores DNS or its own routes, whether a manual node stays fixed,
+and whether an outage remains after one grouped recovery. For update acceptance,
+repeat with a running and a stopped profile and disconnect external access on the
+candidate verification step; verify the old executable, settings and run intent
+after offline rollback. Do not use the machine carrying the controlling session
+for this destructive transition test.
+
 This addresses one narrow bootstrap case, not every possible third-party DNS
 interception conflict. In generated Mihomo Fake-IP blacklist configurations,
 encrypted DNS resolver hostnames explicitly present in the active DNS section
@@ -99,7 +118,7 @@ must be enabled and must actually intercept that process's DNS traffic for
 its selected resolver to be used. This cannot be inferred from the Windows
 adapter nameserver alone, nor verified by a successful `nslookup` alone.
 FlClash's Windows **one-click network diagnostics** additionally queries a
-fresh `flclash-check-<timestamp>.example.com` hostname when this mode is
+fresh `flclash-check-<nonce>.example.com` hostname when this mode is
 enabled and Mihomo is running. The domain usually has no DNS records:
 an NXDOMAIN response is expected, not a failure. Find the **exact hostname**
 printed in the diagnostic report in AdGuard's DNS query log; repeating the

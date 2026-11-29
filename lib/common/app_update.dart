@@ -178,5 +178,7 @@ Future<void> clearUpdateDownloads() async {
 
 // Inno Setup writes unins000.exe beside the app; the portable zip has none.
 bool get isInstalledWindowsBuild {
-  return File(join(appPath.executableDirPath, 'unins000.exe')).existsSync();
+  return File(
+    join(dirname(Platform.resolvedExecutable), 'unins000.exe'),
+  ).existsSync();
 }

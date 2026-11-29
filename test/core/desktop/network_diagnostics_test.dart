@@ -46,7 +46,9 @@ void main() {
     final checks =
         await DesktopNetworkDiagnostics(
           systemDns: (_) async => [InternetAddress('192.0.2.1')],
-          windowsRoutes: () async => '',
+          windowsRoutes: () async => fail(
+            'A structured snapshot should not run the IPv4-only fallback',
+          ),
           coreDnsTrace: () async => fail('Mihomo DNS is not the active owner'),
           hostSnapshot: () async => {
             'state': 'observed',

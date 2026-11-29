@@ -103,7 +103,7 @@ try {
                 $env:LOCALAPPDATA=$Local; $env:APPDATA=$Roaming; $env:FLCLASH_FIXTURE_MODE=$Mode
                 $env:FLCLASH_UPDATE_HELPER_EXE=$Helper
                 . $Script -TransactionId fixture
-                function Remove-UpdateHelper([string]$InstallDir) {}
+                function Get-InstalledUpdateHelper([string]$InstallDir) { return $null }
                 function Get-UpdateWorkArea { return $Local }
                 function New-UpdateWorkDirectory([string]$Area) {
                     return (New-Item -ItemType Directory -Path (Join-Path $Area ('FlClash-Update-' + [Guid]::NewGuid().ToString('N')))).FullName

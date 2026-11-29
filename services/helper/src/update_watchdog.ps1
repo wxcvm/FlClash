@@ -72,6 +72,12 @@ namespace FlClash {
       StringBuilder arguments, uint flags, IntPtr env, string directory,
       ref Startup startup, out ProcessInfo info);
 
+    [DllImport("userenv.dll", SetLastError = true)]
+    static extern bool CreateEnvironmentBlock(out IntPtr environment, SafeAccessTokenHandle token, bool inherit);
+
+    [DllImport("userenv.dll")]
+    static extern bool DestroyEnvironmentBlock(IntPtr environment);
+
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     static extern bool CreateProcessW(string path, StringBuilder arguments, IntPtr processSecurity,
       IntPtr threadSecurity, bool inherit, uint flags, IntPtr env, string directory,
@@ -147,11 +153,13 @@ namespace FlClash {
       var command = new StringBuilder("\"" + path + "\" " + arguments);
       var directory = Path.GetDirectoryName(path);
       var info = new ProcessInfo();
+      IntPtr environment = IntPtr.Zero;
       try {
         SetKillOnClose(job, true);
+        if (token != null && !CreateEnvironmentBlock(out environment, token, false)) throw new Win32Exception();
         bool created = token == null
           ? CreateProcessW(path, command, IntPtr.Zero, IntPtr.Zero, false, SuspendedNoWindow, IntPtr.Zero, directory, ref startup, out info)
-          : CreateProcessWithTokenW(token, 0, path, command, SuspendedNoWindow, IntPtr.Zero, directory, ref startup, out info);
+          : CreateProcessWithTokenW(token, 0, path, command, SuspendedNoWindow | 0x400, environment, directory, ref startup, out info);
         if (!created) throw new Win32Exception();
         if (!AssignProcessToJobObject(job, info.Process)) throw new Win32Exception();
         var process = Process.GetProcessById(info.Pid);
@@ -163,6 +171,7 @@ namespace FlClash {
         job.Dispose();
         throw;
       } finally {
+        if (environment != IntPtr.Zero) DestroyEnvironmentBlock(environment);
         if (info.Thread != IntPtr.Zero) CloseHandle(info.Thread);
         if (info.Process != IntPtr.Zero) CloseHandle(info.Process);
       }
@@ -300,7 +309,7 @@ function Stop-TransactionChild($Process) {
     }
 }
 
-function Remove-UpdateHelper([string]$InstallDir) {
+function Get-InstalledUpdateHelper([string]$InstallDir) {
     $service = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\FlClashHelperService' -ErrorAction SilentlyContinue
     if ($null -eq $service) { return }
     $helper = Get-ContainedPath $InstallDir 'FlClashHelperService.exe'
@@ -308,7 +317,12 @@ function Remove-UpdateHelper([string]$InstallDir) {
     $expected = '"' + $helper + '"'
     if (!$image.Equals($expected,[StringComparison]::OrdinalIgnoreCase) -and
         !$image.StartsWith($expected + ' ',[StringComparison]::OrdinalIgnoreCase)) { throw 'Helper belongs to another installation' }
-    Invoke-UpdateHelper $helper 'uninstall'
+    return $helper
+}
+
+function Remove-UpdateHelper([string]$InstallDir) {
+    $helper = Get-InstalledUpdateHelper $InstallDir
+    if ($helper) { Invoke-UpdateHelper $helper 'uninstall' }
 }
 
 function Start-UpdateApplication([string]$Root, $Transaction, [string]$Phase) {
@@ -405,6 +419,7 @@ function Invoke-StagedUpdate([string]$Id, [string]$Digest, $Parent, [string]$Ins
         $transaction.installDir -ine $InstallDir -or $transaction.installerSha256 -ine $Digest) { throw 'Invalid transaction manifest' }
     $dataDir = [IO.Path]::GetFullPath((Join-Path $env:APPDATA 'com.follow\clash'))
     if (![IO.Path]::GetFullPath($transaction.dataDir).Equals($dataDir,[StringComparison]::OrdinalIgnoreCase)) { throw 'Unexpected application data directory' }
+    $null = Get-InstalledUpdateHelper $InstallDir
     $installer = Get-ContainedPath $Work 'installer.exe'
     $source = Get-ContainedPath $root 'installer.exe'
     $stream = Invoke-UpdateUser { Assert-OrdinaryPath $source; [IO.File]::OpenRead($source) }
