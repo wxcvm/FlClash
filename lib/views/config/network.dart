@@ -15,7 +15,7 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path/path.dart' show dirname, join;
+import 'package:path/path.dart' show dirname, isAbsolute, join;
 
 typedef _VpnUpdate<T> = VpnProps Function(VpnProps state, T value);
 
@@ -631,6 +631,84 @@ class CodexProxyPreviewItem extends ConsumerWidget {
   }
 }
 
+
+class CodexProxyDiagnosticsItem extends ConsumerStatefulWidget {
+  const CodexProxyDiagnosticsItem({super.key});
+
+  @override
+  ConsumerState<CodexProxyDiagnosticsItem> createState() =>
+      _CodexProxyDiagnosticsItemState();
+}
+
+class _CodexProxyDiagnosticsItemState
+    extends ConsumerState<CodexProxyDiagnosticsItem> {
+  bool _busy = false;
+
+  Future<void> _check(int port, bool running, bool authentication) async {
+    setState(() => _busy = true);
+    final l = context.appLocalizations;
+    try {
+      final home = Platform.environment['CODEX_HOME'];
+      final profile = Platform.environment['USERPROFILE'];
+      final String? directory = home != null && home.isNotEmpty
+          ? home
+          : profile == null
+          ? null
+          : join(profile, '.codex');
+      final config = directory == null || !isAbsolute(directory)
+          ? CodexProxyConfigState.unavailable
+          : await inspectCodexProxyConfig(
+              File(join(directory, '.env')),
+              port,
+            );
+      final fileStatus = switch (config) {
+        CodexProxyConfigState.missing => '.env: ∅',
+        CodexProxyConfigState.matching => '.env: HTTP_PROXY / HTTPS_PROXY ✓',
+        CodexProxyConfigState.existing => l.existsTip('.env'),
+        CodexProxyConfigState.unavailable => '.env: ${l.unknown}',
+      };
+      final code = running && !authentication && !safeModeBuild
+          ? await probeCodexProxy(port)
+          : null;
+      final connection = authentication
+          ? l.authentication
+          : !running || safeModeBuild
+          ? l.notRunning
+          : code == null
+          ? l.networkConnectionError
+          : 'HTTPS / HEAD: HTTP $code';
+      if (!mounted) return;
+      await dialogs.showMessage(
+        message: TextSpan(
+          text: '$fileStatus\n127.0.0.1:$port → chatgpt.com\n$connection',
+        ),
+        confirmText: l.done,
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final port = ref.watch(
+      patchClashConfigProvider.select((state) => state.mixedPort),
+    );
+    final running = ref.watch(isStartProvider);
+    final authentication = ref.watch(
+      networkSettingProvider.select((state) => state.authentication.enable),
+    );
+    final l = context.appLocalizations;
+    return ListItem(
+      title: Text('Codex · ${l.healthCheck}'),
+      subtitle: Text(_busy ? l.loading : 'HTTPS / HEAD · chatgpt.com'),
+      onTap: _busy || port < 1 || port > 65535
+          ? null
+          : () => _check(port, running, authentication),
+    );
+  }
+}
+
 class SystemProxySection extends StatelessWidget {
   const SystemProxySection({super.key});
 
@@ -643,6 +721,7 @@ class SystemProxySection extends StatelessWidget {
         const SystemProxyItem(),
         if (system.isWindows) const WindowsAdGuardDnsItem(),
         if (system.isWindows) const CodexProxyPreviewItem(),
+        if (system.isWindows) const CodexProxyDiagnosticsItem(),
         const BypassDomainItem(),
         if (system.isWindows) const LoopbackItem(),
       ],
