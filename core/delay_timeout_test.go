@@ -17,6 +17,9 @@ func TestEffectiveDelayTestTimeout(t *testing.T) {
 		{"manual only", 2000, 0, 2 * time.Second},
 		{"provider only", 0, 3 * time.Second, 3 * time.Second},
 		{"default", 0, 0, defaultDelayTestTimeout},
+		{"long provider budget", 8000, time.Minute, maxDelayTestTimeout},
+		{"long inherited budget", 0, time.Minute, maxDelayTestTimeout},
+		{"oversized host budget", 1 << 62, 0, maxDelayTestTimeout},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

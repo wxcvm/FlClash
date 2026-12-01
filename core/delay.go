@@ -6,20 +6,21 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/metacubex/mihomo/common/utils"
+	"github.com/metacubex/mihomo/adapter"
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/tunnel"
 )
 
 const (
-	delayTestConcurrency    = 50
-	defaultTestURL          = "https://www.gstatic.com/generate_204"
-	defaultDelayTestTimeout = 5 * time.Second
+	delayTestConcurrency      = 50
+	defaultTestURL            = "https://www.gstatic.com/generate_204"
+	defaultDelayTestTimeout   = 5 * time.Second
+	maxDelayTestTimeout       = 20 * time.Second
+	delayTestAdmissionTimeout = time.Second
 )
 
 var (
-	delayTestSlots     = make(slots, delayTestConcurrency)
-	anyDelayTestStatus utils.IntRanges[uint16]
+	delayTestSlots = make(slots, delayTestConcurrency)
 
 	testURL                 atomic.Pointer[string]
 	missingDelayTestProxyAt atomic.Int64
@@ -72,7 +73,7 @@ func reportMissingDelayTestProxy(name string) {
 	logError("delay test: %q is not part of the applied config", name)
 }
 
-// A nil answer means the test never got a slot, which says nothing about the proxy.
+// A busy or superseded test says nothing about the current proxy.
 func handleTestDelay(params *TestDelayParams) *Delay {
 	url := params.TestUrl
 	if url == "" {
@@ -88,19 +89,28 @@ func handleTestDelay(params *TestDelayParams) *Delay {
 
 	configuredTimeout, _ := configuredTestTimeout(proxy.Name(), url)
 	timeout := effectiveDelayTestTimeout(params.Timeout, configuredTimeout)
-	if !delayTestSlots.acquireWithin(context.Background(), timeout) {
+	if !delayTestSlots.acquireWithin(context.Background(), min(timeout, delayTestAdmissionTimeout)) {
 		return nil
 	}
 	defer delayTestSlots.release()
 
+	if lookupProxy(params.ProxyName) != proxy {
+		return nil
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	delay, err := proxy.URLTest(ctx, url, anyDelayTestStatus)
-	if err != nil {
-		delay = 0
-		reportDelayTestFailure(params.ProxyName, err)
+	delay, err := measureManualDelay(ctx, proxy, url, adapter.UnifiedDelay.Load())
+	if lookupProxy(params.ProxyName) != proxy {
+		return nil
 	}
-	result.Value = delayValue(delay, ctx.Err() != nil)
+	if err != nil {
+		reportDelayTestFailure(params.ProxyName, err)
+		if probeErrorKind(err) == probeErrorTimeout {
+			result.Value = delayTimedOut
+		}
+	} else {
+		result.Value = int32(max(1, delay.Milliseconds()))
+	}
 	return result
 }
 
@@ -117,13 +127,13 @@ func reportDelayTestFailure(name string, err error) {
 	}
 }
 
-// A manual probe must get at least the requested time budget, while still
-// respecting longer provider health-check budgets for the same node and URL.
+// A subscription's timeout must not outrun the host's 30s RPC guard.
 func effectiveDelayTestTimeout(requestedMillis int64, configured time.Duration) time.Duration {
+	requestedMillis = min(requestedMillis, maxDelayTestTimeout.Milliseconds())
 	if requestedMillis <= 0 && configured > 0 {
-		return configured
+		return min(configured, maxDelayTestTimeout)
 	}
-	return max(timeoutFromMillis(requestedMillis, defaultDelayTestTimeout), configured)
+	return min(max(timeoutFromMillis(requestedMillis, defaultDelayTestTimeout), configured), maxDelayTestTimeout)
 }
 
 type testTimeoutProvider interface {
