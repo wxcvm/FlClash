@@ -631,6 +631,89 @@ class CodexProxyPreviewItem extends ConsumerWidget {
   }
 }
 
+class CodexProxyCreateItem extends ConsumerStatefulWidget {
+  const CodexProxyCreateItem({super.key});
+
+  @override
+  ConsumerState<CodexProxyCreateItem> createState() =>
+      _CodexProxyCreateItemState();
+}
+
+class _CodexProxyCreateItemState extends ConsumerState<CodexProxyCreateItem> {
+  bool _busy = false;
+
+  Future<void> _create(int port) async {
+    setState(() => _busy = true);
+    final l = context.appLocalizations;
+    try {
+      final home = Platform.environment['CODEX_HOME'];
+      final profile = Platform.environment['USERPROFILE'];
+      final directory = home != null && home.isNotEmpty
+          ? home
+          : profile == null
+          ? null
+          : join(profile, '.codex');
+      if (directory == null || !isAbsolute(directory)) return;
+      final file = File(join(directory, '.env'));
+      final state = await inspectCodexProxyConfig(file, port);
+      if (!mounted) return;
+      if (state != CodexProxyConfigState.missing) {
+        await dialogs.showMessage(
+          message: TextSpan(text: '${file.path}\n${l.existsTip('.env')}'),
+          confirmText: l.done,
+        );
+        return;
+      }
+      final confirmed = await dialogs.showMessage(
+        message: TextSpan(
+          text: '${file.path}\n${managedCodexProxyDotEnv(port)}',
+        ),
+        confirmText: l.create,
+      );
+      if (confirmed != true || !mounted) return;
+      final created = await createManagedCodexProxyConfig(file, port);
+      if (!mounted) return;
+      await dialogs.showMessage(
+        message: TextSpan(
+          text: created ? '${file.path}\n${l.restart}: Codex' : l.error,
+        ),
+        confirmText: l.done,
+      );
+    } on Exception {
+      if (mounted) {
+        await dialogs.showMessage(
+          message: TextSpan(text: l.error),
+          confirmText: l.done,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final port = ref.watch(
+      patchClashConfigProvider.select((state) => state.mixedPort),
+    );
+    final authentication = ref.watch(
+      networkSettingProvider.select((state) => state.authentication.enable),
+    );
+    final l = context.appLocalizations;
+    return ListItem(
+      title: Text('Codex · ${l.create} .env'),
+      subtitle: Text(_busy ? l.loading : 'HTTP_PROXY / HTTPS_PROXY'),
+      onTap: _busy ||
+              safeModeBuild ||
+              authentication ||
+              port < 1 ||
+              port > 65535
+          ? null
+          : () => _create(port),
+    );
+  }
+}
+
 class CodexProxyDiagnosticsItem extends ConsumerStatefulWidget {
   const CodexProxyDiagnosticsItem({super.key});
 
@@ -717,6 +800,7 @@ class SystemProxySection extends StatelessWidget {
         const SystemProxyItem(),
         if (system.isWindows) const WindowsAdGuardDnsItem(),
         if (system.isWindows) const CodexProxyPreviewItem(),
+        if (system.isWindows) const CodexProxyCreateItem(),
         if (system.isWindows) const CodexProxyDiagnosticsItem(),
         const BypassDomainItem(),
         if (system.isWindows) const LoopbackItem(),
