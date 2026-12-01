@@ -41,6 +41,19 @@ ProxyState _state({required bool isStart}) {
 }
 
 void main() {
+  test('Codex dotenv preview uses the selected local HTTP port', () {
+    expect(
+      codexProxyDotEnv(8088),
+      'HTTP_PROXY=http://127.0.0.1:8088\n'
+      'HTTPS_PROXY=http://127.0.0.1:8088\n',
+    );
+  });
+
+  test('Codex dotenv preview rejects invalid ports', () {
+    expect(() => codexProxyDotEnv(0), throwsRangeError);
+    expect(() => codexProxyDotEnv(65536), throwsRangeError);
+  });
+
   test('PowerShell proxy command sets HTTP, HTTPS and ALL proxy variables', () {
     expect(
       proxyEnvCommand(7890, isWindows: true),
