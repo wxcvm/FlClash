@@ -162,7 +162,9 @@ Future<CodexProxyConfigState> inspectCodexProxyConfig(
       return CodexProxyConfigState.unavailable;
     }
     final content = await file.readAsString();
-    return content.replaceAll('\r\n', '\n') == codexProxyDotEnv(port)
+    final normalized = content.replaceAll('\r\n', '\n');
+    return normalized == codexProxyDotEnv(port) ||
+            normalized == managedCodexProxyDotEnv(port)
         ? CodexProxyConfigState.matching
         : CodexProxyConfigState.existing;
   } on Exception {
@@ -188,5 +190,45 @@ Future<int?> probeCodexProxy(int port) async {
     return null;
   } finally {
     client.close(force: true);
+  }
+}
+
+const _codexManagedHeader = '# Managed by FlClash (Codex proxy)\n';
+
+String managedCodexProxyDotEnv(int port) {
+  return _codexManagedHeader + codexProxyDotEnv(port);
+}
+
+Future<bool> createManagedCodexProxyConfig(File file, int port) async {
+  final content = managedCodexProxyDotEnv(port);
+  if (await FileSystemEntity.type(file.parent.path, followLinks: false) !=
+      FileSystemEntityType.directory) {
+    return false;
+  }
+  try {
+    await file.create(exclusive: true);
+    await file.writeAsString(content, flush: true);
+    return true;
+  } on FileSystemException {
+    return false;
+  }
+}
+
+Future<int?> managedCodexProxyPort(File file) async {
+  try {
+    if (await FileSystemEntity.type(file.path, followLinks: false) !=
+            FileSystemEntityType.file ||
+        await file.length() > 256) {
+      return null;
+    }
+    final content = await file.readAsString();
+    final match = RegExp(r'HTTP_PROXY=http://127\.0\.0\.1:(\d+)').firstMatch(
+      content,
+    );
+    final port = int.tryParse(match?.group(1) ?? '');
+    if (port == null || port < 1 || port > 65535) return null;
+    return content == managedCodexProxyDotEnv(port) ? port : null;
+  } on Exception {
+    return null;
   }
 }
