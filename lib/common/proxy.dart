@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/print.dart';
 import 'package:fl_clash/common/system.dart';
@@ -143,4 +145,48 @@ String codexProxyDotEnv(int port) {
   RangeError.checkValueInInterval(port, 1, 65535, 'port');
   final url = 'http://127.0.0.1:$port';
   return 'HTTP_PROXY=$url\nHTTPS_PROXY=$url\n';
+}
+
+enum CodexProxyConfigState { missing, matching, existing, unavailable }
+
+Future<CodexProxyConfigState> inspectCodexProxyConfig(
+  File file,
+  int port,
+) async {
+  try {
+    final type = await FileSystemEntity.type(file.path, followLinks: false);
+    if (type == FileSystemEntityType.notFound) {
+      return CodexProxyConfigState.missing;
+    }
+    if (type != FileSystemEntityType.file || await file.length() > 65536) {
+      return CodexProxyConfigState.unavailable;
+    }
+    final content = await file.readAsString();
+    return content.replaceAll('\r\n', '\n') == codexProxyDotEnv(port)
+        ? CodexProxyConfigState.matching
+        : CodexProxyConfigState.existing;
+  } on Exception {
+    return CodexProxyConfigState.unavailable;
+  }
+}
+
+Future<int?> probeCodexProxy(int port) async {
+  RangeError.checkValueInInterval(port, 1, 65535, 'port');
+  const timeout = Duration(seconds: 8);
+  final client = HttpClient()
+    ..connectionTimeout = timeout
+    ..badCertificateCallback = null
+    ..findProxy = (_) => 'PROXY 127.0.0.1:$port';
+  try {
+    final request = await client
+        .headUrl(Uri.https('chatgpt.com', '/'))
+        .timeout(timeout);
+    request.followRedirects = false;
+    final response = await request.close().timeout(timeout);
+    return response.statusCode;
+  } on Exception {
+    return null;
+  } finally {
+    client.close(force: true);
+  }
 }
