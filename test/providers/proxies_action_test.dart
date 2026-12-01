@@ -520,7 +520,7 @@ void main() {
     });
 
     test(
-      'all-red batch retries sequentially then recovers remaining nodes',
+      'first recovered sample opens a bounded retry wave immediately',
       () async {
         final calls = <String, int>{};
         var active = 0;
@@ -552,7 +552,7 @@ void main() {
         await actionOf(container).delayTest(proxies);
 
         expect(calls.values, everyElement(2));
-        expect(peakRetry, lessThanOrEqualTo(4));
+        expect(peakRetry, 4);
         expect(
           container.read(delayDataSourceProvider)[_testUrl]!.values,
           everyElement(42),
@@ -626,7 +626,7 @@ void main() {
       expect(container.read(pendingDelayTestsProvider), isEmpty);
     });
 
-    test('persistent all-red batch only retries three samples', () async {
+    test('a repeated timeout stops serial retry sampling', () async {
       var calls = 0;
       when(() => core.testDelay(_delayTest(_testUrl))).thenAnswer((
         invocation,
@@ -640,7 +640,7 @@ void main() {
       await actionOf(container).delayTest(
         List.generate(8, (index) => Proxy(name: 'HK-$index', type: 'ss')),
       );
-      expect(calls, 11);
+      expect(calls, 9);
       expect(
         container.read(delayDataSourceProvider)[_testUrl]!.values,
         everyElement(-1),

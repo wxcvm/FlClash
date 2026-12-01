@@ -99,6 +99,8 @@ class _DelayTestTarget {
 
 typedef _DelayTestBatch = ({List<Proxy> proxies, String? testUrl});
 
+const _manualDelayTimedOut = -1;
+
 class _DelayTestJob {
   _DelayTestJob(Iterable<String> keys, this.timeout, this.generation)
     : held = keys.toSet();
@@ -1226,18 +1228,23 @@ class ProxiesAction extends _$ProxiesAction {
       );
     }
 
-    final samples = failed.take(3).toList();
+    var sampled = 0;
     var recovered = false;
-    for (final target in samples) {
+    for (final target in failed.take(3)) {
       if (!current(target)) return;
       await retry([target]);
       if (!current(target)) return;
-      if ((job.results[target.key] ?? 0) > 0) recovered = true;
+      sampled++;
+      final delay = job.results[target.key];
+      if (delay != null && delay > 0) {
+        recovered = true;
+        break;
+      }
+      // A repeated timeout already consumed a full Core probe budget.
+      if (delay == _manualDelayTimedOut) return;
     }
     if (!recovered) return;
-    // Retry only the remaining failures once, in small waves. Successful
-    // nodes and missing RPC replies are not retested or overwritten.
-    for (var offset = samples.length; offset < failed.length; offset += 4) {
+    for (var offset = sampled; offset < failed.length; offset += 4) {
       if (!ref.mounted || job.cancelled || !_autoSpeedOnline) return;
       await retry(failed.skip(offset).take(4).toList());
     }

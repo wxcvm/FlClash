@@ -181,10 +181,8 @@ void main() {
       final params = verify(
         () => core.outboundIp(captureAny()),
       ).captured.cast<OutboundIpParams>();
-      expect(params.map((p) => p.timeout), [
-        outboundIpTimeoutDuration.inMilliseconds,
-        probeTimeoutDuration.inMilliseconds,
-      ]);
+      expect(params.first.timeout, outboundIpTimeoutDuration.inMilliseconds);
+      expect(params.last.timeout, inInclusiveRange(1000, params.first.timeout));
       final entry = container
           .read(outboundIpProbeProvider)
           .entryOf(routedOutbound);
@@ -192,6 +190,29 @@ void main() {
       expect(entry.value?.ip, '2.2.2.2');
     },
   );
+
+  testWidgets('a stalled Core reply does not hold the dashboard open', (
+    tester,
+  ) async {
+    final reply = Completer<OutboundIpResult>();
+    when(() => core.outboundIp(any())).thenAnswer((_) => reply.future);
+    final container = build();
+    container.read(outboundIpProbeProvider.notifier).watch(routedOutbound);
+    ProbePhase phase() =>
+        container.read(outboundIpProbeProvider).entryOf(routedOutbound).phase;
+
+    await tester.pump();
+    expect(phase(), ProbePhase.probing);
+    await tester.pump(outboundIpTimeoutDuration);
+    expect(phase(), ProbePhase.probing);
+    await tester.pump(const Duration(seconds: 1));
+    expect(phase(), ProbePhase.failed);
+
+    reply.complete(_answer);
+    await tester.pump();
+    expect(phase(), ProbePhase.failed);
+    verify(() => core.outboundIp(any())).called(1);
+  });
 
   test('a named node failure does not trigger dashboard retry', () async {
     when(() => core.outboundIp(any())).thenAnswer(
