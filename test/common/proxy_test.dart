@@ -42,6 +42,24 @@ ProxyState _state({required bool isStart}) {
 }
 
 void main() {
+  test('managed Codex configuration creates only a missing file', () async {
+    final dir = await Directory.systemTemp.createTemp('codex-proxy-test');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}${Platform.pathSeparator}.env');
+    expect(await createManagedCodexProxyConfig(file, 7890), isTrue);
+    expect(await managedCodexProxyPort(file), 7890);
+    expect(
+      await inspectCodexProxyConfig(file, 7890),
+      CodexProxyConfigState.matching,
+    );
+    expect(await createManagedCodexProxyConfig(file, 8080), isFalse);
+    expect(await file.readAsString(), managedCodexProxyDotEnv(7890));
+    await file.writeAsString('OTHER_SETTING=example\n');
+    expect(await managedCodexProxyPort(file), isNull);
+    expect(await createManagedCodexProxyConfig(file, 7890), isFalse);
+    expect(await file.readAsString(), 'OTHER_SETTING=example\n');
+  });
+
   test('Codex config inspection leaves existing contents untouched', () async {
     final dir = await Directory.systemTemp.createTemp('codex-proxy-test');
     addTearDown(() => dir.delete(recursive: true));
