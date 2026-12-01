@@ -653,13 +653,23 @@ class _CodexProxyCreateItemState extends ConsumerState<CodexProxyCreateItem> {
           : profile == null
           ? null
           : join(profile, '.codex');
-      if (directory == null || !isAbsolute(directory)) return;
+      if (directory == null || !isAbsolute(directory)) {
+        await dialogs.showMessage(
+          message: TextSpan(text: l.unknown),
+          confirmText: l.done,
+        );
+        return;
+      }
       final file = File(join(directory, '.env'));
       final state = await inspectCodexProxyConfig(file, port);
       if (!mounted) return;
       if (state != CodexProxyConfigState.missing) {
         await dialogs.showMessage(
-          message: TextSpan(text: '${file.path}\n${l.existsTip('.env')}'),
+          message: TextSpan(
+            text: state == CodexProxyConfigState.unavailable
+                ? l.unknown
+                : l.existsTip('.env'),
+          ),
           confirmText: l.done,
         );
         return;
@@ -703,11 +713,7 @@ class _CodexProxyCreateItemState extends ConsumerState<CodexProxyCreateItem> {
     return ListItem(
       title: Text('Codex · ${l.create} .env'),
       subtitle: Text(_busy ? l.loading : 'HTTP_PROXY / HTTPS_PROXY'),
-      onTap: _busy ||
-              safeModeBuild ||
-              authentication ||
-              port < 1 ||
-              port > 65535
+      onTap: _busy || safeModeBuild || authentication || port < 1 || port > 65535
           ? null
           : () => _create(port),
     );
