@@ -42,7 +42,6 @@ ProxyState _state({required bool isStart}) {
 }
 
 void main() {
-
   test('Codex config inspection leaves existing contents untouched', () async {
     final dir = await Directory.systemTemp.createTemp('codex-proxy-test');
     addTearDown(() => dir.delete(recursive: true));
