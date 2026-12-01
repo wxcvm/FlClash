@@ -12,6 +12,7 @@ import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/views/config/override.dart';
 import 'package:fl_clash/views/config/tun.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' show dirname, join;
@@ -601,6 +602,35 @@ class _WindowsAdGuardDnsItemState extends ConsumerState<WindowsAdGuardDnsItem> {
   }
 }
 
+class CodexProxyPreviewItem extends ConsumerWidget {
+  const CodexProxyPreviewItem({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final port = ref.watch(
+      patchClashConfigProvider.select((state) => state.mixedPort),
+    );
+    final l = context.appLocalizations;
+    final validPort = port > 0 && port <= 65535;
+    return ListItem(
+      title: Text('Codex · ${l.copyEnvVar}'),
+      subtitle: Text('~/.codex/.env · 127.0.0.1:$port'),
+      onTap: !validPort
+          ? null
+          : () async {
+              final config = codexProxyDotEnv(port);
+              final confirmed = await dialogs.showMessage(
+                message: TextSpan(text: config),
+                confirmText: l.copy,
+              );
+              if (confirmed == true) {
+                await Clipboard.setData(ClipboardData(text: config));
+              }
+            },
+    );
+  }
+}
+
 class SystemProxySection extends StatelessWidget {
   const SystemProxySection({super.key});
 
@@ -612,6 +642,7 @@ class SystemProxySection extends StatelessWidget {
       items: [
         const SystemProxyItem(),
         if (system.isWindows) const WindowsAdGuardDnsItem(),
+        if (system.isWindows) const CodexProxyPreviewItem(),
         const BypassDomainItem(),
         if (system.isWindows) const LoopbackItem(),
       ],
