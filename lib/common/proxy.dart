@@ -138,3 +138,9 @@ String proxyEnvCommand(int port, {required bool isWindows}) {
   return "export http_proxy='$url' https_proxy='$url' all_proxy='$url' "
       "HTTP_PROXY='$url' HTTPS_PROXY='$url' ALL_PROXY='$url'";
 }
+
+String codexProxyDotEnv(int port) {
+  RangeError.checkValueInInterval(port, 1, 65535, 'port');
+  final url = 'http://127.0.0.1:$port';
+  return 'HTTP_PROXY=$url\nHTTPS_PROXY=$url\n';
+}
