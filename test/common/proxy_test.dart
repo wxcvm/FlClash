@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:fl_clash/common/proxy.dart';
 import 'package:fl_clash/models/models.dart' show ProxyState;
@@ -41,6 +42,78 @@ ProxyState _state({required bool isStart}) {
 }
 
 void main() {
+  test('managed Codex configuration creates only a missing file', () async {
+    final dir = await Directory.systemTemp.createTemp('codex-proxy-test');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}${Platform.pathSeparator}.env');
+    expect(await createManagedCodexProxyConfig(file, 7890), isTrue);
+    expect(await managedCodexProxyPort(file), 7890);
+    expect(
+      await inspectCodexProxyConfig(file, 7890),
+      CodexProxyConfigState.matching,
+    );
+    expect(await createManagedCodexProxyConfig(file, 8080), isFalse);
+    expect(await file.readAsString(), managedCodexProxyDotEnv(7890));
+    await file.writeAsString('OTHER_SETTING=example\n');
+    expect(await managedCodexProxyPort(file), isNull);
+    expect(await createManagedCodexProxyConfig(file, 7890), isFalse);
+    expect(await file.readAsString(), 'OTHER_SETTING=example\n');
+  });
+
+  test('Codex config inspection leaves existing contents untouched', () async {
+    final dir = await Directory.systemTemp.createTemp('codex-proxy-test');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}${Platform.pathSeparator}.env');
+    expect(
+      await inspectCodexProxyConfig(file, 7890),
+      CodexProxyConfigState.missing,
+    );
+    await file.writeAsString(codexProxyDotEnv(7890).replaceAll('\n', '\r\n'));
+    expect(
+      await inspectCodexProxyConfig(file, 7890),
+      CodexProxyConfigState.matching,
+    );
+    expect(
+      await inspectCodexProxyConfig(file, 8080),
+      CodexProxyConfigState.existing,
+    );
+    const original = 'OTHER_SETTING=example\n';
+    await file.writeAsString(original);
+    expect(
+      await inspectCodexProxyConfig(file, 7890),
+      CodexProxyConfigState.existing,
+    );
+    expect(await file.readAsString(), original);
+  });
+
+  test('Codex config inspection does not read oversized files', () async {
+    final dir = await Directory.systemTemp.createTemp('codex-proxy-test');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}${Platform.pathSeparator}.env');
+    await file.writeAsBytes(List<int>.filled(65537, 65));
+    expect(
+      await inspectCodexProxyConfig(file, 7890),
+      CodexProxyConfigState.unavailable,
+    );
+  });
+
+  test('Codex proxy probe rejects invalid ports', () async {
+    await expectLater(probeCodexProxy(0), throwsRangeError);
+  });
+
+  test('Codex dotenv preview uses the selected local HTTP port', () {
+    expect(
+      codexProxyDotEnv(8088),
+      'HTTP_PROXY=http://127.0.0.1:8088\n'
+      'HTTPS_PROXY=http://127.0.0.1:8088\n',
+    );
+  });
+
+  test('Codex dotenv preview rejects invalid ports', () {
+    expect(() => codexProxyDotEnv(0), throwsRangeError);
+    expect(() => codexProxyDotEnv(65536), throwsRangeError);
+  });
+
   test('PowerShell proxy command sets HTTP, HTTPS and ALL proxy variables', () {
     expect(
       proxyEnvCommand(7890, isWindows: true),
