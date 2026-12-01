@@ -631,7 +631,6 @@ class CodexProxyPreviewItem extends ConsumerWidget {
   }
 }
 
-
 class CodexProxyDiagnosticsItem extends ConsumerStatefulWidget {
   const CodexProxyDiagnosticsItem({super.key});
 
@@ -657,10 +656,7 @@ class _CodexProxyDiagnosticsItemState
           : join(profile, '.codex');
       final config = directory == null || !isAbsolute(directory)
           ? CodexProxyConfigState.unavailable
-          : await inspectCodexProxyConfig(
-              File(join(directory, '.env')),
-              port,
-            );
+          : await inspectCodexProxyConfig(File(join(directory, '.env')), port);
       final fileStatus = switch (config) {
         CodexProxyConfigState.missing => '.env: ∅',
         CodexProxyConfigState.matching => '.env: HTTP_PROXY / HTTPS_PROXY ✓',
