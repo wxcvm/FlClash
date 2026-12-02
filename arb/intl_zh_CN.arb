@@ -1103,5 +1103,6 @@
   "codexProxyAliasMissing": "请安装 ChatGPT 桌面版，或在 Windows 的应用执行别名中启用 chatgpt-desktop.exe。",
   "codexProxyAlreadyRunning": "Codex 已在运行。请完全退出，再从这里启动。",
   "codexProxyAuthenticated": "此入口需要未启用代理认证的混合端口。",
-  "codexProxyFailed": "Codex 桌面版启动失败。"
+  "codexProxyFailed": "Codex 桌面版启动失败。",
+  "codexProxyStandardUserRequired": "请从托盘退出 FlClash，然后从开始菜单正常打开（不要以管理员身份运行），再从这里启动 Codex。"
 }

@@ -9353,6 +9353,16 @@ class AppLocalizations {
       args: [],
     );
   }
+
+  /// `Exit FlClash and reopen it normally from the Start menu, not as administrator, then start Codex here.`
+  String get codexProxyStandardUserRequired {
+    return Intl.message(
+      'Exit FlClash and reopen it normally from the Start menu, not as administrator, then start Codex here.',
+      name: 'codexProxyStandardUserRequired',
+      desc: '',
+      args: [],
+    );
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {

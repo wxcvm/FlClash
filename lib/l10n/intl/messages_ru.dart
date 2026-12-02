@@ -561,6 +561,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "codexProxyRequested": MessageLookupByLibrary.simpleMessage(
       "Запрошен запуск Codex через локальный прокси.",
     ),
+    "codexProxyStandardUserRequired": MessageLookupByLibrary.simpleMessage(
+      "Закройте FlClash и заново откройте его из меню «Пуск» без прав администратора, затем запустите Codex отсюда.",
+    ),
     "codexProxyUnavailable": MessageLookupByLibrary.simpleMessage(
       "Запустите ядро FlClash и включите доступный локальный смешанный порт.",
     ),

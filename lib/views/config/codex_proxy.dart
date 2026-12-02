@@ -59,6 +59,8 @@ class _CodexProxyLaunchSectionState
         CodexProxyLaunchResult.requested => l10n.codexProxyRequested,
         CodexProxyLaunchResult.unavailable => l10n.codexProxyUnavailable,
         CodexProxyLaunchResult.aliasMissing => l10n.codexProxyAliasMissing,
+        CodexProxyLaunchResult.standardUserRequired =>
+          l10n.codexProxyStandardUserRequired,
         CodexProxyLaunchResult.alreadyRunning => l10n.codexProxyAlreadyRunning,
         CodexProxyLaunchResult.failed => l10n.codexProxyFailed,
       };

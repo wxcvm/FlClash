@@ -438,6 +438,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "codexProxyRequested": MessageLookupByLibrary.simpleMessage(
       "已请求 Codex 通过本地代理启动。",
     ),
+    "codexProxyStandardUserRequired": MessageLookupByLibrary.simpleMessage(
+      "请从托盘退出 FlClash，然后从开始菜单正常打开（不要以管理员身份运行），再从这里启动 Codex。",
+    ),
     "codexProxyUnavailable": MessageLookupByLibrary.simpleMessage(
       "请启动 FlClash 内核并启用可用的本地混合端口。",
     ),

@@ -1,3 +1,4 @@
+import 'dart:ffi';
 import 'dart:io';
 
 import 'package:ffi/ffi.dart';
@@ -8,6 +9,7 @@ enum CodexProxyLaunchResult {
   requested,
   unavailable,
   aliasMissing,
+  standardUserRequired,
   alreadyRunning,
   failed,
 }
@@ -15,6 +17,7 @@ enum CodexProxyLaunchResult {
 class CodexProxyLauncher {
   const CodexProxyLauncher({
     this.localAppData = _localAppData,
+    this.isElevated = _isElevated,
     this.fileExists = _fileExists,
     this.appRunning = _appRunning,
     this.portListening = _portListening,
@@ -22,6 +25,7 @@ class CodexProxyLauncher {
   });
 
   final String? Function() localAppData;
+  final bool Function() isElevated;
   final Future<bool> Function(String) fileExists;
   final Future<bool> Function() appRunning;
   final Future<bool> Function(int) portListening;
@@ -45,6 +49,7 @@ class CodexProxyLauncher {
       'chatgpt-desktop.exe',
     );
     try {
+      if (isElevated()) return CodexProxyLaunchResult.standardUserRequired;
       if (!await fileExists(alias)) return CodexProxyLaunchResult.aliasMissing;
       if (await appRunning()) return CodexProxyLaunchResult.alreadyRunning;
       if (!await portListening(port) || !isCurrent()) {
@@ -73,6 +78,39 @@ class CodexProxyLauncher {
   }
 
   static String? _localAppData() => Platform.environment['LOCALAPPDATA'];
+
+  static bool _isElevated() {
+    if (!Platform.isWindows) return false;
+    return using((arena) {
+      final handle = arena<Pointer>();
+      final opened = OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, handle);
+      if (!opened.value) {
+        throw ProcessException('OpenProcessToken', const [], '', opened.error);
+      }
+      final token = HANDLE(handle.value);
+      try {
+        final elevation = arena<TOKEN_ELEVATION>();
+        final read = GetTokenInformation(
+          token,
+          TokenElevation,
+          elevation,
+          sizeOf<TOKEN_ELEVATION>(),
+          arena<Uint32>(),
+        );
+        if (!read.value) {
+          throw ProcessException(
+            'GetTokenInformation',
+            const [],
+            '',
+            read.error,
+          );
+        }
+        return elevation.ref.TokenIsElevated != 0;
+      } finally {
+        CloseHandle(token);
+      }
+    });
+  }
 
   // App execution aliases are reparse points, not regular Dart File entries.
   static Future<bool> _fileExists(String executable) async {

@@ -1103,5 +1103,6 @@
   "codexProxyAliasMissing": "ChatGPT Desktop을 설치하거나 Windows 앱 실행 별칭에서 chatgpt-desktop.exe를 활성화하세요.",
   "codexProxyAlreadyRunning": "Codex가 이미 실행 중입니다. 완전히 종료한 뒤 여기에서 시작하세요.",
   "codexProxyAuthenticated": "이 실행 기능은 프록시 인증이 없는 혼합 포트가 필요합니다.",
-  "codexProxyFailed": "Codex Desktop을 시작하지 못했습니다."
+  "codexProxyFailed": "Codex Desktop을 시작하지 못했습니다.",
+  "codexProxyStandardUserRequired": "FlClash를 종료한 뒤 관리자 권한 없이 시작 메뉴에서 다시 열고, 여기에서 Codex를 시작하세요."
 }

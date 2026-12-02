@@ -10,6 +10,7 @@ void main() {
 
   test('passes the local proxy to both Chromium and the runtime', () async {
     final launch = CodexProxyLauncher(
+      isElevated: () => false,
       localAppData: () => root,
       fileExists: (file) async => file == alias,
       appRunning: () async => false,
@@ -36,6 +37,7 @@ void main() {
 
   test('leaves a previously opened instance alone', () async {
     final launch = CodexProxyLauncher(
+      isElevated: () => false,
       localAppData: () => root,
       fileExists: (_) async => true,
       appRunning: () async => true,
@@ -50,6 +52,7 @@ void main() {
 
   test('reports a missing Windows app execution alias', () async {
     final launch = CodexProxyLauncher(
+      isElevated: () => false,
       localAppData: () => root,
       fileExists: (_) async => false,
       appRunning: () async => fail('enumerated processes with no alias'),
@@ -61,9 +64,26 @@ void main() {
   });
 
   test(
+    'does not activate the packaged app from an elevated launcher',
+    () async {
+      final launch = CodexProxyLauncher(
+        localAppData: () => root,
+        isElevated: () => true,
+        fileExists: (_) async => fail('checked the alias after elevation veto'),
+        start: (_, _, _) async => fail('started Codex elevated'),
+      );
+      expect(
+        await launch.launch(port: 7890, isCurrent: () => true),
+        CodexProxyLaunchResult.standardUserRequired,
+      );
+    },
+  );
+
+  test(
     'a disabled mixed port does not touch the Windows process list',
     () async {
       final launch = CodexProxyLauncher(
+        isElevated: () => false,
         localAppData: () => fail('looked up alias for a disabled listener'),
       );
       expect(
@@ -75,6 +95,7 @@ void main() {
 
   test('does not launch when the mixed port is unreachable', () async {
     final launch = CodexProxyLauncher(
+      isElevated: () => false,
       localAppData: () => root,
       fileExists: (_) async => true,
       appRunning: () async => false,
@@ -92,6 +113,7 @@ void main() {
     () async {
       var ready = true;
       final launch = CodexProxyLauncher(
+        isElevated: () => false,
         localAppData: () => root,
         fileExists: (_) async => true,
         appRunning: () async => false,
@@ -112,6 +134,7 @@ void main() {
     'reports a failed Windows launch instead of connection success',
     () async {
       final launch = CodexProxyLauncher(
+        isElevated: () => false,
         localAppData: () => root,
         fileExists: (_) async => true,
         appRunning: () async => false,

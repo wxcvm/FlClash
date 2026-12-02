@@ -1103,5 +1103,6 @@
   "codexProxyAliasMissing": "Instala ChatGPT Desktop o habilita chatgpt-desktop.exe en los alias de ejecución de aplicaciones de Windows.",
   "codexProxyAlreadyRunning": "Codex ya está en ejecución. Ciérralo por completo antes de iniciarlo desde aquí.",
   "codexProxyAuthenticated": "Este iniciador requiere un puerto mixto sin autenticación de proxy.",
-  "codexProxyFailed": "No se pudo iniciar Codex Desktop."
+  "codexProxyFailed": "No se pudo iniciar Codex Desktop.",
+  "codexProxyStandardUserRequired": "Cierra FlClash y ábrelo normalmente desde el menú Inicio, sin permisos de administrador. Después inicia Codex aquí."
 }

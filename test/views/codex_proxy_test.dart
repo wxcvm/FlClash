@@ -14,6 +14,7 @@ void main() {
   ) async {
     final started = <String>[];
     final launch = CodexProxyLauncher(
+      isElevated: () => false,
       localAppData: () => r'C:\Users\demo\AppData\Local',
       fileExists: (_) async => true,
       appRunning: () async => false,

@@ -466,6 +466,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "codexProxyRequested": MessageLookupByLibrary.simpleMessage(
       "ローカルプロキシ経由で Codex の起動を要求しました。",
     ),
+    "codexProxyStandardUserRequired": MessageLookupByLibrary.simpleMessage(
+      "FlClash を終了し、管理者としてではなくスタート メニューから通常どおり開き直してから、ここで Codex を起動してください。",
+    ),
     "codexProxyUnavailable": MessageLookupByLibrary.simpleMessage(
       "FlClash コアを起動し、接続可能なローカル混合ポートを有効にしてください。",
     ),
