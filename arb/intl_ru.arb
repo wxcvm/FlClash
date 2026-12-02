@@ -1095,5 +1095,13 @@
   "networkCoreDnsEvidenceTimeout": "Запрос ядра не завершён; успешный системный DNS не подтверждает исправность DNS ядра.",
   "networkRouteSnapshotTitle": "Интерфейсы Windows IP Helper и маршруты IPv4/IPv6",
   "networkRouteSnapshotDetail": "Снимок: {state}; интерфейсы: {interfaces}; маршруты: {routes}; данные TUN: {tun}. Проверяются фактические диапазоны ядра. Выборка маршрутов не подтверждает полную связность; настройки TUN Mihomo не применяются к независимым ядрам.",
-  "networkRouteSnapshotUnavailable": "Структурированный снимок недоступен. Диагностика остаётся только для чтения и не разрешает пересоздание адаптера."
+  "networkRouteSnapshotUnavailable": "Структурированный снимок недоступен. Диагностика остаётся только для чтения и не разрешает пересоздание адаптера.",
+  "codexProxyLaunch": "Запустить Codex через прокси",
+  "codexProxyLaunchDesc": "Использует локальный смешанный порт, не меняя системный прокси и виртуальный адаптер.",
+  "codexProxyRequested": "Запрошен запуск Codex через локальный прокси.",
+  "codexProxyUnavailable": "Запустите ядро FlClash и включите доступный локальный смешанный порт.",
+  "codexProxyAliasMissing": "Установите ChatGPT Desktop или включите chatgpt-desktop.exe в псевдонимах выполнения приложений Windows.",
+  "codexProxyAlreadyRunning": "Codex уже запущен. Полностью закройте его, прежде чем запускать отсюда.",
+  "codexProxyAuthenticated": "Для запуска нужен смешанный порт без аутентификации прокси.",
+  "codexProxyFailed": "Не удалось запустить Codex Desktop."
 }

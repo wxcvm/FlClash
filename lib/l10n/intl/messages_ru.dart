@@ -540,6 +540,30 @@ class MessageLookup extends MessageLookupByLibrary {
     "closeConnections": MessageLookupByLibrary.simpleMessage(
       "Закрыть соединения",
     ),
+    "codexProxyAliasMissing": MessageLookupByLibrary.simpleMessage(
+      "Установите ChatGPT Desktop или включите chatgpt-desktop.exe в псевдонимах выполнения приложений Windows.",
+    ),
+    "codexProxyAlreadyRunning": MessageLookupByLibrary.simpleMessage(
+      "Codex уже запущен. Полностью закройте его, прежде чем запускать отсюда.",
+    ),
+    "codexProxyAuthenticated": MessageLookupByLibrary.simpleMessage(
+      "Для запуска нужен смешанный порт без аутентификации прокси.",
+    ),
+    "codexProxyFailed": MessageLookupByLibrary.simpleMessage(
+      "Не удалось запустить Codex Desktop.",
+    ),
+    "codexProxyLaunch": MessageLookupByLibrary.simpleMessage(
+      "Запустить Codex через прокси",
+    ),
+    "codexProxyLaunchDesc": MessageLookupByLibrary.simpleMessage(
+      "Использует локальный смешанный порт, не меняя системный прокси и виртуальный адаптер.",
+    ),
+    "codexProxyRequested": MessageLookupByLibrary.simpleMessage(
+      "Запрошен запуск Codex через локальный прокси.",
+    ),
+    "codexProxyUnavailable": MessageLookupByLibrary.simpleMessage(
+      "Запустите ядро FlClash и включите доступный локальный смешанный порт.",
+    ),
     "color": MessageLookupByLibrary.simpleMessage("Цвет"),
     "colorStyle": MessageLookupByLibrary.simpleMessage("Стиль палитры"),
     "columns": MessageLookupByLibrary.simpleMessage("Столбцы"),
@@ -1117,9 +1141,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "installCertificateSuccess": MessageLookupByLibrary.simpleMessage(
       "Сертификат установлен",
     ),
-    "installedAppsPermissionDeniedMessage": MessageLookupByLibrary.simpleMessage(
-      "Разрешение на список приложений отклонено, поэтому установленные приложения недоступны. Предоставьте его вручную в системных настройках.",
-    ),
+    "installedAppsPermissionDeniedMessage":
+        MessageLookupByLibrary.simpleMessage(
+          "Разрешение на список приложений отклонено, поэтому установленные приложения недоступны. Предоставьте его вручную в системных настройках.",
+        ),
     "installedAppsPermissionDesc": MessageLookupByLibrary.simpleMessage(
       "Эта система не выдаёт список установленных приложений без разрешения. Предоставьте его, чтобы настроить прокси для отдельных приложений.",
     ),

@@ -561,6 +561,30 @@ class MessageLookup extends MessageLookupByLibrary {
     "closeConnections": MessageLookupByLibrary.simpleMessage(
       "Fermer les connexions",
     ),
+    "codexProxyAliasMissing": MessageLookupByLibrary.simpleMessage(
+      "Installez ChatGPT Desktop ou activez chatgpt-desktop.exe dans les alias d’exécution des applications Windows.",
+    ),
+    "codexProxyAlreadyRunning": MessageLookupByLibrary.simpleMessage(
+      "Codex est déjà en cours d’exécution. Quittez-le complètement avant de le relancer ici.",
+    ),
+    "codexProxyAuthenticated": MessageLookupByLibrary.simpleMessage(
+      "Ce lanceur nécessite un port mixte sans authentification du proxy.",
+    ),
+    "codexProxyFailed": MessageLookupByLibrary.simpleMessage(
+      "Le démarrage de Codex Desktop a échoué.",
+    ),
+    "codexProxyLaunch": MessageLookupByLibrary.simpleMessage(
+      "Lancer Codex via le proxy",
+    ),
+    "codexProxyLaunchDesc": MessageLookupByLibrary.simpleMessage(
+      "Utilise le port mixte local sans modifier le proxy système ni la carte virtuelle.",
+    ),
+    "codexProxyRequested": MessageLookupByLibrary.simpleMessage(
+      "Le lancement de Codex via le proxy local a été demandé.",
+    ),
+    "codexProxyUnavailable": MessageLookupByLibrary.simpleMessage(
+      "Démarrez le moteur FlClash et activez un port mixte local accessible.",
+    ),
     "color": MessageLookupByLibrary.simpleMessage("Couleur"),
     "colorStyle": MessageLookupByLibrary.simpleMessage("Style de couleur"),
     "columns": MessageLookupByLibrary.simpleMessage("Colonnes"),
@@ -1148,9 +1172,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "installCertificateSuccess": MessageLookupByLibrary.simpleMessage(
       "Certificat installé",
     ),
-    "installedAppsPermissionDeniedMessage": MessageLookupByLibrary.simpleMessage(
-      "L’autorisation de la liste des apps a été refusée ; les apps installées ne peuvent donc pas être listées. Veuillez l’accorder manuellement dans les réglages du système.",
-    ),
+    "installedAppsPermissionDeniedMessage":
+        MessageLookupByLibrary.simpleMessage(
+          "L’autorisation de la liste des apps a été refusée ; les apps installées ne peuvent donc pas être listées. Veuillez l’accorder manuellement dans les réglages du système.",
+        ),
     "installedAppsPermissionDesc": MessageLookupByLibrary.simpleMessage(
       "Ce système masque la liste des apps installées tant que l’autorisation n’est pas accordée. Accordez-la pour configurer le proxy par app.",
     ),

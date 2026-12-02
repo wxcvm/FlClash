@@ -7693,8 +7693,7 @@ class AppLocalizations {
   String customImportDroppedSubRules(num count, Object label) {
     return Intl.plural(
       count,
-      one:
-          '1 SUB-RULE rule was dropped, since custom profiles do not support sub-rules',
+      one: '1 SUB-RULE rule was dropped, since custom profiles do not support sub-rules',
       other:
           '$label SUB-RULE rules were dropped, since custom profiles do not support sub-rules',
       name: 'customImportDroppedSubRules',
@@ -9269,6 +9268,86 @@ class AppLocalizations {
     return Intl.message(
       'Structured snapshot unavailable. Diagnostics remain read-only; this does not authorize adapter replacement.',
       name: 'networkRouteSnapshotUnavailable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Start Codex through proxy`
+  String get codexProxyLaunch {
+    return Intl.message(
+      'Start Codex through proxy',
+      name: 'codexProxyLaunch',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Uses the local mixed port without changing System Proxy or the virtual adapter.`
+  String get codexProxyLaunchDesc {
+    return Intl.message(
+      'Uses the local mixed port without changing System Proxy or the virtual adapter.',
+      name: 'codexProxyLaunchDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Requested Codex to start through the local proxy.`
+  String get codexProxyRequested {
+    return Intl.message(
+      'Requested Codex to start through the local proxy.',
+      name: 'codexProxyRequested',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Start the FlClash core and enable a reachable local mixed port.`
+  String get codexProxyUnavailable {
+    return Intl.message(
+      'Start the FlClash core and enable a reachable local mixed port.',
+      name: 'codexProxyUnavailable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Install ChatGPT Desktop or enable chatgpt-desktop.exe in Windows App execution aliases.`
+  String get codexProxyAliasMissing {
+    return Intl.message(
+      'Install ChatGPT Desktop or enable chatgpt-desktop.exe in Windows App execution aliases.',
+      name: 'codexProxyAliasMissing',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Codex is already running. Exit it completely before starting it here.`
+  String get codexProxyAlreadyRunning {
+    return Intl.message(
+      'Codex is already running. Exit it completely before starting it here.',
+      name: 'codexProxyAlreadyRunning',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This launcher requires a mixed port without proxy authentication.`
+  String get codexProxyAuthenticated {
+    return Intl.message(
+      'This launcher requires a mixed port without proxy authentication.',
+      name: 'codexProxyAuthenticated',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not start Codex Desktop.`
+  String get codexProxyFailed {
+    return Intl.message(
+      'Could not start Codex Desktop.',
+      name: 'codexProxyFailed',
       desc: '',
       args: [],
     );

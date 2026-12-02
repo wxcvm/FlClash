@@ -1095,5 +1095,13 @@
   "networkCoreDnsEvidenceTimeout": "La requête du cœur n’a pas abouti ; un DNS système fonctionnel ne prouve pas la santé du DNS du cœur.",
   "networkRouteSnapshotTitle": "Interfaces Windows IP Helper et routes IPv4/IPv6",
   "networkRouteSnapshotDetail": "Instantané : {state} ; interfaces : {interfaces} ; routes : {routes} ; preuve TUN : {tun}. Utilise les plages effectives du cœur. Un échantillon de routes ne garantit pas toute la connectivité ; les cœurs indépendants ne sont pas jugés selon le TUN Mihomo.",
-  "networkRouteSnapshotUnavailable": "Instantané structuré indisponible. Le diagnostic reste en lecture seule et ne déclenche pas la recréation de l’adaptateur."
+  "networkRouteSnapshotUnavailable": "Instantané structuré indisponible. Le diagnostic reste en lecture seule et ne déclenche pas la recréation de l’adaptateur.",
+  "codexProxyLaunch": "Lancer Codex via le proxy",
+  "codexProxyLaunchDesc": "Utilise le port mixte local sans modifier le proxy système ni la carte virtuelle.",
+  "codexProxyRequested": "Le lancement de Codex via le proxy local a été demandé.",
+  "codexProxyUnavailable": "Démarrez le moteur FlClash et activez un port mixte local accessible.",
+  "codexProxyAliasMissing": "Installez ChatGPT Desktop ou activez chatgpt-desktop.exe dans les alias d’exécution des applications Windows.",
+  "codexProxyAlreadyRunning": "Codex est déjà en cours d’exécution. Quittez-le complètement avant de le relancer ici.",
+  "codexProxyAuthenticated": "Ce lanceur nécessite un port mixte sans authentification du proxy.",
+  "codexProxyFailed": "Le démarrage de Codex Desktop a échoué."
 }

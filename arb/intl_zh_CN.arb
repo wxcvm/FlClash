@@ -1095,5 +1095,13 @@
   "networkCoreDnsEvidenceTimeout": "内核查询未完成；系统解析成功不代表内核 DNS 路径正常。",
   "networkRouteSnapshotTitle": "Windows IP Helper 网卡与双栈路由",
   "networkRouteSnapshotDetail": "快照 {state}；网卡 {interfaces}；路由 {routes}；TUN 证据 {tun}。依据内核当前配置的真实网段，不将抽样覆盖等同于全网连通；独立内核不使用 Mihomo 的 TUN 配置判定。",
-  "networkRouteSnapshotUnavailable": "结构化快照不可用；保留只读诊断，不据此重装网卡。"
+  "networkRouteSnapshotUnavailable": "结构化快照不可用；保留只读诊断，不据此重装网卡。",
+  "codexProxyLaunch": "Codex 代理启动",
+  "codexProxyLaunchDesc": "使用本地混合端口，不改变系统代理或虚拟网卡开关。",
+  "codexProxyRequested": "已请求 Codex 通过本地代理启动。",
+  "codexProxyUnavailable": "请启动 FlClash 内核并启用可用的本地混合端口。",
+  "codexProxyAliasMissing": "请安装 ChatGPT 桌面版，或在 Windows 的应用执行别名中启用 chatgpt-desktop.exe。",
+  "codexProxyAlreadyRunning": "Codex 已在运行。请完全退出，再从这里启动。",
+  "codexProxyAuthenticated": "此入口需要未启用代理认证的混合端口。",
+  "codexProxyFailed": "Codex 桌面版启动失败。"
 }

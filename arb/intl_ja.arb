@@ -1095,5 +1095,13 @@
   "networkCoreDnsEvidenceTimeout": "コア問い合わせが完了しませんでした。システム DNS の成功だけではコア DNS の正常性を確認できません。",
   "networkRouteSnapshotTitle": "Windows IP Helper のインターフェースとデュアルスタック経路",
   "networkRouteSnapshotDetail": "スナップショット：{state}、インターフェース：{interfaces}、経路：{routes}、TUN 証拠：{tun}。実際のコア設定の範囲を使用します。抽出した経路の確認は全通信の保証ではなく、独立コアを Mihomo の TUN 設定で判定しません。",
-  "networkRouteSnapshotUnavailable": "構造化スナップショットを取得できません。診断は読み取り専用で、これを根拠にアダプターを再作成しません。"
+  "networkRouteSnapshotUnavailable": "構造化スナップショットを取得できません。診断は読み取り専用で、これを根拠にアダプターを再作成しません。",
+  "codexProxyLaunch": "プロキシ経由で Codex を起動",
+  "codexProxyLaunchDesc": "システムプロキシや仮想アダプターを変更せず、ローカルの混合ポートを使用します。",
+  "codexProxyRequested": "ローカルプロキシ経由で Codex の起動を要求しました。",
+  "codexProxyUnavailable": "FlClash コアを起動し、接続可能なローカル混合ポートを有効にしてください。",
+  "codexProxyAliasMissing": "ChatGPT Desktop をインストールするか、Windows のアプリ実行エイリアスで chatgpt-desktop.exe を有効にしてください。",
+  "codexProxyAlreadyRunning": "Codex はすでに実行中です。完全に終了してからここで起動してください。",
+  "codexProxyAuthenticated": "この起動方法にはプロキシ認証のない混合ポートが必要です。",
+  "codexProxyFailed": "Codex Desktop を起動できませんでした。"
 }

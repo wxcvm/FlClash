@@ -421,6 +421,26 @@ class MessageLookup extends MessageLookupByLibrary {
     "close": MessageLookupByLibrary.simpleMessage("关闭"),
     "closeConnection": MessageLookupByLibrary.simpleMessage("关闭连接"),
     "closeConnections": MessageLookupByLibrary.simpleMessage("关闭连接"),
+    "codexProxyAliasMissing": MessageLookupByLibrary.simpleMessage(
+      "请安装 ChatGPT 桌面版，或在 Windows 的应用执行别名中启用 chatgpt-desktop.exe。",
+    ),
+    "codexProxyAlreadyRunning": MessageLookupByLibrary.simpleMessage(
+      "Codex 已在运行。请完全退出，再从这里启动。",
+    ),
+    "codexProxyAuthenticated": MessageLookupByLibrary.simpleMessage(
+      "此入口需要未启用代理认证的混合端口。",
+    ),
+    "codexProxyFailed": MessageLookupByLibrary.simpleMessage("Codex 桌面版启动失败。"),
+    "codexProxyLaunch": MessageLookupByLibrary.simpleMessage("Codex 代理启动"),
+    "codexProxyLaunchDesc": MessageLookupByLibrary.simpleMessage(
+      "使用本地混合端口，不改变系统代理或虚拟网卡开关。",
+    ),
+    "codexProxyRequested": MessageLookupByLibrary.simpleMessage(
+      "已请求 Codex 通过本地代理启动。",
+    ),
+    "codexProxyUnavailable": MessageLookupByLibrary.simpleMessage(
+      "请启动 FlClash 内核并启用可用的本地混合端口。",
+    ),
     "color": MessageLookupByLibrary.simpleMessage("颜色"),
     "colorStyle": MessageLookupByLibrary.simpleMessage("配色风格"),
     "columns": MessageLookupByLibrary.simpleMessage("列数"),

@@ -437,6 +437,28 @@ class MessageLookup extends MessageLookupByLibrary {
     "close": MessageLookupByLibrary.simpleMessage("닫기"),
     "closeConnection": MessageLookupByLibrary.simpleMessage("연결 닫기"),
     "closeConnections": MessageLookupByLibrary.simpleMessage("연결 종료"),
+    "codexProxyAliasMissing": MessageLookupByLibrary.simpleMessage(
+      "ChatGPT Desktop을 설치하거나 Windows 앱 실행 별칭에서 chatgpt-desktop.exe를 활성화하세요.",
+    ),
+    "codexProxyAlreadyRunning": MessageLookupByLibrary.simpleMessage(
+      "Codex가 이미 실행 중입니다. 완전히 종료한 뒤 여기에서 시작하세요.",
+    ),
+    "codexProxyAuthenticated": MessageLookupByLibrary.simpleMessage(
+      "이 실행 기능은 프록시 인증이 없는 혼합 포트가 필요합니다.",
+    ),
+    "codexProxyFailed": MessageLookupByLibrary.simpleMessage(
+      "Codex Desktop을 시작하지 못했습니다.",
+    ),
+    "codexProxyLaunch": MessageLookupByLibrary.simpleMessage("프록시로 Codex 시작"),
+    "codexProxyLaunchDesc": MessageLookupByLibrary.simpleMessage(
+      "시스템 프록시나 가상 어댑터를 변경하지 않고 로컬 혼합 포트를 사용합니다.",
+    ),
+    "codexProxyRequested": MessageLookupByLibrary.simpleMessage(
+      "로컬 프록시를 통한 Codex 실행을 요청했습니다.",
+    ),
+    "codexProxyUnavailable": MessageLookupByLibrary.simpleMessage(
+      "FlClash 코어를 시작하고 연결 가능한 로컬 혼합 포트를 활성화하세요.",
+    ),
     "color": MessageLookupByLibrary.simpleMessage("색상"),
     "colorStyle": MessageLookupByLibrary.simpleMessage("색상 스타일"),
     "columns": MessageLookupByLibrary.simpleMessage("열"),

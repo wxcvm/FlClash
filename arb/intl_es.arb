@@ -1095,5 +1095,13 @@
   "networkCoreDnsEvidenceTimeout": "La consulta del núcleo no terminó; el éxito del DNS del sistema no demuestra la salud del DNS del núcleo.",
   "networkRouteSnapshotTitle": "Interfaces de Windows IP Helper y rutas IPv4/IPv6",
   "networkRouteSnapshotDetail": "Instantánea: {state}; interfaces: {interfaces}; rutas: {routes}; evidencia TUN: {tun}. Usa los rangos efectivos del núcleo. Una muestra de rutas no garantiza toda la conectividad; los núcleos independientes no se evalúan con el TUN de Mihomo.",
-  "networkRouteSnapshotUnavailable": "Instantánea estructurada no disponible. El diagnóstico sigue siendo de solo lectura y no autoriza recrear el adaptador."
+  "networkRouteSnapshotUnavailable": "Instantánea estructurada no disponible. El diagnóstico sigue siendo de solo lectura y no autoriza recrear el adaptador.",
+  "codexProxyLaunch": "Iniciar Codex mediante el proxy",
+  "codexProxyLaunchDesc": "Usa el puerto mixto local sin cambiar el proxy del sistema ni el adaptador virtual.",
+  "codexProxyRequested": "Se solicitó iniciar Codex mediante el proxy local.",
+  "codexProxyUnavailable": "Inicia el núcleo de FlClash y habilita un puerto mixto local accesible.",
+  "codexProxyAliasMissing": "Instala ChatGPT Desktop o habilita chatgpt-desktop.exe en los alias de ejecución de aplicaciones de Windows.",
+  "codexProxyAlreadyRunning": "Codex ya está en ejecución. Ciérralo por completo antes de iniciarlo desde aquí.",
+  "codexProxyAuthenticated": "Este iniciador requiere un puerto mixto sin autenticación de proxy.",
+  "codexProxyFailed": "No se pudo iniciar Codex Desktop."
 }

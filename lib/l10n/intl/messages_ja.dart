@@ -445,6 +445,30 @@ class MessageLookup extends MessageLookupByLibrary {
     "close": MessageLookupByLibrary.simpleMessage("閉じる"),
     "closeConnection": MessageLookupByLibrary.simpleMessage("接続を閉じる"),
     "closeConnections": MessageLookupByLibrary.simpleMessage("接続を閉じる"),
+    "codexProxyAliasMissing": MessageLookupByLibrary.simpleMessage(
+      "ChatGPT Desktop をインストールするか、Windows のアプリ実行エイリアスで chatgpt-desktop.exe を有効にしてください。",
+    ),
+    "codexProxyAlreadyRunning": MessageLookupByLibrary.simpleMessage(
+      "Codex はすでに実行中です。完全に終了してからここで起動してください。",
+    ),
+    "codexProxyAuthenticated": MessageLookupByLibrary.simpleMessage(
+      "この起動方法にはプロキシ認証のない混合ポートが必要です。",
+    ),
+    "codexProxyFailed": MessageLookupByLibrary.simpleMessage(
+      "Codex Desktop を起動できませんでした。",
+    ),
+    "codexProxyLaunch": MessageLookupByLibrary.simpleMessage(
+      "プロキシ経由で Codex を起動",
+    ),
+    "codexProxyLaunchDesc": MessageLookupByLibrary.simpleMessage(
+      "システムプロキシや仮想アダプターを変更せず、ローカルの混合ポートを使用します。",
+    ),
+    "codexProxyRequested": MessageLookupByLibrary.simpleMessage(
+      "ローカルプロキシ経由で Codex の起動を要求しました。",
+    ),
+    "codexProxyUnavailable": MessageLookupByLibrary.simpleMessage(
+      "FlClash コアを起動し、接続可能なローカル混合ポートを有効にしてください。",
+    ),
     "color": MessageLookupByLibrary.simpleMessage("カラー"),
     "colorStyle": MessageLookupByLibrary.simpleMessage("配色スタイル"),
     "columns": MessageLookupByLibrary.simpleMessage("列数"),
