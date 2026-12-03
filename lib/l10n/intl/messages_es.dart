@@ -272,20 +272,28 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m96(label) => "${label} debe ser un solo elemento";
 
-  static String m97(value) => "Pico: ${value}";
+  static String m97(terminal) =>
+      "No se pudo abrir ${terminal} mediante el proxy local.";
 
-  static String m98(value) => "Total: ${value}";
+  static String m98(terminal) => "No se encontró ${terminal} en este equipo.";
 
-  static String m99(transport) => "Encabezados ${transport}";
+  static String m99(terminal) =>
+      "Se solicitó abrir ${terminal} mediante el proxy local.";
 
-  static String m100(label) => "${label} debe ser una URL";
+  static String m100(value) => "Pico: ${value}";
 
-  static String m101(date) => "Válido hasta el ${date}";
+  static String m101(value) => "Total: ${value}";
 
-  static String m102(count) =>
+  static String m102(transport) => "Encabezados ${transport}";
+
+  static String m103(label) => "${label} debe ser una URL";
+
+  static String m104(date) => "Válido hasta el ${date}";
+
+  static String m105(count) =>
       "${Intl.plural(count, one: 'hace 1 año', other: 'hace ${count} años')}";
 
-  static String m103(count) =>
+  static String m106(count) =>
       "${Intl.plural(count, other: 'hace ${count} a')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
@@ -2278,6 +2286,21 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "target": MessageLookupByLibrary.simpleMessage("Destino"),
     "tcpConcurrent": MessageLookupByLibrary.simpleMessage("TCP concurrente"),
+    "terminalProxyCmd": MessageLookupByLibrary.simpleMessage(
+      "Símbolo del sistema (CMD)",
+    ),
+    "terminalProxyDesc": MessageLookupByLibrary.simpleMessage(
+      "El proxy se aplica a esta terminal y a los programas que usan su configuración de proxy. No modifica el proxy del sistema ni TUN.",
+    ),
+    "terminalProxyFailed": m97,
+    "terminalProxyMissing": m98,
+    "terminalProxyRequested": m99,
+    "terminalProxyStandardUserRequired": MessageLookupByLibrary.simpleMessage(
+      "Abre FlClash sin privilegios de administrador para iniciar una terminal mediante el proxy.",
+    ),
+    "terminalProxyTitle": MessageLookupByLibrary.simpleMessage(
+      "Abrir una terminal mediante el proxy",
+    ),
     "testInterval": MessageLookupByLibrary.simpleMessage("Intervalo de prueba"),
     "testUrl": MessageLookupByLibrary.simpleMessage("URL de prueba"),
     "testWhenUsed": MessageLookupByLibrary.simpleMessage("Probar al usarse"),
@@ -2306,11 +2329,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "totalUpload": MessageLookupByLibrary.simpleMessage("Subido"),
     "tproxyPort": MessageLookupByLibrary.simpleMessage("Puerto TProxy"),
     "traffic": MessageLookupByLibrary.simpleMessage("Tráfico"),
-    "trafficPeak": m97,
-    "trafficTotal": m98,
+    "trafficPeak": m100,
+    "trafficTotal": m101,
     "trafficUsage": MessageLookupByLibrary.simpleMessage("Uso de tráfico"),
     "transport": MessageLookupByLibrary.simpleMessage("Transporte"),
-    "transportHeaders": m99,
+    "transportHeaders": m102,
     "trustCertificate": MessageLookupByLibrary.simpleMessage(
       "Confiar en el certificado",
     ),
@@ -2380,7 +2403,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlRewrite": MessageLookupByLibrary.simpleMessage("Reescritura de URL"),
-    "urlTip": m100,
+    "urlTip": m103,
     "useHosts": MessageLookupByLibrary.simpleMessage("Usar hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage(
       "Usar hosts del sistema",
@@ -2389,7 +2412,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "usedTraffic": MessageLookupByLibrary.simpleMessage("Tráfico usado"),
     "userAgent": MessageLookupByLibrary.simpleMessage("User-Agent"),
     "username": MessageLookupByLibrary.simpleMessage("Usuario"),
-    "validUntil": m101,
+    "validUntil": m104,
     "value": MessageLookupByLibrary.simpleMessage("Valor"),
     "view": MessageLookupByLibrary.simpleMessage("Ver"),
     "viewAll": MessageLookupByLibrary.simpleMessage("Ver todo"),
@@ -2408,8 +2431,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
       "Escribir en el sistema también ajusta el reloj del sistema; Android lo ignora.",
     ),
-    "yearsAgo": m102,
-    "yearsAgoShort": m103,
+    "yearsAgo": m105,
+    "yearsAgoShort": m106,
     "yes": MessageLookupByLibrary.simpleMessage("Sí"),
     "zhCN": MessageLookupByLibrary.simpleMessage("Chino simplificado"),
   };

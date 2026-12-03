@@ -242,19 +242,25 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m96(label) => "${label}은(는) 하나만 입력해야 합니다";
 
-  static String m97(value) => "최고 ${value}";
+  static String m97(terminal) => "로컬 프록시를 통해 ${terminal}을(를) 열 수 없습니다.";
 
-  static String m98(value) => "합계 ${value}";
+  static String m98(terminal) => "이 컴퓨터에서 ${terminal}을(를) 찾을 수 없습니다.";
 
-  static String m99(transport) => "${transport} 요청 헤더";
+  static String m99(terminal) => "로컬 프록시를 통해 ${terminal} 열기를 요청했습니다.";
 
-  static String m100(label) => "${label}은(는) URL이어야 합니다";
+  static String m100(value) => "최고 ${value}";
 
-  static String m101(date) => "${date}까지 유효";
+  static String m101(value) => "합계 ${value}";
 
-  static String m102(count) => "${Intl.plural(count, other: '${count}년 전')}";
+  static String m102(transport) => "${transport} 요청 헤더";
 
-  static String m103(count) => "${Intl.plural(count, other: '${count}년 전')}";
+  static String m103(label) => "${label}은(는) URL이어야 합니다";
+
+  static String m104(date) => "${date}까지 유효";
+
+  static String m105(count) => "${Intl.plural(count, other: '${count}년 전')}";
+
+  static String m106(count) => "${Intl.plural(count, other: '${count}년 전')}";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -1789,6 +1795,19 @@ class MessageLookup extends MessageLookupByLibrary {
     "tapToAuthorize": MessageLookupByLibrary.simpleMessage("눌러서 허용"),
     "target": MessageLookupByLibrary.simpleMessage("대상"),
     "tcpConcurrent": MessageLookupByLibrary.simpleMessage("TCP 동시 연결"),
+    "terminalProxyCmd": MessageLookupByLibrary.simpleMessage("명령 프롬프트(CMD)"),
+    "terminalProxyDesc": MessageLookupByLibrary.simpleMessage(
+      "이 터미널과 해당 프록시 설정을 사용하는 프로그램에만 적용됩니다. 시스템 프록시와 TUN은 변경되지 않습니다.",
+    ),
+    "terminalProxyFailed": m97,
+    "terminalProxyMissing": m98,
+    "terminalProxyRequested": m99,
+    "terminalProxyStandardUserRequired": MessageLookupByLibrary.simpleMessage(
+      "프록시 터미널을 열려면 관리자 권한 없이 FlClash를 실행하세요.",
+    ),
+    "terminalProxyTitle": MessageLookupByLibrary.simpleMessage(
+      "프록시를 통해 터미널 열기",
+    ),
     "testInterval": MessageLookupByLibrary.simpleMessage("테스트 간격"),
     "testUrl": MessageLookupByLibrary.simpleMessage("테스트 URL"),
     "testWhenUsed": MessageLookupByLibrary.simpleMessage("사용할 때 테스트"),
@@ -1815,11 +1834,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "totalUpload": MessageLookupByLibrary.simpleMessage("업로드량"),
     "tproxyPort": MessageLookupByLibrary.simpleMessage("TProxy 포트"),
     "traffic": MessageLookupByLibrary.simpleMessage("트래픽"),
-    "trafficPeak": m97,
-    "trafficTotal": m98,
+    "trafficPeak": m100,
+    "trafficTotal": m101,
     "trafficUsage": MessageLookupByLibrary.simpleMessage("트래픽 사용량"),
     "transport": MessageLookupByLibrary.simpleMessage("전송"),
-    "transportHeaders": m99,
+    "transportHeaders": m102,
     "trustCertificate": MessageLookupByLibrary.simpleMessage("인증서 신뢰"),
     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
@@ -1875,14 +1894,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("업로드 대역폭"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlRewrite": MessageLookupByLibrary.simpleMessage("URL 재작성"),
-    "urlTip": m100,
+    "urlTip": m103,
     "useHosts": MessageLookupByLibrary.simpleMessage("hosts 사용"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("시스템 hosts 사용"),
     "usedShort": MessageLookupByLibrary.simpleMessage("사용"),
     "usedTraffic": MessageLookupByLibrary.simpleMessage("사용한 트래픽"),
     "userAgent": MessageLookupByLibrary.simpleMessage("User-Agent"),
     "username": MessageLookupByLibrary.simpleMessage("사용자 이름"),
-    "validUntil": m101,
+    "validUntil": m104,
     "value": MessageLookupByLibrary.simpleMessage("값"),
     "view": MessageLookupByLibrary.simpleMessage("보기"),
     "viewAll": MessageLookupByLibrary.simpleMessage("모두 보기"),
@@ -1897,8 +1916,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
       "시스템에 기록하면 시스템 시계도 설정합니다. Android에서는 무시됩니다.",
     ),
-    "yearsAgo": m102,
-    "yearsAgoShort": m103,
+    "yearsAgo": m105,
+    "yearsAgoShort": m106,
     "yes": MessageLookupByLibrary.simpleMessage("예"),
     "zhCN": MessageLookupByLibrary.simpleMessage("중국어 간체"),
   };

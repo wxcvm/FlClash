@@ -9284,6 +9284,76 @@ class AppLocalizations {
     );
   }
 
+  /// `Open a terminal through proxy`
+  String get terminalProxyTitle {
+    return Intl.message(
+      'Open a terminal through proxy',
+      name: 'terminalProxyTitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The proxy applies to this terminal and programs that use its proxy settings. System Proxy and TUN are unchanged.`
+  String get terminalProxyDesc {
+    return Intl.message(
+      'The proxy applies to this terminal and programs that use its proxy settings. System Proxy and TUN are unchanged.',
+      name: 'terminalProxyDesc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Command Prompt (CMD)`
+  String get terminalProxyCmd {
+    return Intl.message(
+      'Command Prompt (CMD)',
+      name: 'terminalProxyCmd',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Requested {terminal} to open through the local proxy.`
+  String terminalProxyRequested(String terminal) {
+    return Intl.message(
+      'Requested $terminal to open through the local proxy.',
+      name: 'terminalProxyRequested',
+      desc: '',
+      args: [terminal],
+    );
+  }
+
+  /// `{terminal} was not found on this computer.`
+  String terminalProxyMissing(String terminal) {
+    return Intl.message(
+      '$terminal was not found on this computer.',
+      name: 'terminalProxyMissing',
+      desc: '',
+      args: [terminal],
+    );
+  }
+
+  /// `Open FlClash without administrator privileges to launch a proxy terminal.`
+  String get terminalProxyStandardUserRequired {
+    return Intl.message(
+      'Open FlClash without administrator privileges to launch a proxy terminal.',
+      name: 'terminalProxyStandardUserRequired',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not open {terminal} through the local proxy.`
+  String terminalProxyFailed(String terminal) {
+    return Intl.message(
+      'Could not open $terminal through the local proxy.',
+      name: 'terminalProxyFailed',
+      desc: '',
+      args: [terminal],
+    );
+  }
+
   /// `Uses the local mixed port without changing System Proxy or the virtual adapter.`
   String get codexProxyLaunchDesc {
     return Intl.message(

@@ -234,19 +234,25 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m96(label) => "${label}只能是一项";
 
-  static String m97(value) => "峰值 ${value}";
+  static String m97(terminal) => "启动代理终端 ${terminal} 失败。";
 
-  static String m98(value) => "累计 ${value}";
+  static String m98(terminal) => "本机未找到 ${terminal}。";
 
-  static String m99(transport) => "${transport} 请求头";
+  static String m99(terminal) => "已请求通过本地代理打开 ${terminal}。";
 
-  static String m100(label) => "${label}必须为URL";
+  static String m100(value) => "峰值 ${value}";
 
-  static String m101(date) => "有效期至 ${date}";
+  static String m101(value) => "累计 ${value}";
 
-  static String m102(count) => "${count} 年前";
+  static String m102(transport) => "${transport} 请求头";
 
-  static String m103(count) => "${count} 年前";
+  static String m103(label) => "${label}必须为URL";
+
+  static String m104(date) => "有效期至 ${date}";
+
+  static String m105(count) => "${count} 年前";
+
+  static String m106(count) => "${count} 年前";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -1645,6 +1651,17 @@ class MessageLookup extends MessageLookupByLibrary {
     "tapToAuthorize": MessageLookupByLibrary.simpleMessage("点击授权"),
     "target": MessageLookupByLibrary.simpleMessage("目标"),
     "tcpConcurrent": MessageLookupByLibrary.simpleMessage("TCP并发"),
+    "terminalProxyCmd": MessageLookupByLibrary.simpleMessage("命令提示符（CMD）"),
+    "terminalProxyDesc": MessageLookupByLibrary.simpleMessage(
+      "代理仅作用于此终端及使用其代理设置的程序，不更改系统代理或 TUN。",
+    ),
+    "terminalProxyFailed": m97,
+    "terminalProxyMissing": m98,
+    "terminalProxyRequested": m99,
+    "terminalProxyStandardUserRequired": MessageLookupByLibrary.simpleMessage(
+      "请以普通用户身份打开 FlClash，再启动代理终端。",
+    ),
+    "terminalProxyTitle": MessageLookupByLibrary.simpleMessage("通过代理打开终端"),
     "testInterval": MessageLookupByLibrary.simpleMessage("测试间隔"),
     "testUrl": MessageLookupByLibrary.simpleMessage("测速链接"),
     "testWhenUsed": MessageLookupByLibrary.simpleMessage("使用时测试"),
@@ -1669,11 +1686,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "totalUpload": MessageLookupByLibrary.simpleMessage("上传总量"),
     "tproxyPort": MessageLookupByLibrary.simpleMessage("Tproxy端口"),
     "traffic": MessageLookupByLibrary.simpleMessage("流量"),
-    "trafficPeak": m97,
-    "trafficTotal": m98,
+    "trafficPeak": m100,
+    "trafficTotal": m101,
     "trafficUsage": MessageLookupByLibrary.simpleMessage("流量统计"),
     "transport": MessageLookupByLibrary.simpleMessage("传输协议"),
-    "transportHeaders": m99,
+    "transportHeaders": m102,
     "trustCertificate": MessageLookupByLibrary.simpleMessage("信任证书"),
     "tun": MessageLookupByLibrary.simpleMessage("虚拟网卡"),
     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
@@ -1721,14 +1738,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("上行带宽"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlRewrite": MessageLookupByLibrary.simpleMessage("URL 重写"),
-    "urlTip": m100,
+    "urlTip": m103,
     "useHosts": MessageLookupByLibrary.simpleMessage("使用Hosts"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("使用系统Hosts"),
     "usedShort": MessageLookupByLibrary.simpleMessage("已用"),
     "usedTraffic": MessageLookupByLibrary.simpleMessage("已用流量"),
     "userAgent": MessageLookupByLibrary.simpleMessage("用户代理"),
     "username": MessageLookupByLibrary.simpleMessage("用户名"),
-    "validUntil": m101,
+    "validUntil": m104,
     "value": MessageLookupByLibrary.simpleMessage("值"),
     "view": MessageLookupByLibrary.simpleMessage("查看"),
     "viewAll": MessageLookupByLibrary.simpleMessage("查看全部"),
@@ -1743,8 +1760,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
       "写入系统会同时设置系统时钟，Android 上不生效。",
     ),
-    "yearsAgo": m102,
-    "yearsAgoShort": m103,
+    "yearsAgo": m105,
+    "yearsAgoShort": m106,
     "yes": MessageLookupByLibrary.simpleMessage("是"),
     "zhCN": MessageLookupByLibrary.simpleMessage("中文简体"),
   };

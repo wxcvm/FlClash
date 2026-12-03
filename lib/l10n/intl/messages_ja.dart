@@ -238,19 +238,25 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m96(label) => "${label}は1項目のみ指定できます";
 
-  static String m97(value) => "ピーク ${value}";
+  static String m97(terminal) => "ローカルプロキシ経由で ${terminal} を開けませんでした。";
 
-  static String m98(value) => "累計 ${value}";
+  static String m98(terminal) => "このコンピューターに ${terminal} が見つかりません。";
 
-  static String m99(transport) => "${transport} リクエストヘッダー";
+  static String m99(terminal) => "ローカルプロキシ経由で ${terminal} を開くよう要求しました。";
 
-  static String m100(label) => "${label}はURLである必要があります";
+  static String m100(value) => "ピーク ${value}";
 
-  static String m101(date) => "有効期限 ${date}";
+  static String m101(value) => "累計 ${value}";
 
-  static String m102(count) => "${count} 年前";
+  static String m102(transport) => "${transport} リクエストヘッダー";
 
-  static String m103(count) => "${count} 年前";
+  static String m103(label) => "${label}はURLである必要があります";
+
+  static String m104(date) => "有効期限 ${date}";
+
+  static String m105(count) => "${count} 年前";
+
+  static String m106(count) => "${count} 年前";
 
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
@@ -1819,6 +1825,21 @@ class MessageLookup extends MessageLookupByLibrary {
     "tapToAuthorize": MessageLookupByLibrary.simpleMessage("タップして許可"),
     "target": MessageLookupByLibrary.simpleMessage("宛先"),
     "tcpConcurrent": MessageLookupByLibrary.simpleMessage("TCP同時接続"),
+    "terminalProxyCmd": MessageLookupByLibrary.simpleMessage(
+      "コマンド プロンプト (CMD)",
+    ),
+    "terminalProxyDesc": MessageLookupByLibrary.simpleMessage(
+      "プロキシは、このターミナルとそのプロキシ設定を使うプログラムに適用されます。システムプロキシや TUN は変更されません。",
+    ),
+    "terminalProxyFailed": m97,
+    "terminalProxyMissing": m98,
+    "terminalProxyRequested": m99,
+    "terminalProxyStandardUserRequired": MessageLookupByLibrary.simpleMessage(
+      "プロキシ経由でターミナルを開くには、FlClash を管理者権限なしで起動してください。",
+    ),
+    "terminalProxyTitle": MessageLookupByLibrary.simpleMessage(
+      "プロキシ経由でターミナルを開く",
+    ),
     "testInterval": MessageLookupByLibrary.simpleMessage("テスト間隔"),
     "testUrl": MessageLookupByLibrary.simpleMessage("テストURL"),
     "testWhenUsed": MessageLookupByLibrary.simpleMessage("使用時にテスト"),
@@ -1845,11 +1866,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "totalUpload": MessageLookupByLibrary.simpleMessage("アップロード量"),
     "tproxyPort": MessageLookupByLibrary.simpleMessage("TProxyポート"),
     "traffic": MessageLookupByLibrary.simpleMessage("通信量"),
-    "trafficPeak": m97,
-    "trafficTotal": m98,
+    "trafficPeak": m100,
+    "trafficTotal": m101,
     "trafficUsage": MessageLookupByLibrary.simpleMessage("トラフィック統計"),
     "transport": MessageLookupByLibrary.simpleMessage("トランスポート"),
-    "transportHeaders": m99,
+    "transportHeaders": m102,
     "trustCertificate": MessageLookupByLibrary.simpleMessage("証明書を信頼"),
     "tun": MessageLookupByLibrary.simpleMessage("TUN"),
     "tunAuthorizationFailed": MessageLookupByLibrary.simpleMessage(
@@ -1905,14 +1926,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "uploadBandwidth": MessageLookupByLibrary.simpleMessage("アップロード帯域幅"),
     "url": MessageLookupByLibrary.simpleMessage("URL"),
     "urlRewrite": MessageLookupByLibrary.simpleMessage("URL 書き換え"),
-    "urlTip": m100,
+    "urlTip": m103,
     "useHosts": MessageLookupByLibrary.simpleMessage("Hostsを使用"),
     "useSystemHosts": MessageLookupByLibrary.simpleMessage("システムのHostsを使用"),
     "usedShort": MessageLookupByLibrary.simpleMessage("使用済み"),
     "usedTraffic": MessageLookupByLibrary.simpleMessage("使用済みトラフィック"),
     "userAgent": MessageLookupByLibrary.simpleMessage("User-Agent"),
     "username": MessageLookupByLibrary.simpleMessage("ユーザー名"),
-    "validUntil": m101,
+    "validUntil": m104,
     "value": MessageLookupByLibrary.simpleMessage("値"),
     "view": MessageLookupByLibrary.simpleMessage("表示"),
     "viewAll": MessageLookupByLibrary.simpleMessage("すべて表示"),
@@ -1927,8 +1948,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "writeToSystemDesc": MessageLookupByLibrary.simpleMessage(
       "システムに書き込むを有効にするとシステムクロックも設定します。Android では無視されます。",
     ),
-    "yearsAgo": m102,
-    "yearsAgoShort": m103,
+    "yearsAgo": m105,
+    "yearsAgoShort": m106,
     "yes": MessageLookupByLibrary.simpleMessage("はい"),
     "zhCN": MessageLookupByLibrary.simpleMessage("簡体字中国語"),
   };
