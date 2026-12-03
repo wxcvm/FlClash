@@ -17,6 +17,7 @@ enum CodexProxyLaunchResult {
 class CodexProxyLauncher {
   const CodexProxyLauncher({
     this.localAppData = _localAppData,
+    this.roamingAppData = _roamingAppData,
     this.isElevated = _isElevated,
     this.fileExists = _fileExists,
     this.appRunning = _appRunning,
@@ -25,6 +26,7 @@ class CodexProxyLauncher {
   });
 
   final String? Function() localAppData;
+  final String? Function() roamingAppData;
   final bool Function() isElevated;
   final Future<bool> Function(String) fileExists;
   final Future<bool> Function() appRunning;
@@ -52,6 +54,11 @@ class CodexProxyLauncher {
       if (isElevated()) return CodexProxyLaunchResult.standardUserRequired;
       if (!await fileExists(alias)) return CodexProxyLaunchResult.aliasMissing;
       if (await appRunning()) return CodexProxyLaunchResult.alreadyRunning;
+      final roaming = roamingAppData();
+      if (roaming == null || !path.windows.isAbsolute(roaming)) {
+        return CodexProxyLaunchResult.failed;
+      }
+      final profile = path.windows.join(roaming, 'Codex', 'web', 'Codex');
       if (!await portListening(port) || !isCurrent()) {
         return CodexProxyLaunchResult.unavailable;
       }
@@ -61,6 +68,8 @@ class CodexProxyLauncher {
         [
           '--proxy-server=$proxy',
           '--proxy-bypass-list=localhost;127.0.0.1;[::1]',
+          // Match the packaged notification entry's Chromium instance.
+          '--user-data-dir=$profile',
         ],
         {
           'HTTP_PROXY': proxy,
@@ -78,6 +87,7 @@ class CodexProxyLauncher {
   }
 
   static String? _localAppData() => Platform.environment['LOCALAPPDATA'];
+  static String? _roamingAppData() => Platform.environment['APPDATA'];
 
   static bool _isElevated() {
     if (!Platform.isWindows) return false;

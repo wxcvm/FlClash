@@ -8,10 +8,13 @@ void main() {
   const alias =
       r'C:\Users\demo\AppData\Local\Microsoft\WindowsApps\chatgpt-desktop.exe';
 
-  test('passes the local proxy to both Chromium and the runtime', () async {
+  const roaming = r'C:\Users\demo user\AppData\Roaming';
+
+  test('shares the notification profile and keeps both proxy paths', () async {
     final launch = CodexProxyLauncher(
       isElevated: () => false,
       localAppData: () => root,
+      roamingAppData: () => roaming,
       fileExists: (file) async => file == alias,
       appRunning: () async => false,
       portListening: (port) async => port == 17890,
@@ -20,6 +23,7 @@ void main() {
         expect(args, [
           '--proxy-server=http://127.0.0.1:17890',
           '--proxy-bypass-list=localhost;127.0.0.1;[::1]',
+          r'--user-data-dir=C:\Users\demo user\AppData\Roaming\Codex\web\Codex',
         ]);
         expect(env, {
           'HTTP_PROXY': 'http://127.0.0.1:17890',
@@ -39,6 +43,7 @@ void main() {
     final launch = CodexProxyLauncher(
       isElevated: () => false,
       localAppData: () => root,
+      roamingAppData: () => roaming,
       fileExists: (_) async => true,
       appRunning: () async => true,
       portListening: (_) async => fail('probed after finding Codex'),
@@ -54,6 +59,7 @@ void main() {
     final launch = CodexProxyLauncher(
       isElevated: () => false,
       localAppData: () => root,
+      roamingAppData: () => roaming,
       fileExists: (_) async => false,
       appRunning: () async => fail('enumerated processes with no alias'),
     );
@@ -68,6 +74,7 @@ void main() {
     () async {
       final launch = CodexProxyLauncher(
         localAppData: () => root,
+        roamingAppData: () => roaming,
         isElevated: () => true,
         fileExists: (_) async => fail('checked the alias after elevation veto'),
         start: (_, _, _) async => fail('started Codex elevated'),
@@ -93,10 +100,32 @@ void main() {
     },
   );
 
+  test(
+    'does not fall back to the alias profile without absolute roaming data',
+    () async {
+      for (final roaming in <String?>[null, r'profile\Roaming']) {
+        final launch = CodexProxyLauncher(
+          isElevated: () => false,
+          localAppData: () => root,
+          roamingAppData: () => roaming,
+          fileExists: (_) async => true,
+          appRunning: () async => false,
+          portListening: (_) async => fail('probed without a shared profile'),
+          start: (_, _, _) async => fail('started in the wrong profile'),
+        );
+        expect(
+          await launch.launch(port: 7890, isCurrent: () => true),
+          CodexProxyLaunchResult.failed,
+        );
+      }
+    },
+  );
+
   test('does not launch when the mixed port is unreachable', () async {
     final launch = CodexProxyLauncher(
       isElevated: () => false,
       localAppData: () => root,
+      roamingAppData: () => roaming,
       fileExists: (_) async => true,
       appRunning: () async => false,
       portListening: (_) async => false,
@@ -115,6 +144,7 @@ void main() {
       final launch = CodexProxyLauncher(
         isElevated: () => false,
         localAppData: () => root,
+        roamingAppData: () => roaming,
         fileExists: (_) async => true,
         appRunning: () async => false,
         portListening: (_) async {
@@ -136,6 +166,7 @@ void main() {
       final launch = CodexProxyLauncher(
         isElevated: () => false,
         localAppData: () => root,
+        roamingAppData: () => roaming,
         fileExists: (_) async => true,
         appRunning: () async => false,
         portListening: (_) async => true,
