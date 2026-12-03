@@ -35,6 +35,12 @@ abstract interface class CoreRpcChannel {
 final class CoreRpcClient implements CoreRpcChannel {
   final DesktopCoreTransport transport;
   final Duration extensionGrace;
+  final Future<CoreMethodResponse> Function(
+    CoreMethodResponse response, {
+    CoreMethod? method,
+  })
+  _readSpill;
+  final Set<String> _readingSpills = {};
   final Map<String, ({Completer<Object?> completer, CoreMethod method})>
   _pending = {};
   late final StreamSubscription<Uint8List> _frameSubscription;
@@ -53,7 +59,14 @@ final class CoreRpcClient implements CoreRpcChannel {
   CoreRpcClient(
     this.transport, {
     @visibleForTesting this.extensionGrace = _maxExtensionGrace,
-  }) {
+    @visibleForTesting
+    Future<CoreMethodResponse> Function(
+          CoreMethodResponse, {
+          CoreMethod? method,
+        })
+        readSpill =
+        resolveSpilledResponse,
+  }) : _readSpill = readSpill {
     _frameSubscription = transport.frames.listen(
       _handleFrame,
       onError: _handleFrameError,
@@ -163,6 +176,7 @@ final class CoreRpcClient implements CoreRpcChannel {
   static Duration _shorter(Duration a, Duration b) => a < b ? a : b;
 
   void _removePending(String id, Completer<Object?> completer) {
+    _readingSpills.remove(id);
     final removed = _pending.remove(id);
     if (identical(removed?.completer, completer) && !completer.isCompleted) {
       completer.complete(null);
@@ -209,22 +223,45 @@ final class CoreRpcClient implements CoreRpcChannel {
       ..reset()
       ..start();
     final id = response.id;
-    final pending = id == null ? null : _pending.remove(id);
+    final pending = id == null ? null : _pending[id];
     final completer = pending?.completer;
-    if (pending == null || completer == null || completer.isCompleted) {
+    if (id == null ||
+        pending == null ||
+        completer == null ||
+        completer.isCompleted) {
       unawaited(discardSpilledResponse(response));
       return;
     }
+    if (_readingSpills.contains(id)) return;
     if (response.file != null) {
-      unawaited(
-        resolveSpilledResponse(
-          response,
-          method: pending.method,
-        ).then((resolved) => _complete(completer, resolved)),
-      );
+      _readingSpills.add(id);
+      unawaited(_completeSpill(id, completer, response, pending.method));
       return;
     }
+    _pending.remove(id);
     _complete(completer, response);
+  }
+
+  Future<void> _completeSpill(
+    String id,
+    Completer<Object?> completer,
+    CoreMethodResponse response,
+    CoreMethod method,
+  ) async {
+    try {
+      final resolved = await _readSpill(response, method: method);
+      if (identical(_pending[id]?.completer, completer)) {
+        _pending.remove(id);
+        _complete(completer, resolved);
+      }
+    } catch (error, stack) {
+      if (identical(_pending[id]?.completer, completer)) {
+        _pending.remove(id);
+        completer.completeError(error, stack);
+      }
+    } finally {
+      _readingSpills.remove(id);
+    }
   }
 
   void _complete(Completer<Object?> completer, CoreMethodResponse response) {
@@ -279,6 +316,7 @@ final class CoreRpcClient implements CoreRpcChannel {
       for (final pending in _pending.values) pending.completer,
     ];
     _pending.clear();
+    _readingSpills.clear();
     for (final completer in completers) {
       if (!completer.isCompleted) {
         completer.completeError(error);

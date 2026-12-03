@@ -167,8 +167,8 @@ class CoreAction extends _$CoreAction {
               DateTime.now().difference(last) >= const Duration(minutes: 2);
         },
       );
-      if (recover && current()) {
-        _lastNetworkRecovery = DateTime.now();
+      if (!recover || !current()) return;
+      if (!refreshPath) {
         await _core.reportNetworkChange();
         if (!current()) return;
         final stillBroken = await verifyDesktopNetwork(
@@ -177,10 +177,10 @@ class CoreAction extends _$CoreAction {
           isCurrent: current,
           startedAt: DateTime.now().millisecondsSinceEpoch,
         );
-        if (stillBroken && current()) {
-          await _core.recoverNetwork();
-        }
+        if (!stillBroken || !current()) return;
       }
+      _lastNetworkRecovery = DateTime.now();
+      await _core.recoverNetwork();
     } catch (error) {
       commonPrint.log(
         'Wake network verification failed: $error',

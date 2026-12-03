@@ -46,17 +46,35 @@ begin
   Result := StrToIntDef(ExpandConstant('{param:updatefrom|0}'), 0);
 end;
 
-function ApplicationFileAvailable: Boolean;
+function InstalledFileAvailable(FileName: String): Boolean;
 var
   Path: String;
   Handle: THandle;
 begin
-  Path := ExpandConstant('{app}\{{EXECUTABLE_NAME}}');
+  Path := AddBackslash(ExpandConstant('{app}')) + FileName;
   Result := True;
   if not FileExists(Path) then Exit;
   Handle := CreateFile(Path, $40000000, 7, 0, 3, 0, 0);
   Result := Handle <> THandle(-1);
   if Result then CloseHandle(Handle);
+end;
+
+function WaitForCoreFiles: String;
+var
+  Attempt: Integer;
+begin
+  for Attempt := 1 to 20 do
+  begin
+    if InstalledFileAvailable('FlClashCore.exe') and
+       InstalledFileAvailable('FlClashHelperService.exe') and
+       InstalledFileAvailable('{{EXECUTABLE_NAME}}') then
+    begin
+      Result := '';
+      Exit;
+    end;
+    Sleep(100);
+  end;
+  Result := 'FlClash or its Core/Helper still has files open. No files were replaced.';
 end;
 
 function IsAppUpdate: Boolean;
@@ -189,12 +207,13 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := WaitForUpdatingApp;
   if Result <> '' then Exit;
-  if not ApplicationFileAvailable then
+  if not InstalledFileAvailable('{{EXECUTABLE_NAME}}') then
   begin
     Result := 'Close the FlClash instance from this installation before updating.';
     Exit;
   end;
   Result := UnregisterHelperService;
+  if Result = '' then Result := WaitForCoreFiles;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -209,13 +228,14 @@ function InitializeUninstall(): Boolean;
 var
   Error: String;
 begin
-  Result := ApplicationFileAvailable;
+  Result := InstalledFileAvailable('{{EXECUTABLE_NAME}}');
   if not Result then
   begin
     MsgBox('Close the FlClash instance from this installation before uninstalling.', mbError, MB_OK);
     Exit;
   end;
   Error := UnregisterHelperService;
+  if Error = '' then Error := WaitForCoreFiles;
   Result := Error = '';
   if not Result then
   begin

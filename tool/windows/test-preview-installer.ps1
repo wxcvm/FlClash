@@ -78,6 +78,23 @@ try {
     if ((Get-FileHash -LiteralPath $app).Hash -ne $installedHash -or (Get-Service $serviceName -ErrorAction SilentlyContinue)) {
         throw 'Reinstall did not preserve app integrity and verify Helper shutdown'
     }
+    $core = Join-Path $installDir 'FlClashCore.exe'
+    $savedCore = Join-Path $fixture 'packaged-core.exe'
+    Move-Item -LiteralPath $core -Destination $savedCore
+    Copy-Item -LiteralPath $otherApp -Destination $core
+    $target = Start-Process -FilePath $core -WindowStyle Hidden -PassThru
+    $busyCoreHash = (Get-FileHash -LiteralPath $core).Hash
+    if ((Invoke-Setup '' 'core-busy.log') -eq 0 -or $target.HasExited -or
+        (Get-FileHash -LiteralPath $core).Hash -ne $busyCoreHash -or
+        (Get-FileHash -LiteralPath $app).Hash -ne $installedHash) {
+        throw 'Installer replaced files or killed a residual running Core'
+    }
+    if (-not (Select-String -LiteralPath (Join-Path $fixture 'core-busy.log') -SimpleMatch 'its Core/Helper still has files open' -Quiet)) {
+        throw 'Busy Core did not report the installer preflight error'
+    }
+    Stop-FixtureProcess $target
+    Move-Item -LiteralPath $savedCore -Destination $core -Force
+    Write-Output 'PASS real installer: orphan Core preflight protects the installation'
     Invoke-FixtureProgram $uninstaller '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
     if (Test-Path -LiteralPath $app) { throw 'Fixture uninstall left the application executable in place' }
     Write-Output 'PASS real installer: qualified Helper stop, reinstall and uninstall'

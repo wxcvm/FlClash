@@ -3,6 +3,7 @@ package core
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/metacubex/mihomo/constant"
 )
@@ -10,11 +11,19 @@ import (
 // Android copies a reply into the Java heap three times and the desktop IPC
 // frame stops at maxIPCFrameSize. The directory name is mirrored in Dart.
 const (
-	responseSpillThreshold = 1 << 20
-	spilledResponseDirName = "responses"
+	responseSpillThreshold        = 1 << 20
+	windowsResponseSpillThreshold = 128 << 10
+	spilledResponseDirName        = "responses"
 )
 
-var spillThreshold = responseSpillThreshold
+var spillThreshold = platformSpillThreshold(runtime.GOOS)
+
+func platformSpillThreshold(platform string) int {
+	if platform == "windows" {
+		return windowsResponseSpillThreshold
+	}
+	return responseSpillThreshold
+}
 
 func spilledResponseDir() string {
 	return filepath.Join(constant.Path.HomeDir(), spilledResponseDirName)

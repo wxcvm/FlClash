@@ -71,6 +71,25 @@ void main() {
       isFalse,
     );
   });
+  test('the host budget includes a wedged health read', () async {
+    final pending = Completer<Map<String, dynamic>>();
+    final started = Completer<void>();
+    final result = verifyDesktopNetwork(
+      check: () async {},
+      read: () {
+        started.complete();
+        return pending.future;
+      },
+      isCurrent: () => true,
+      startedAt: 100,
+      budget: const Duration(milliseconds: 100),
+    );
+
+    await started.future;
+    expect(await result, isFalse);
+    pending.complete(health('route-unreachable'));
+  });
+
   test('healthy or endpoint HTTP responses preserve connections', () async {
     for (final state in [
       'reachable',

@@ -14,41 +14,55 @@ Future<bool> verifyDesktopNetwork({
   Future<void> Function()? refreshPath,
   bool Function()? mayRecover,
   Future<void> Function() wait = _waitForHealth,
+  Duration budget = const Duration(seconds: 30),
 }) async {
-  if (!isCurrent()) return false;
-  if (refreshPath != null) {
-    final health = await read();
-    if (!isCurrent()) return false;
-    // A physical handover has already refreshed the resolver and outbounds.
-    // Do not cancel its active verification on a concurrent wake event.
-    if (health['source'] == 'handover' && health['state'] == 'checking') {
-      return false;
+  final elapsed = Stopwatch()..start();
+  Future<T> bounded<T>(Future<T> Function() action) {
+    final remaining = budget - elapsed.elapsed;
+    if (remaining <= Duration.zero) {
+      throw TimeoutException('Desktop network verification expired', budget);
     }
-    await refreshPath();
-    if (!isCurrent()) return false;
+    return action().timeout(remaining);
   }
-  await check();
-  // The native probe has a 25-second deadline; allow its final snapshot
-  // to arrive without running an unbounded host poll.
-  for (var i = 0; i < 30 && isCurrent(); i++) {
-    final health = await read();
+
+  try {
     if (!isCurrent()) return false;
-    final state = health['state'];
-    final checkedAt = health['checked-at'];
-    if (state == 'stopped') return false;
-    if (state != 'checking' && checkedAt is num && checkedAt >= startedAt) {
-      // A handover already rebuilt the network. Its verification must not
-      // trigger a second teardown when a wake notification overlaps it.
-      return health['source'] == 'manual' &&
-          (state == 'dns-failure' || state == 'route-unreachable') &&
-          health['attempt'] == 2 &&
-          health['confirmed-failures'] == 2 &&
-          hasConfirmedNetworkFailure(health) &&
-          (mayRecover?.call() ?? true);
+    if (refreshPath != null) {
+      final health = await bounded(read);
+      if (!isCurrent()) return false;
+      // A physical handover has already refreshed the resolver and outbounds.
+      // Do not cancel its active verification on a concurrent wake event.
+      if (health['source'] == 'handover' && health['state'] == 'checking') {
+        return false;
+      }
+      await bounded(refreshPath);
+      if (!isCurrent()) return false;
     }
-    await wait();
+    await bounded(check);
+    // The native probe has a 25-second deadline; allow its final snapshot
+    // to arrive without running an unbounded host poll.
+    for (var i = 0; i < 30 && isCurrent(); i++) {
+      final health = await bounded(read);
+      if (!isCurrent()) return false;
+      final state = health['state'];
+      final checkedAt = health['checked-at'];
+      if (state == 'stopped') return false;
+      if (state != 'checking' && checkedAt is num && checkedAt >= startedAt) {
+        // A handover already rebuilt the network. Its verification must not
+        // trigger a second teardown when a wake notification overlaps it.
+        return health['source'] == 'manual' &&
+            (state == 'dns-failure' || state == 'route-unreachable') &&
+            health['attempt'] == 2 &&
+            health['confirmed-failures'] == 2 &&
+            hasConfirmedNetworkFailure(health) &&
+            (mayRecover?.call() ?? true);
+      }
+      await bounded(wait);
+    }
+    return false;
+  } on TimeoutException {
+    return false;
   }
-  return false;
 }
 
 bool hasConfirmedNetworkFailure(Map<String, dynamic> health) {

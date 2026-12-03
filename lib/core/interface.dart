@@ -345,7 +345,8 @@ abstract class CoreHandlerInterface {
 
   Future<void> clearDnsCache() => _command(CoreMethod.dnsClearCache);
 
-  Future<void> reportNetworkChange() => _command(CoreMethod.networkChanged);
+  Future<void> reportNetworkChange() =>
+      _command(CoreMethod.networkChanged, timeout: const Duration(seconds: 5));
 
   Future<Map<String, dynamic>> getNetworkSnapshot() =>
       _query(CoreMethod.networkSnapshot, _json);
@@ -353,13 +354,19 @@ abstract class CoreHandlerInterface {
   Future<Map<String, dynamic>> traceNetworkDns() =>
       _query(CoreMethod.networkDnsTrace, _json);
 
-  Future<void> recoverNetwork() => _command(CoreMethod.networkRecover);
+  Future<void> recoverNetwork() =>
+      _command(CoreMethod.networkRecover, timeout: const Duration(seconds: 15));
 
   Future<Map<String, dynamic>> getNetworkHealth() {
-    return _query(CoreMethod.networkHealth, _json);
+    return _query(
+      CoreMethod.networkHealth,
+      _json,
+      timeout: const Duration(seconds: 3),
+    );
   }
 
-  Future<void> checkNetworkHealth() => _command(CoreMethod.networkCheck);
+  Future<void> checkNetworkHealth() =>
+      _command(CoreMethod.networkCheck, timeout: const Duration(seconds: 3));
 
   Future<Map<String, dynamic>> checkNodeDns(String name) {
     return _query(
