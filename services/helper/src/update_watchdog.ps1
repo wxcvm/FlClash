@@ -271,7 +271,21 @@ function Write-UpdateStatus([string]$Root, [string]$State, [string]$Phase='') {
     foreach ($entry in @($path,$tmp)) { if (Test-Path -LiteralPath $entry) { Assert-OrdinaryPath $entry } }
     $json = @{state=$State; phase=$Phase; timestamp=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()} | ConvertTo-Json -Compress
     [IO.File]::WriteAllText($tmp,$json,(New-Object Text.UTF8Encoding($false)))
-    if (Test-Path -LiteralPath $path) { [IO.File]::Replace($tmp,$path,[System.Management.Automation.Language.NullString]::Value) } else { [IO.File]::Move($tmp,$path) }
+    $wait = [Diagnostics.Stopwatch]::StartNew()
+    while ($true) {
+      try {
+        Assert-OrdinaryPath $tmp
+        if (Test-Path -LiteralPath $path) {
+          Assert-OrdinaryPath $path
+          [IO.File]::Replace($tmp,$path,[System.Management.Automation.Language.NullString]::Value)
+        } else { [IO.File]::Move($tmp,$path) }
+        break
+      } catch {
+        $cause = $_.Exception.GetBaseException()
+        if ($cause -isnot [IO.IOException] -or ($cause.HResult -band 0xffff) -notin @(32,33) -or $wait.ElapsedMilliseconds -ge 2000) { throw }
+        Start-Sleep -Milliseconds 40
+      }
+    }
   }
 }
 
