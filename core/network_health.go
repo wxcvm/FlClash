@@ -133,7 +133,7 @@ func checkRecoveryHealth(ctx context.Context, target string,
 		return recoveryHealthResult{state: "invalid-test-url"}
 	}
 	result := probe(ctx, probeRequest{url: target, timeout: recoveryProbeTimeout, noRedirect: true})
-	if ctx.Err() != nil || result == nil {
+	if ctx.Err() != nil || result == nil || errors.Is(result.cause, errMixedProbeAuth) {
 		return recoveryHealthResult{state: "inconclusive"}
 	}
 	if result.Error == "" && result.StatusCode > 0 {
@@ -247,12 +247,19 @@ func startRecoveryHealth(source string, rebuilt bool) {
 				return
 			}
 		}
+		mixedProxy := activeMixedHealthProxy()
+		probe := runProbe
+		if mixedProxy != nil {
+			probe = func(ctx context.Context, req probeRequest) *ProbeResult {
+				return checkMixedHealth(ctx, req, mixedProxy)
+			}
+		}
 		for attempt := 1; attempt <= 2; attempt++ {
 			if !valid() {
 				return
 			}
-			result := checkRecoveryConsensus(ctx, target, runProbe, resolver.LookupIP)
-			if !valid() {
+			result := checkRecoveryConsensus(ctx, target, probe, resolver.LookupIP)
+			if !valid() || !sameMixedHealthProxy(mixedProxy, activeMixedHealthProxy()) {
 				return
 			}
 			done := result.state == "reachable" || result.state == "http-response" ||
