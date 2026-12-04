@@ -4198,10 +4198,10 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String networkCoreDnsEvidenceDetail(
     Object host,
-    Object processId,
-    Object resolver,
     Object state,
+    Object resolver,
     Object timestamp,
+    Object processId,
   ) {
     return '코어 질의: $host; 상태: $state; 리졸버: $resolver; UTC: $timestamp; PID: $processId. 주소가 없는 것은 정상적인 부정 응답일 수 있습니다. AdGuard 로그의 동일한 호스트명, 시간, 프로세스 기록만 가로채기를 증명합니다.';
   }
@@ -4220,9 +4220,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String networkRouteSnapshotDetail(
+    Object state,
     Object interfaces,
     Object routes,
-    Object state,
     Object tun,
   ) {
     return '스냅샷: $state; 인터페이스: $interfaces; 경로: $routes; TUN 증거: $tun. 실제 코어 설정 범위를 사용합니다. 표본 경로는 전체 연결을 보장하지 않으며 독립 코어에 Mihomo TUN 설정을 적용하지 않습니다.';

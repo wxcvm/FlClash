@@ -1433,10 +1433,16 @@
   "networkHealthTlsFailure": "Certificate verification failed; check HTTPS filtering trust",
   "networkCoreDnsEvidenceTitle": "AdGuard core DNS path evidence",
   "networkCoreDnsEvidenceDetail": "Core query: {host}; state: {state}; resolver: {resolver}; UTC: {timestamp}; PID: {processId}. No address may be a normal negative answer. Only the same hostname, time and process in AdGuard logs establish interception.",
+  "@networkCoreDnsEvidenceDetail": {
+    "placeholders": {"host": {}, "state": {}, "resolver": {}, "timestamp": {}, "processId": {}}
+  },
   "networkCoreDnsEvidenceMissing": "No valid core query marker was obtained; AdGuard interception remains unverified.",
   "networkCoreDnsEvidenceTimeout": "The core query did not complete; system DNS success does not establish core DNS health.",
   "networkRouteSnapshotTitle": "Windows IP Helper interfaces and dual-stack routes",
   "networkRouteSnapshotDetail": "Snapshot: {state}; interfaces: {interfaces}; routes: {routes}; TUN evidence: {tun}. Uses effective core ranges; sample coverage is not full connectivity. Native cores are not judged by Mihomo TUN settings.",
+  "@networkRouteSnapshotDetail": {
+    "placeholders": {"state": {}, "interfaces": {}, "routes": {}, "tun": {}}
+  },
   "networkRouteSnapshotUnavailable": "Structured snapshot unavailable. Diagnostics remain read-only; this does not authorize adapter replacement.",
   "codexProxyLaunch": "Start Codex through proxy",
   "codexProxyLaunchDesc": "Uses the local mixed port without changing System Proxy or the virtual adapter.",

@@ -7596,10 +7596,10 @@ abstract class AppLocalizations {
   /// **'Core query: {host}; state: {state}; resolver: {resolver}; UTC: {timestamp}; PID: {processId}. No address may be a normal negative answer. Only the same hostname, time and process in AdGuard logs establish interception.'**
   String networkCoreDnsEvidenceDetail(
     Object host,
-    Object processId,
-    Object resolver,
     Object state,
+    Object resolver,
     Object timestamp,
+    Object processId,
   );
 
   /// No description provided for @networkCoreDnsEvidenceMissing.
@@ -7625,9 +7625,9 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Snapshot: {state}; interfaces: {interfaces}; routes: {routes}; TUN evidence: {tun}. Uses effective core ranges; sample coverage is not full connectivity. Native cores are not judged by Mihomo TUN settings.'**
   String networkRouteSnapshotDetail(
+    Object state,
     Object interfaces,
     Object routes,
-    Object state,
     Object tun,
   );
 

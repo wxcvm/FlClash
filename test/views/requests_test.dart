@@ -12,6 +12,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/connection/requests.dart';
+import 'package:fl_clash/views/connection/topology.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -1842,50 +1843,61 @@ void main() {
     });
   }
 
-  testWidgets('the menu closes the active connections only once that is '
-      'confirmed, and offers no grouping', (tester) async {
-    final core = _MockCore();
-    when(core.closeConnections).thenAnswer((_) async {});
-    container.dispose();
-    container = ProviderContainer(
-      overrides: [
-        profilesProvider.overrideWith(TestProfiles.new),
-        coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
-      ],
-    );
-    globalState.container = container;
-    final alpha = _tracker(id: 'a', host: 'alpha.test');
-    final beta = _tracker(id: 'b', host: 'beta.test');
-    seedRequests([alpha, beta]);
+  testWidgets(
+    'the connection menu opens the topology and confirms bulk close',
+    (tester) async {
+      final core = _MockCore();
+      when(core.closeConnections).thenAnswer((_) async {});
+      container.dispose();
+      container = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(TestProfiles.new),
+          coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+        ],
+      );
+      globalState.container = container;
+      final alpha = _tracker(id: 'a', host: 'alpha.test');
+      final beta = _tracker(id: 'b', host: 'beta.test');
+      seedRequests([alpha, beta]);
 
-    await pumpRequests(tester, connectionsReader: () async => [alpha, beta]);
-    await tester.tap(more);
-    await tester.pumpAndSettle();
-    expect(
-      [
-        for (final item in tester.widgetList<PopupMenu>(find.byType(PopupMenu)))
-          for (final entry in item.items) (entry.label, entry.danger),
-      ],
-      [('Close all active connections', true)],
-    );
+      await pumpRequests(tester, connectionsReader: () async => [alpha, beta]);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(
+        [
+          for (final item in tester.widgetList<PopupMenu>(
+            find.byType(PopupMenu),
+          ))
+            for (final entry in item.items) (entry.label, entry.danger),
+        ],
+        [('Network topology', false), ('Close all active connections', true)],
+      );
 
-    await tester.tap(inMenu(find.text('Close all active connections')));
-    await tester.pumpAndSettle();
-    expect(
-      find.textContaining('2 active connections will close.'),
-      findsOneWidget,
-    );
-    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
-    await tester.pumpAndSettle();
-    verifyNever(core.closeConnections);
+      await tester.tap(inMenu(find.text('Network topology')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ConnectionTopology), findsOneWidget);
+      verifyNever(core.closeConnections);
+      await openSubMenu(tester, 'Connections');
+      expect(find.byType(ConnectionTopology), findsNothing);
 
-    await openSubMenu(tester, 'Close all active connections');
-    await tester.tap(find.widgetWithText(TextButton, 'Close'));
-    await tester.pumpAndSettle();
-    verify(core.closeConnections).called(1);
+      await openSubMenu(tester, 'Close all active connections');
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('2 active connections will close.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      verifyNever(core.closeConnections);
 
-    await teardownView(tester);
-  });
+      await openSubMenu(tester, 'Close all active connections');
+      await tester.tap(find.widgetWithText(TextButton, 'Close'));
+      await tester.pumpAndSettle();
+      verify(core.closeConnections).called(1);
+
+      await teardownView(tester);
+    },
+  );
 
   testWidgets('the menu greys out closing with no connection open, and the '
       'DNS queries clear the cache from theirs', (tester) async {
@@ -1898,8 +1910,7 @@ void main() {
     final close = tester
         .widgetList<PopupMenu>(find.byType(PopupMenu))
         .expand((menu) => menu.items)
-        .single;
-    expect(close.label, 'Close all active connections');
+        .singleWhere((entry) => entry.label == 'Close all active connections');
     expect(close.onPressed, isNull);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();

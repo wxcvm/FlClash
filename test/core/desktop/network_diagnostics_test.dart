@@ -18,6 +18,8 @@ void main() {
               'host': 'flclash-core-0123456789abcdef01234567.example.com',
               'state': 'no-address',
               'resolver': 'system-configured',
+              'checked-at': 123000,
+              'process-id': 789,
             },
           ).run(
             engine: 'Mihomo',
@@ -38,7 +40,8 @@ void main() {
         evidence.detail,
         contains('flclash-core-0123456789abcdef01234567.example.com'),
       );
-      expect(evidence.detail, contains('进程'));
+      expect(evidence.detail, contains('结果 no-address；解析配置 system-configured'));
+      expect(evidence.detail, contains('进程 PID 789'));
     },
   );
 
@@ -53,8 +56,8 @@ void main() {
           hostSnapshot: () async => {
             'state': 'observed',
             'tun-route-state': 'adapter-missing',
-            'interfaces': [],
-            'routes': [],
+            'interfaces': [{}, {}],
+            'routes': [{}],
           },
         ).run(
           engine: 'sing-box',
@@ -71,7 +74,10 @@ void main() {
       (check) => check.title == 'Windows IP Helper 网卡与双栈路由',
     );
     expect(snapshot.state, NetworkCheckState.warning);
-    expect(snapshot.detail, contains('native-unverified'));
+    expect(
+      snapshot.detail,
+      contains('快照 observed；网卡 2；路由 1；TUN 证据 native-unverified'),
+    );
   });
   test(
     'successful proxy request stays distinct from DNS and TUN routing',

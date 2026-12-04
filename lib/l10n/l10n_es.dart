@@ -4377,10 +4377,10 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String networkCoreDnsEvidenceDetail(
     Object host,
-    Object processId,
-    Object resolver,
     Object state,
+    Object resolver,
     Object timestamp,
+    Object processId,
   ) {
     return 'Consulta del núcleo: $host; estado: $state; resolvedor: $resolver; UTC: $timestamp; PID: $processId. La falta de dirección puede ser una respuesta negativa normal. Solo la coincidencia de nombre, hora y proceso en los registros de AdGuard demuestra la interceptación.';
   }
@@ -4399,9 +4399,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String networkRouteSnapshotDetail(
+    Object state,
     Object interfaces,
     Object routes,
-    Object state,
     Object tun,
   ) {
     return 'Instantánea: $state; interfaces: $interfaces; rutas: $routes; evidencia TUN: $tun. Usa los rangos efectivos del núcleo. Una muestra de rutas no garantiza toda la conectividad; los núcleos independientes no se evalúan con el TUN de Mihomo.';

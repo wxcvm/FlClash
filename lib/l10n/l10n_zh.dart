@@ -4073,10 +4073,10 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String networkCoreDnsEvidenceDetail(
     Object host,
-    Object processId,
-    Object resolver,
     Object state,
+    Object resolver,
     Object timestamp,
+    Object processId,
   ) {
     return '内核查询：$host；结果 $state；解析配置 $resolver；UTC $timestamp；进程 PID $processId。无地址可能是正常否定回答；只有 AdGuard 日志中同一域名、时间和进程的记录才证明实际接管。';
   }
@@ -4092,9 +4092,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String networkRouteSnapshotDetail(
+    Object state,
     Object interfaces,
     Object routes,
-    Object state,
     Object tun,
   ) {
     return '快照 $state；网卡 $interfaces；路由 $routes；TUN 证据 $tun。依据内核当前配置的真实网段，不将抽样覆盖等同于全网连通；独立内核不使用 Mihomo 的 TUN 配置判定。';

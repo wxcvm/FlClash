@@ -4120,10 +4120,10 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String networkCoreDnsEvidenceDetail(
     Object host,
-    Object processId,
-    Object resolver,
     Object state,
+    Object resolver,
     Object timestamp,
+    Object processId,
   ) {
     return 'コア問い合わせ：$host、状態：$state、リゾルバー：$resolver、UTC：$timestamp、PID：$processId。アドレスなしは正常な否定応答の場合があります。AdGuard ログの同一ホスト名・時刻・プロセスの記録でのみ介入を確認できます。';
   }
@@ -4142,9 +4142,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String networkRouteSnapshotDetail(
+    Object state,
     Object interfaces,
     Object routes,
-    Object state,
     Object tun,
   ) {
     return 'スナップショット：$state、インターフェース：$interfaces、経路：$routes、TUN 証拠：$tun。実際のコア設定の範囲を使用します。抽出した経路の確認は全通信の保証ではなく、独立コアを Mihomo の TUN 設定で判定しません。';

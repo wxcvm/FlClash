@@ -118,8 +118,6 @@ internal object AndroidServiceStateHost : ServiceStateHost {
 
     override fun updateMitm(enabled: Boolean) = ServiceConfig.updateMitm(enabled)
 
-    override fun updateMitm(enabled: Boolean) = ServiceConfig.updateMitm(enabled)
-
     override fun loadSharedState(): SharedState = GlobalState.application.sharedState
 
     override fun isVpnPermissionGranted(): Boolean =

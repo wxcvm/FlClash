@@ -4327,10 +4327,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String networkCoreDnsEvidenceDetail(
     Object host,
-    Object processId,
-    Object resolver,
     Object state,
+    Object resolver,
     Object timestamp,
+    Object processId,
   ) {
     return 'Запрос ядра: $host; состояние: $state; DNS: $resolver; UTC: $timestamp; PID: $processId. Отсутствие адреса может быть нормальным отрицательным ответом. Перехват подтверждается только совпадением имени, времени и процесса в журнале AdGuard.';
   }
@@ -4349,9 +4349,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String networkRouteSnapshotDetail(
+    Object state,
     Object interfaces,
     Object routes,
-    Object state,
     Object tun,
   ) {
     return 'Снимок: $state; интерфейсы: $interfaces; маршруты: $routes; данные TUN: $tun. Проверяются фактические диапазоны ядра. Выборка маршрутов не подтверждает полную связность; настройки TUN Mihomo не применяются к независимым ядрам.';

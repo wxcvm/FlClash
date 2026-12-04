@@ -4380,10 +4380,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String networkCoreDnsEvidenceDetail(
     Object host,
-    Object processId,
-    Object resolver,
     Object state,
+    Object resolver,
     Object timestamp,
+    Object processId,
   ) {
     return 'Requête du cœur : $host ; état : $state ; résolveur : $resolver ; UTC : $timestamp ; PID : $processId. Une absence d’adresse peut être une réponse négative normale. Seule la correspondance du nom, de l’heure et du processus dans les journaux AdGuard prouve l’interception.';
   }
@@ -4402,9 +4402,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String networkRouteSnapshotDetail(
+    Object state,
     Object interfaces,
     Object routes,
-    Object state,
     Object tun,
   ) {
     return 'Instantané : $state ; interfaces : $interfaces ; routes : $routes ; preuve TUN : $tun. Utilise les plages effectives du cœur. Un échantillon de routes ne garantit pas toute la connectivité ; les cœurs indépendants ne sont pas jugés selon le TUN Mihomo.';
