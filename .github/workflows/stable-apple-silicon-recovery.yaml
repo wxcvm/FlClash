@@ -1,0 +1,85 @@
+name: v0.9.5 Apple Silicon recovery
+on:
+  push:
+    branches: [codex/v095-apple-silicon-release]
+    paths: [.github/workflows/stable-apple-silicon-recovery.yaml]
+permissions:
+  contents: read
+env:
+  RELEASE_TAG: v0.9.5
+  RELEASE_SHA: 9cac86b70c803528beee3c031836e082a9c491fe
+  RELEASE_VERSION: 0.9.5+2026120414
+jobs:
+  native:
+    if: github.repository == 'wxcvm/FlClash'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: xcode-27
+            xcode: Xcode_27.1
+          - runner: macos-26
+            xcode: Xcode_26.3
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEVELOPER_DIR: /Applications/${{ matrix.xcode }}.app/Contents/Developer
+      FLUTTER_MACOS_ARM64_ONLY: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/v0.9.5
+          persist-credentials: false
+          submodules: recursive
+      - name: Verify tagged source and native toolchain
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          xcrun --sdk macosx --show-sdk-version
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.1'
+          cache-dependency-path: core/go.sum
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+      - name: Prepare identical version and native Core
+        run: |
+          set -euo pipefail
+          sed "s/^version: .*/version: $RELEASE_VERSION/" pubspec.yaml > pubspec.yaml.tmp
+          mv pubspec.yaml.tmp pubspec.yaml
+          bundle=core/Clash.Meta/component/ca/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" https://curl.se/ca/cacert-2026-09-25.pem
+          echo "a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505  $bundle" | shasum -a 256 -c -
+          python3 tool/mihomo-recovery/apply.py core/Clash.Meta
+          flutter pub get
+      - name: Build the tagged Apple Silicon DMG
+        run: dart tool/package.dart macos --arch arm64 --env stable --tag "$RELEASE_TAG" -v
+      - name: Verify mounted DMG architectures and signatures
+        run: |
+          set -euo pipefail
+          dmg="dist/FlClash-0.9.5-macos-arm64.dmg"
+          hdiutil verify "$dmg"
+          mount_dir=$(mktemp -d "$RUNNER_TEMP/flclash-dmg.XXXXXX")
+          hdiutil attach "$dmg" -readonly -nobrowse -mountpoint "$mount_dir"
+          trap 'hdiutil detach "$mount_dir"' EXIT
+          app="$mount_dir/FlClash.app"
+          plist="$app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist" | grep -Fx 0.9.5
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist" | grep -Fx "${RELEASE_VERSION#*+}"
+          executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$plist")
+          test "$(lipo -archs "$app/Contents/MacOS/$executable")" = arm64
+          core=$(find "$app/Contents" -type f -name FlClashCore)
+          test "$(lipo -archs "$core")" = arm64
+          codesign --verify --deep --strict --verbose=2 "$app"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: artifact-macos-arm64-${{ matrix.runner }}
+          path: dist/
+          if-no-files-found: error
