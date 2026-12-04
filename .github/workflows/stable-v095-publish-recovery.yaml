@@ -1,0 +1,167 @@
+name: v0.9.5 verified recovery publication
+on:
+  push:
+    branches: [codex/v095-apple-silicon-release]
+    paths: [.github/workflows/stable-v095-publish-recovery.yaml]
+concurrency:
+  group: stable-v095-recovery-publication
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.repository == 'wxcvm/FlClash'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: write
+    env:
+      TAG: v0.9.5
+      SOURCE_SHA: 9cac86b70c803528beee3c031836e082a9c491fe
+      ORIGINAL_RUN: '47350925379'
+      RECOVERY_RUN: '47362949640'
+      RECOVERY_SHA: e55c5e7548cc295c2ca5d2a982b67de5fd062eac
+      NATIVE_RUNNER: xcode-27
+      GH_TOKEN: ${{ github.token }}
+      IS_STABLE: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/v0.9.5
+          persist-credentials: false
+          submodules: true
+      - name: Verify workflow provenance and collect matched archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          python3 - <<'PY'
+          import concurrent.futures
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import shutil
+          import subprocess
+          import zipfile
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          source = os.environ["SOURCE_SHA"]
+          primary = os.environ["ORIGINAL_RUN"]
+          recovery = os.environ["RECOVERY_RUN"]
+          recovery_sha = os.environ["RECOVERY_SHA"]
+          native_runner = os.environ["NATIVE_RUNNER"]
+          tag = os.environ["TAG"]
+          version = tag[1:]
+          checksum_name = f"FlClash-{version}-SHA256SUMS"
+
+          def api(route):
+              return json.loads(subprocess.check_output(
+                  ["gh", "api", f"repos/{repo}/{route}"]
+              ))
+
+          def require(condition, message):
+              if not condition:
+                  raise SystemExit(message)
+
+          def sha256(path):
+              with path.open("rb") as stream:
+                  return hashlib.file_digest(stream, "sha256").hexdigest()
+
+          run = api(f"actions/runs/{primary}")
+          native = api(f"actions/runs/{recovery}")
+          require(run["head_sha"] == source and run["head_branch"] == tag
+                  and run["event"] == "push" and run["status"] == "completed",
+                  "Unexpected original tag run")
+          require(native["head_sha"] == recovery_sha
+                  and native["head_branch"] == "codex/v095-apple-silicon-release"
+                  and native["event"] == "push", "Unexpected Apple Silicon recovery run")
+          original_jobs = api(f"actions/runs/{primary}/attempts/1/jobs?per_page=100")["jobs"]
+          recovery_jobs = api(f"actions/runs/{recovery}/jobs?per_page=100")["jobs"]
+          passed = {job["name"] for job in original_jobs if job["conclusion"] == "success"}
+          checks = {"Dart", "Go core", "Rust", "Plugins", "Android unit tests", "Windows helper test"}
+          require(checks <= passed, f"Missing source checks: {checks - passed}")
+          native_matches = [job for job in recovery_jobs if job["name"].startswith(f"native ({native_runner},")]
+          require(len(native_matches) == 1 and native_matches[0]["conclusion"] == "success",
+                  f"Native build/verification not green: {native_runner}")
+
+          build_groups = {
+              "artifact-android": ("android", "build (android,", ["android-arm64.apk", "android-armv7.apk", "android-amd64.apk"]),
+              "artifact-windows-amd64": ("windows", "build (windows, Windows-2022, amd64)", ["windows-amd64-setup.exe", "windows-amd64-portable.zip"]),
+              "artifact-windows-arm64": ("windows", "build (windows, windows-11-arm, arm64,", ["windows-arm64-setup.exe", "windows-arm64-portable.zip"]),
+              "artifact-macos-amd64": ("macos", "build (macos, macos-15-intel, amd64)", ["macos-amd64.dmg"]),
+              "artifact-linux-amd64": ("linux", "build (linux, ubuntu-22.04, amd64)", ["linux-amd64.AppImage", "linux-amd64.deb", "linux-amd64.rpm"]),
+              "artifact-linux-arm64": ("linux", "build (linux, ubuntu-24.04-arm, arm64,", ["linux-arm64.AppImage", "linux-arm64.deb", "linux-arm64.rpm"]),
+          }
+          work = []
+          for name, (target, job_prefix, suffixes) in build_groups.items():
+              require(any(job.startswith(job_prefix) for job in passed), f"Build did not pass: {name}")
+              work.append((primary, name, target, suffixes))
+          work.append((recovery, f"artifact-macos-arm64-{native_runner}", "macos", ["macos-arm64.dmg"]))
+          listing = {run_id: api(f"actions/runs/{run_id}/artifacts?per_page=100")["artifacts"]
+                     for run_id in (primary, recovery)}
+
+          def verified_archive(item):
+              run_id, name, target, suffixes = item
+              artifacts = [record for record in listing[run_id] if record["name"] == name and not record["expired"]]
+              require(len(artifacts) == 1, f"Expected exactly one current archive: {name}")
+              artifact = artifacts[0]
+              archive = pathlib.Path(os.environ["RUNNER_TEMP"]) / f'{artifact["id"]}.zip'
+              with archive.open("wb") as file:
+                  subprocess.run(["gh", "api", f'repos/{repo}/actions/artifacts/{artifact["id"]}/zip'],
+                                 stdout=file, check=True)
+              require("sha256:" + sha256(archive) == artifact["digest"], f"Archive digest mismatch: {name}")
+              directory = pathlib.Path("artifacts") / name
+              directory.mkdir(parents=True)
+              files = {f"FlClash-{version}-{suffix}" for suffix in suffixes}
+              expected = files | {"manifest.json", checksum_name}
+              with zipfile.ZipFile(archive) as bundle:
+                  records = bundle.infolist()
+                  require(len(records) == len(expected) and {record.filename for record in records} == expected,
+                          f"Unexpected archive contents: {name}")
+                  for filename in sorted(expected):
+                      with bundle.open(filename) as src, (directory / filename).open("wb") as dst:
+                          shutil.copyfileobj(src, dst)
+              manifest = json.loads((directory / "manifest.json").read_text())
+              entries = manifest["artifacts"]
+              require(manifest["checksums"] == checksum_name and len(entries) == len(files)
+                      and {entry["name"] for entry in entries} == files, f"Manifest mismatch: {name}")
+              for entry in entries:
+                  file = directory / entry["name"]
+                  require(entry["commit"] == source and entry["version"] == version and entry["channel"] == "stable"
+                          and entry["os"] == target and entry["size"] == file.stat().st_size
+                          and entry["sha256"] == sha256(file), f"Invalid package: {file}")
+              print(f"Verified archive {artifact['id']}: {name}", flush=True)
+
+          with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+              list(pool.map(verified_archive, work))
+          PY
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+      - name: Enforce the original tagged release contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter pub get
+          yq -i '.hooks.user_defines.setup.build_assets = false | .hooks.user_defines.rust_api.build_assets = false' pubspec.yaml
+          dart run tool/package.dart merge artifacts/* --out dist
+          check=$(jq -er '.checksums' dist/manifest.json)
+          printf '%s\n' '# FlClash Windows offline update protocol: 1' >> "dist/$check"
+          cp -- "dist/$check" dist/SHA256SUMS
+          dart run tool/package.dart check dist
+      - name: Publish the verified set using the tagged uploader
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -- ".github/releases/$TAG.md" release.md
+          printf '\nSource commit: \x60%s\x60.\n\n[Platform build and checks](https://github.com/%s/actions/runs/%s) · [Apple Silicon recovery build](https://github.com/%s/actions/runs/%s).\n\n' \
+            "$SOURCE_SHA" "$GITHUB_REPOSITORY" "$ORIGINAL_RUN" "$GITHUB_REPOSITORY" "$RECOVERY_RUN" >> release.md
+          sed -e "s|RELEASE_REPOSITORY|$GITHUB_REPOSITORY|g" -e "s|TAG|$TAG|g" -e "s|VERSION|${TAG#v}|g" \
+            .github/release_template.md >> release.md
+          yq -er '.jobs.upload.steps[] | select(.name == "Verify and publish the fork'\''s GitHub release").run' \
+            .github/workflows/build.yaml > "$RUNNER_TEMP/publish-flclash.sh"
+          test -s "$RUNNER_TEMP/publish-flclash.sh"
+          bash "$RUNNER_TEMP/publish-flclash.sh"
