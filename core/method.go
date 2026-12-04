@@ -231,6 +231,8 @@ var methodHandlers = map[CoreMethod]methodHandler{
 	networkChangedMethod:     action(handleNetworkChanged),
 	networkRecoverMethod:     action(handleResetNetwork),
 	networkHealthMethod:      withoutArguments(handleNetworkHealth),
+	networkSnapshotMethod:    withoutArguments(handleNetworkSnapshot),
+	networkDNSTraceMethod:    withoutArguments(handleNetworkDNSTrace),
 	networkNodeDNSMethod:     withArguments(handleNodeDNS),
 	networkNodeHTTPSMethod:   withArguments(handleNodeHTTPS),
 	networkCheckMethod:       action(handleCheckNetworkHealth),

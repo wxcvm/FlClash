@@ -324,7 +324,7 @@ class Request {
           releaseAssetUri(tag, releaseChecksumsName),
           options: Options(responseType: ResponseType.plain),
         );
-        if (releaseChecksum(sums.data ?? '', name) == null) {
+        if (installableReleaseChecksum(sums.data ?? '', name) == null) {
           continue;
         }
         final assetAvailable = await _hasReleaseAsset(tag, name);
@@ -412,7 +412,7 @@ class Request {
         releaseAssetUri(tag, releaseChecksumsName),
         options: Options(responseType: ResponseType.plain),
       );
-      if (releaseChecksum(sums.data ?? '', name) == null) {
+      if (installableReleaseChecksum(sums.data ?? '', name) == null) {
         return null;
       }
     } on DioException catch (error) {
@@ -442,7 +442,7 @@ class Request {
     }
   }
 
-  Future<String> downloadVerifiedRelease({
+  Future<({String path, String sha256})> downloadVerifiedRelease({
     required String tag,
     required String name,
     required String directory,
@@ -462,7 +462,7 @@ class Request {
     } catch (error) {
       throw ReleaseUpdateStageException(ReleaseUpdateStage.checksum, error);
     }
-    final expected = releaseChecksum(sums.data ?? '', name);
+    final expected = installableReleaseChecksum(sums.data ?? '', name);
     if (expected == null) {
       throw ReleaseNotVerifiedException(name);
     }
@@ -494,7 +494,7 @@ class Request {
     if (await fileSha256(path) != expected) {
       throw ReleaseNotVerifiedException(name);
     }
-    return path;
+    return (path: path, sha256: expected);
   }
 }
 

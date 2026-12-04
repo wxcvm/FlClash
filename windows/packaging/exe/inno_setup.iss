@@ -8,6 +8,8 @@ AppSupportURL={{PUBLISHER_URL}}
 AppUpdatesURL={{PUBLISHER_URL}}
 DefaultDirName={{INSTALL_DIR_NAME}}
 DisableProgramGroupPage=yes
+CloseApplications=no
+RestartApplications=no
 OutputDir=.
 OutputBaseFilename={{OUTPUT_BASE_FILENAME}}
 Compression=lzma
@@ -21,6 +23,8 @@ ArchitecturesInstallIn64BitMode={{ARCH}}
 [Code]
 const
   SYNCHRONIZE = $00100000;
+  PROCESS_QUERY_LIMITED_INFORMATION = $1000;
+  WAIT_OBJECT_0 = 0;
 
 function OpenProcess(dwDesiredAccess: DWORD; bInheritHandle: BOOL; dwProcessId: DWORD): THandle;
   external 'OpenProcess@kernel32.dll stdcall';
@@ -28,12 +32,49 @@ function WaitForSingleObject(hHandle: THandle; dwMilliseconds: DWORD): DWORD;
   external 'WaitForSingleObject@kernel32.dll stdcall';
 function CloseHandle(hObject: THandle): BOOL;
   external 'CloseHandle@kernel32.dll stdcall';
+function QueryFullProcessImageName(hProcess: THandle; dwFlags: DWORD; lpExeName: String; var lpdwSize: DWORD): BOOL;
+  external 'QueryFullProcessImageNameW@kernel32.dll stdcall';
+function GetLastError(): DWORD;
+  external 'GetLastError@kernel32.dll stdcall';
+function CreateFile(lpFileName: String; dwDesiredAccess, dwShareMode: DWORD; lpSecurityAttributes: Integer; dwCreationDisposition, dwFlagsAndAttributes: DWORD; hTemplateFile: THandle): THandle;
+  external 'CreateFileW@kernel32.dll stdcall';
 
-// The app passes /updatefrom=<pid> (windowsUpdateArguments in lib/common)
+// Legacy callers also pass /updatefrom=<pid>.
 // and exits on its own, stopping the Core and clearing the system proxy.
 function UpdatingAppPid: Integer;
 begin
   Result := StrToIntDef(ExpandConstant('{param:updatefrom|0}'), 0);
+end;
+
+function InstalledFileAvailable(FileName: String): Boolean;
+var
+  Path: String;
+  Handle: THandle;
+begin
+  Path := AddBackslash(ExpandConstant('{app}')) + FileName;
+  Result := True;
+  if not FileExists(Path) then Exit;
+  Handle := CreateFile(Path, $40000000, 7, 0, 3, 0, 0);
+  Result := Handle <> THandle(-1);
+  if Result then CloseHandle(Handle);
+end;
+
+function WaitForCoreFiles: String;
+var
+  Attempt: Integer;
+begin
+  for Attempt := 1 to 20 do
+  begin
+    if InstalledFileAvailable('FlClashCore.exe') and
+       InstalledFileAvailable('FlClashHelperService.exe') and
+       InstalledFileAvailable('{{EXECUTABLE_NAME}}') then
+    begin
+      Result := '';
+      Exit;
+    end;
+    Sleep(100);
+  end;
+  Result := 'FlClash or its Core/Helper still has files open. No files were replaced.';
 end;
 
 function IsAppUpdate: Boolean;
@@ -41,43 +82,83 @@ begin
   Result := UpdatingAppPid > 0;
 end;
 
-procedure WaitForUpdatingApp;
+function IsUnwatchedAppUpdate: Boolean;
+begin
+  Result := IsAppUpdate and (ExpandConstant('{param:watchupdate|}') = '');
+end;
+
+function WaitForUpdatingApp: String;
 var
   Handle: THandle;
+  Image: String;
+  Size: DWORD;
 begin
+  Result := '';
   if not IsAppUpdate then
     Exit;
-  Handle := OpenProcess(SYNCHRONIZE, False, UpdatingAppPid);
-  if Handle <> 0 then
+  Handle := OpenProcess(SYNCHRONIZE or PROCESS_QUERY_LIMITED_INFORMATION, False, UpdatingAppPid);
+  if Handle = 0 then
   begin
-    WaitForSingleObject(Handle, 15000);
+    if GetLastError() <> 87 then
+      Result := 'The updating application could not be identified. No files were replaced.';
+    Exit;
+  end;
+  try
+    Size := 32768;
+    SetLength(Image, Size);
+    if not QueryFullProcessImageName(Handle, 0, Image, Size) then
+    begin
+      Result := 'The updating process path could not be verified.';
+      Exit;
+    end;
+    SetLength(Image, Size);
+    if CompareText(Image, ExpandConstant('{app}\{{EXECUTABLE_NAME}}')) <> 0 then
+    begin
+      Result := 'The updating process belongs to another installation.';
+      Exit;
+    end;
+    if WaitForSingleObject(Handle, 15000) <> WAIT_OBJECT_0 then
+      Result := 'FlClash has not exited. The existing installation was retained.';
+  finally
     CloseHandle(Handle);
   end;
 end;
 
-procedure KillProcesses;
-var
-  Processes: TArrayOfString;
-  i: Integer;
-  ResultCode: Integer;
+function StartsWithExecutable(ImagePath, Executable: String): Boolean;
 begin
-  Processes := ['FlClash.exe', 'FlClashCore.exe', 'FlClashHelperService.exe'];
-
-  for i := 0 to GetArrayLength(Processes)-1 do
-  begin
-    Exec('taskkill', '/f /im ' + Processes[i], '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  end;
+  Result := (CompareText(ImagePath, Executable) = 0) or
+            (CompareText(Copy(ImagePath, 1, Length(Executable) + 1), Executable + ' ') = 0) or
+            (CompareText(Copy(ImagePath, 1, Length(Executable) + 1), Executable + #9) = 0);
 end;
 
-procedure UnregisterHelperService;
+function UnregisterHelperService: String;
 var
   HelperPath: String;
+  ImagePath: String;
   ResultCode: Integer;
 begin
-  HelperPath := ExpandConstant('{app}\\FlClashHelperService.exe');
+  Result := '';
+  HelperPath := ExpandConstant('{app}\FlClashHelperService.exe');
+  if not RegQueryStringValue(HKLM, 'SYSTEM\CurrentControlSet\Services\FlClashHelperService', 'ImagePath', ImagePath) then
+    Exit;
+  ImagePath := Trim(ImagePath);
+  if not StartsWithExecutable(ImagePath, '"' + HelperPath + '"') and
+     not ((Pos(' ', HelperPath) = 0) and (Pos(#9, HelperPath) = 0) and
+          StartsWithExecutable(ImagePath, HelperPath)) then
+  begin
+    Result := 'The helper service belongs to another installation. It was not changed.';
+    Exit;
+  end;
   if FileExists(HelperPath) then
   begin
-    Exec(HelperPath, 'uninstall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    if not Exec(HelperPath, 'uninstall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+      Result := 'The helper service could not be stopped.'
+    else if ResultCode <> 0 then
+      Result := 'The helper service did not confirm shutdown.';
+  end
+  else
+  begin
+    Result := 'The registered helper executable is missing.';
   end;
 end;
 
@@ -124,10 +205,15 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  WaitForUpdatingApp;
-  UnregisterHelperService;
-  KillProcesses;
-  Result := '';
+  Result := WaitForUpdatingApp;
+  if Result <> '' then Exit;
+  if not InstalledFileAvailable('{{EXECUTABLE_NAME}}') then
+  begin
+    Result := 'Close the FlClash instance from this installation before updating.';
+    Exit;
+  end;
+  Result := UnregisterHelperService;
+  if Result = '' then Result := WaitForCoreFiles;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -139,11 +225,24 @@ begin
 end;
 
 function InitializeUninstall(): Boolean;
+var
+  Error: String;
 begin
-  UnregisterHelperService;
-  KillProcesses;
+  Result := InstalledFileAvailable('{{EXECUTABLE_NAME}}');
+  if not Result then
+  begin
+    MsgBox('Close the FlClash instance from this installation before uninstalling.', mbError, MB_OK);
+    Exit;
+  end;
+  Error := UnregisterHelperService;
+  if Error = '' then Error := WaitForCoreFiles;
+  Result := Error = '';
+  if not Result then
+  begin
+    MsgBox(Error, mbError, MB_OK);
+    Exit;
+  end;
   ClearStaleProxy;
-  Result := True;
 end;
 
 // path_provider names these folders after CompanyName and ProductName in
@@ -212,5 +311,5 @@ Source: "{{SOURCE_DIR}}\\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdi
 Name: "{autoprograms}\\{{DISPLAY_NAME}}"; Filename: "{app}\\{{EXECUTABLE_NAME}}"
 Name: "{autodesktop}\\{{DISPLAY_NAME}}"; Filename: "{app}\\{{EXECUTABLE_NAME}}"; Tasks: desktopicon
 [Run]
-Filename: "{app}\\{{EXECUTABLE_NAME}}"; Description: "{cm:LaunchProgram,{{DISPLAY_NAME}}}"; Flags: {% if PRIVILEGES_REQUIRED == 'admin' %}runascurrentuser{% endif %} nowait postinstall skipifsilent
-Filename: "{app}\\{{EXECUTABLE_NAME}}"; Flags: {% if PRIVILEGES_REQUIRED == 'admin' %}runascurrentuser{% endif %} nowait; Check: IsAppUpdate
+Filename: "{app}\\{{EXECUTABLE_NAME}}"; Description: "{cm:LaunchProgram,{{DISPLAY_NAME}}}"; Flags: {% if PRIVILEGES_REQUIRED == 'admin' %}runasoriginaluser{% endif %} nowait postinstall skipifsilent
+Filename: "{app}\\{{EXECUTABLE_NAME}}"; Flags: {% if PRIVILEGES_REQUIRED == 'admin' %}runasoriginaluser{% endif %} nowait; Check: IsUnwatchedAppUpdate

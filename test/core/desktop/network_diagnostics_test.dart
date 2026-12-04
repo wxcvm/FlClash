@@ -1,9 +1,78 @@
 import 'dart:io';
 
 import 'package:fl_clash/core/desktop/network_diagnostics.dart';
+import 'package:fl_clash/l10n/l10n.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  setUpAll(() => AppLocalizations.load(const Locale('zh', 'CN')));
+  test(
+    'AdGuard ownership needs the core marker and external log evidence',
+    () async {
+      final checks =
+          await DesktopNetworkDiagnostics(
+            systemDns: (_) async => [InternetAddress('192.0.2.1')],
+            windowsRoutes: () async => '',
+            coreDnsTrace: () async => {
+              'host': 'flclash-core-0123456789abcdef01234567.example.com',
+              'state': 'no-address',
+              'resolver': 'system-configured',
+            },
+          ).run(
+            engine: 'Mihomo',
+            running: true,
+            switching: false,
+            systemProxyEnabled: false,
+            nativeSystemProxy: false,
+            nativeEngine: false,
+            proxyPort: null,
+            tunConfigured: true,
+            followingWindowsDns: true,
+          );
+      final evidence = checks.singleWhere(
+        (check) => check.title == 'AdGuard 内核 DNS 路径证据',
+      );
+      expect(evidence.state, NetworkCheckState.warning);
+      expect(
+        evidence.detail,
+        contains('flclash-core-0123456789abcdef01234567.example.com'),
+      );
+      expect(evidence.detail, contains('进程'));
+    },
+  );
+
+  test('native ownership never reuses Mihomo TUN failure evidence', () async {
+    final checks =
+        await DesktopNetworkDiagnostics(
+          systemDns: (_) async => [InternetAddress('192.0.2.1')],
+          windowsRoutes: () async => fail(
+            'A structured snapshot should not run the IPv4-only fallback',
+          ),
+          coreDnsTrace: () async => fail('Mihomo DNS is not the active owner'),
+          hostSnapshot: () async => {
+            'state': 'observed',
+            'tun-route-state': 'adapter-missing',
+            'interfaces': [],
+            'routes': [],
+          },
+        ).run(
+          engine: 'sing-box',
+          running: true,
+          switching: false,
+          systemProxyEnabled: false,
+          nativeSystemProxy: false,
+          nativeEngine: true,
+          proxyPort: null,
+          tunConfigured: true,
+          followingWindowsDns: true,
+        );
+    final snapshot = checks.singleWhere(
+      (check) => check.title == 'Windows IP Helper 网卡与双栈路由',
+    );
+    expect(snapshot.state, NetworkCheckState.warning);
+    expect(snapshot.detail, contains('native-unverified'));
+  });
   test(
     'successful proxy request stays distinct from DNS and TUN routing',
     () async {

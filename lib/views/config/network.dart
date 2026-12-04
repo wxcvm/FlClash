@@ -558,11 +558,22 @@ class _WindowsAdGuardDnsItemState extends ConsumerState<WindowsAdGuardDnsItem> {
   Future<void> _toggle() async {
     final enabled = _enabled;
     if (enabled == null || _busy) return;
+    final l = context.appLocalizations;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
+      final accepted = await dialogs.showMessage(
+        title: l.adguardDnsModeTitle,
+        message: TextSpan(
+          text: enabled
+              ? l.adguardDnsRestorePreview
+              : l.adguardDnsSystemPreview,
+        ),
+        confirmText: enabled ? l.adguardDnsProfileMode : l.adguardDnsSystemMode,
+      );
+      if (accepted != true || !mounted) return;
       final setup = ref.read(setupActionProvider.notifier);
       await updateWindowsDnsPreference(
         previous: enabled,
@@ -587,14 +598,14 @@ class _WindowsAdGuardDnsItemState extends ConsumerState<WindowsAdGuardDnsItem> {
   Widget build(BuildContext context) {
     final enabled = _enabled;
     return ListItem(
-      title: const Text('跟随 Windows / AdGuard DNS'),
+      title: Text(context.appLocalizations.adguardDnsModeTitle),
       subtitle: Text(
         _error ??
             (enabled == null
-                ? '读取设置中'
+                ? context.appLocalizations.loading
                 : enabled
-                ? '已启用：使用 Windows DNS；TUN 不再接管 DNS。请到 AdGuard 查询日志确认生效'
-                : '未启用：保留当前 DNS 配置。开启后由 Windows / AdGuard 处理解析，原设置不会被覆盖'),
+                ? 'Mihomo · ${context.appLocalizations.adguardDnsSystemMode}'
+                : 'Mihomo · ${context.appLocalizations.adguardDnsProfileMode}'),
       ),
       onTap: _busy || enabled == null ? null : _toggle,
     );

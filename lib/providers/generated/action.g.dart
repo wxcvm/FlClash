@@ -398,7 +398,7 @@ final class ProxiesActionProvider
   }
 }
 
-String _$proxiesActionHash() => r'09ba0ec4e7776a78aebca8ed2c54579bfdc59f8c';
+String _$proxiesActionHash() => r'68d9d96e75f21f3dfbcbc9b47f58ee3d2d130cb7';
 
 abstract class _$ProxiesAction extends $Notifier<void> {
   void build();

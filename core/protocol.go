@@ -66,6 +66,8 @@ const (
 	networkChangedMethod     CoreMethod = "network.changed"
 	networkRecoverMethod     CoreMethod = "network.recover"
 	networkHealthMethod      CoreMethod = "network.health"
+	networkSnapshotMethod    CoreMethod = "network.snapshot"
+	networkDNSTraceMethod    CoreMethod = "network.dnsTrace"
 	networkNodeDNSMethod     CoreMethod = "network.nodeDns"
 	networkNodeHTTPSMethod   CoreMethod = "network.nodeHttps"
 	networkCheckMethod       CoreMethod = "network.check"

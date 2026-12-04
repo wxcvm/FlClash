@@ -1,5 +1,72 @@
 # Windows AdGuard / FlClash DNS coexistence
 
+## Stability integration
+
+The Network page presents two explicit DNS ownership modes: the saved profile /
+FlClash policy, and Windows / AdGuard collaboration. The existing opt-in preference
+is retained, so upgrades do not change DNS ownership. Selecting a different mode
+shows the generated configuration changes and the impact on domain-rule evidence
+before applying; failed application restores the previous preference and profile.
+
+The health probe now checks the configured target and an independent reference,
+with at most two concurrent probes and two rounds. A single target failure is
+partial connectivity, not permission to tear down sessions. Recovery first resets
+resolver state and verifies again; outbound rebuilding needs fresh multi-target
+failure evidence. Manual selections and DNS ownership are never switched by recovery.
+
+Windows diagnostics also use the IP Helper IPv4/IPv6 route table, including
+interface metrics and the active configuration's Fake-IP ranges. Equal-cost
+ambiguity, failed snapshots, explicit custom routing and intended exclusions do
+not authorize repair. TUN repair confirms a missing adapter or lost default-owned
+coverage twice, uses the existing cooldown and recreates only its own listener.
+A recreated listener invalidates the route epoch before a fresh verification.
+
+The optional core DNS trace emits a fresh `flclash-core-<nonce>.example.com`
+query from Mihomo, separately from the application's system-resolver query.
+Neither a negative answer nor a `system-configured` result proves AdGuard
+interception. Correlate the exact host, time and originating process in AdGuard's
+query log. Private DoH paths and account identifiers are not read or exported.
+
+Windows self-updates stage verified packages and snapshots while the original
+connection is still running. The installed Helper starts its embedded watchdog,
+which binds the selected installer digest and snapshots the program in a
+privileged work directory. A confirmed handoff after Core shutdown is required
+to install; a normal exit cannot activate an armed update. The updater
+restores the previous run intent independently of the normal auto-run preference.
+A candidate restarts with the original application's user token and must prove
+fresh successful HTTPS on the enabled network path, not just process startup.
+Failure stops only the transaction's owned process trees, restores the prior
+program and consistent configuration snapshot, and relaunches it offline.
+A prior stopped state stays stopped. The watchdog does not change AdGuard settings
+or kill applications by image name. In-app Windows installation requires the
+offline-update protocol marker in the published checksum manifest; older
+installers remain manual and do not gain this protocol retroactively.
+
+`tool/windows/test-update-watchdog.ps1` exercises disposable executables and data,
+including installer descendant cleanup, interrupted handoff, normal exit and
+reconnect failure rollback. The hosted CI smoke test also runs the actual
+installer with an installed Helper and two process identities. Neither test
+establishes AdGuard interception, sustained TUN connectivity or device acceptance.
+
+### Windows live acceptance
+
+Run the preview on a separate Windows test system with the same AdGuard build and
+DNS protection enabled. Keep system proxy and TUN separate for the first pass, and
+compare both DNS modes without changing the node, rules or AdGuard resolver. In the
+diagnostic report compare the OS and core marker hostnames independently with the
+AdGuard log, and record when a marker does not appear. Check HTTP from applications
+that do and do not use the OS proxy; a core HTTPS probe alone does not exercise
+the host's virtual adapter.
+
+Soak TUN and AdGuard together for two hours, including sleep/resume and network
+handover. Keep an established connection active alongside short probes. Record
+whether the app restores DNS or its own routes, whether a manual node stays fixed,
+and whether an outage remains after one grouped recovery. For update acceptance,
+repeat with a running and a stopped profile and disconnect external access on the
+candidate verification step; verify the old executable, settings and run intent
+after offline rollback. Do not use the machine carrying the controlling session
+for this destructive transition test.
+
 This addresses one narrow bootstrap case, not every possible third-party DNS
 interception conflict. In generated Mihomo Fake-IP blacklist configurations,
 encrypted DNS resolver hostnames explicitly present in the active DNS section
@@ -15,9 +82,9 @@ hostname is not discovered automatically.
 
 ## Follow AdGuard's configured DNS from FlClash (opt-in)
 
-On Windows, open **Advanced → Network → Follow Windows / AdGuard DNS**
-(高级设置 → 网络 → 跟随 Windows / AdGuard DNS). The switch is off
-by default. It stores a separate preference; the original FlClash DNS fields,
+On Windows, open **Advanced → Network → DNS ownership / AdGuard coexistence**.
+The default is the saved profile / FlClash policy. This stores a separate
+preference; the original FlClash DNS fields,
 subscriptions and AdGuard private DoH URLs are **not overwritten or read**.
 Turning it off rebuilds the original effective DNS configuration. When Mihomo
 is running, switching the option reapplies its profile; this can briefly
@@ -51,7 +118,7 @@ must be enabled and must actually intercept that process's DNS traffic for
 its selected resolver to be used. This cannot be inferred from the Windows
 adapter nameserver alone, nor verified by a successful `nslookup` alone.
 FlClash's Windows **one-click network diagnostics** additionally queries a
-fresh `flclash-check-<timestamp>.example.com` hostname when this mode is
+fresh `flclash-check-<nonce>.example.com` hostname when this mode is
 enabled and Mihomo is running. The domain usually has no DNS records:
 an NXDOMAIN response is expected, not a failure. Find the **exact hostname**
 printed in the diagnostic report in AdGuard's DNS query log; repeating the
@@ -175,15 +242,15 @@ handover. Any previous network-health result is invalidated on passive desktop
 network changes as well as explicit recovery. Fake-IP mappings remain untouched.
 This does not change the current route or restart the VPN on a passive event.
 
-## Sleep / same-transport reconnect
+## Sleep, reconnect and physical handover
 
-The system wake callback waits two seconds, then asks the existing core health
-probe to verify the configured test URL on the actual route. A same-transport
-Windows connectivity event also verifies after the passive resolver reset.
-A reachable endpoint or any HTTP response preserves established connections;
-only a fresh final DNS/route failure after the core's two attempts requests
-one connection and outbound recovery. A stopped/suspended run, newer network
-event or changed host epoch invalidates the pending decision. An overlapping
-handover verification cannot authorize a second teardown. This does not
-change Windows DNS settings, AdGuard settings or the selected route. An
-endpoint-specific failure is not proof that the whole internet is offline.
+Windows gives a connected network event two seconds to settle, including
+reconnects on the same transport, before refreshing DNS and verifying the
+actual route. An adapter notification no longer tears down active connections
+by itself. Wake events also verify the current route.
+
+Only a fresh, repeated dual-target DNS/route failure after a second resolver
+refresh can trigger the bounded outbound rebuild. Stopping or suspending the
+app, changing profiles or receiving a newer network event invalidates pending
+recovery. This does not change Windows DNS settings, AdGuard settings or manual
+node selections.

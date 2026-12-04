@@ -1,0 +1,167 @@
+name: Stability preview artifacts
+
+on:
+  push:
+    branches: [codex/stability-adguard]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stability-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+  GO_VERSION: '1.27.1'
+
+jobs:
+  source:
+    if: github.repository == 'wxcvm/FlClash' && startsWith(github.ref, 'refs/heads/codex/stability-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Regenerate localization and verify formatting
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp pubspec.yaml "$RUNNER_TEMP/pubspec.yaml"
+          sed -i 's/build_assets: true/build_assets: false/g' pubspec.yaml
+          flutter pub get
+          dart run intl_utils:generate
+          git diff --name-only origin/main...HEAD -- '*.dart' | xargs -r dart format
+          cp "$RUNNER_TEMP/pubspec.yaml" pubspec.yaml
+          git diff --binary -- lib test tool plugins setup.dart > normalized-source.patch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stability-source-normalization
+          path: normalized-source.patch
+      - name: Require committed generated and formatted sources
+        run: test ! -s normalized-source.patch
+      - name: Analyze and run stability regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp pubspec.yaml "$RUNNER_TEMP/pubspec-tests.yaml"
+          trap 'cp "$RUNNER_TEMP/pubspec-tests.yaml" pubspec.yaml' EXIT
+          sed -i 's/build_assets: true/build_assets: false/g' pubspec.yaml
+          flutter analyze --no-fatal-infos
+          flutter test test/common/windows_update_test.dart test/common/app_update_test.dart test/common/request_test.dart test/providers/system_action_test.dart test/providers/proxies_action_test.dart test/core/desktop/network_recovery_test.dart test/core/desktop/rpc_client_test.dart test/common/connectivity_refresh_test.dart test/manager/window_manager_test.dart test/core/desktop/network_diagnostics_test.dart test/core/desktop/process_probe_test.dart test/core/desktop/native_proxy_test.dart test/l10n test/lint/dynamic_message_key_test.dart
+      - name: Derive artifact version
+        id: tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version: \([0-9.]*\).*/\1/p' pubspec.yaml)
+          test -n "$version"
+          prefix="v${version}-preview."
+          refs=$(git ls-remote --tags --refs origin "refs/tags/${prefix}*")
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          greatest=$(printf '%s\n%s\n' "$refs" "$releases" |
+            awk -v prefix="$prefix" '{sub(/^.*\t/, ""); sub(/^refs\/tags\//, "")} index($0,prefix)==1 {
+              suffix=substr($0,length(prefix)+1); if (suffix ~ /^[0-9]+\.[0-9]+$/) {
+                split(suffix,parts,"."); if (parts[1]+0>max) max=parts[1]+0
+              }
+            } END {print max+0}')
+          number=$GITHUB_RUN_NUMBER
+          if (( number <= greatest )); then number=$((greatest+1)); fi
+          echo "tag=${prefix}${number}.${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
+  signing:
+    needs: source
+    uses: ./.github/workflows/android-signing-check.yaml
+    secrets: inherit
+
+  windows:
+    needs: [source, signing]
+    runs-on: windows-2022
+    timeout-minutes: 50
+    env:
+      FLCLASH_PREVIEW_TAG: ${{ needs.source.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Offline watchdog fixture tests
+        shell: powershell
+        run: tool/windows/test-update-watchdog.ps1
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: core/go.sum
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            services/helper
+            plugins/rust_api/rust
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          'C:\Program Files (x86)\Inno Setup 6' >> $env:GITHUB_PATH
+      - name: Prepare pinned core sources
+        shell: bash
+        run: |
+          python tool/mihomo-recovery/apply.py core/Clash.Meta
+          bundle=core/Clash.Meta/component/ca/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" https://curl.se/ca/cacert-2026-09-25.pem
+          echo "a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505  $bundle" | sha256sum -c -
+      - name: Build Windows installer and portable package
+        shell: pwsh
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: '2'
+        run: |
+          flutter pub get
+          dart setup.dart windows --env pre --targets exe,zip -v
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Path preview-assets -Force | Out-Null
+          $version = $env:FLCLASH_PREVIEW_TAG.Substring(1)
+          foreach ($suffix in @('windows-amd64-setup.exe','windows-amd64.zip')) {
+            $package = @(Get-ChildItem dist -Recurse -File -Filter "FlClash-*-$suffix")
+            if ($package.Count -ne 1) { throw "Expected one Windows package for $suffix" }
+            Copy-Item -LiteralPath $package[0].FullName -Destination "preview-assets/FlClash-$version-$suffix"
+          }
+          Get-ChildItem preview-assets -File | ForEach-Object { "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" } | Set-Content preview-assets/SHA256SUMS -Encoding ascii
+          '# FlClash Windows offline update protocol: 1' | Add-Content preview-assets/SHA256SUMS -Encoding ascii
+          "${{ github.sha }}" | Set-Content preview-assets/SOURCE_SHA -Encoding ascii
+      - name: Smoke test the actual Windows installer in the hosted runner
+        shell: powershell
+        run: |
+          $installer = (Get-ChildItem preview-assets -Filter '*.exe').FullName
+          tool/windows/test-preview-installer.ps1 -InstallerPath $installer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FlClash-Windows-stability-preview
+          path: preview-assets/*
+          if-no-files-found: error
+
+  android:
+    needs: [source, signing]
+    uses: ./.github/workflows/android-preview.yaml
+    with:
+      release_tag: ${{ needs.source.outputs.tag }}
+      source_sha: ${{ github.sha }}
+      artifact_only: true
+    secrets: inherit

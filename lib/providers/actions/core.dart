@@ -8,7 +8,7 @@ class CoreAction extends _$CoreAction {
   Future<bool>? _restartOperation;
   int _networkEventRevision = 0;
   int _networkVerifications = 0;
-  DateTime? _lastWatchdogRefresh;
+  DateTime? _lastNetworkRecovery;
   DateTime? _lastWatchdogRestart;
 
   @override
@@ -96,18 +96,14 @@ class CoreAction extends _$CoreAction {
     await _core.closeConnections();
   }
 
-  Future<void> reportNetworkChange({bool recover = false}) async {
+  Future<void> reportNetworkChange() async {
     _networkEventRevision++;
     if (service?.nativeOwnsRuntime == true) return;
     if (ref.read(coreStatusProvider) != CoreStatus.connected) {
       return;
     }
     try {
-      if (recover) {
-        await _core.recoverNetwork();
-      } else {
-        await _core.reportNetworkChange();
-      }
+      await _core.reportNetworkChange();
     } catch (error) {
       commonPrint.log(
         'reportNetworkChange error: $error',
@@ -165,25 +161,26 @@ class CoreAction extends _$CoreAction {
         isCurrent: current,
         startedAt: DateTime.now().millisecondsSinceEpoch,
         refreshPath: refreshPath ? _core.reportNetworkChange : null,
-        mayRecover: watchdog
-            ? () {
-                final last = _lastWatchdogRefresh;
-                return last == null ||
-                    DateTime.now().difference(last) >=
-                        const Duration(minutes: 2);
-              }
-            : null,
+        mayRecover: () {
+          final last = _lastNetworkRecovery;
+          return last == null ||
+              DateTime.now().difference(last) >= const Duration(minutes: 2);
+        },
       );
-      if (recover && current()) {
-        if (watchdog) {
-          // One endpoint is not proof that all traffic is broken. Refresh
-          // resolver transports without closing live connections.
-          _lastWatchdogRefresh = DateTime.now();
-          await reportNetworkChange();
-        } else {
-          await reportNetworkChange(recover: true);
-        }
+      if (!recover || !current()) return;
+      if (!refreshPath) {
+        await _core.reportNetworkChange();
+        if (!current()) return;
+        final stillBroken = await verifyDesktopNetwork(
+          check: _core.checkNetworkHealth,
+          read: _core.getNetworkHealth,
+          isCurrent: current,
+          startedAt: DateTime.now().millisecondsSinceEpoch,
+        );
+        if (!stillBroken || !current()) return;
       }
+      _lastNetworkRecovery = DateTime.now();
+      await _core.recoverNetwork();
     } catch (error) {
       commonPrint.log(
         'Wake network verification failed: $error',

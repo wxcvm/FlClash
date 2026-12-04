@@ -261,6 +261,7 @@ type ProbeResult struct {
 	DownloadMillis int64
 
 	header    http.Header
+	cause     error
 	lowerBody string
 	hits      []RouteHit
 }
@@ -270,6 +271,7 @@ func runProbe(parent context.Context, req probeRequest) *ProbeResult {
 	result := &ProbeResult{Url: req.url, Chains: []string{}}
 	result.CoreEpoch, result.RouteVersion = routeStamp()
 	fail := func(err error) *ProbeResult {
+		result.cause = err
 		result.Error = probeErrorKind(err)
 		result.Message = err.Error()
 		return result

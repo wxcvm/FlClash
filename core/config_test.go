@@ -16,6 +16,7 @@ import (
 
 	"github.com/metacubex/mihomo/adapter/inbound"
 	"github.com/metacubex/mihomo/adapter/provider"
+	"github.com/metacubex/mihomo/component/profile/cachefile"
 	"github.com/metacubex/mihomo/component/updater"
 	"github.com/metacubex/mihomo/config"
 	"github.com/metacubex/mihomo/constant"
@@ -803,6 +804,11 @@ func TestApplyConfigTellsARejectedProfileFromAFailedCall(t *testing.T) {
 	previous := constant.Path.HomeDir()
 	constant.SetHomeDir(home)
 	t.Cleanup(func() { constant.SetHomeDir(previous) })
+	t.Cleanup(func() {
+		if cache := cachefile.Cache(); cache.DB != nil {
+			_ = cache.Close()
+		}
+	})
 	withCurrentConfig(t, nil)
 	keepTunnel(t)
 	if err := os.WriteFile(filepath.Join(home, "config.yaml"), []byte("proxies: [unterminated\n"), 0o600); err != nil {

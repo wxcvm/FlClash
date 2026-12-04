@@ -199,6 +199,7 @@ jobs:
           (
             cd preview-assets
             sha256sum *.exe *.zip *.apk android-build.json > SHA256SUMS
+            printf '%s\n' '# FlClash Windows offline update protocol: 1' >> SHA256SUMS
             sha256sum -c SHA256SUMS
           )
       - name: Verify Android upgrade identity against published releases

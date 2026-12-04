@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -100,5 +101,19 @@ func TestClearSpilledResponsesKeepsTheDirectory(t *testing.T) {
 	}
 	if len(entries) != 0 {
 		t.Errorf("entries = %v, want none left", entries)
+	}
+}
+
+func TestWindowsResponseSpillBudget(t *testing.T) {
+	home := withSpillHome(t, platformSpillThreshold("windows"))
+	large := bytes.Repeat([]byte{'a'}, 192<<10)
+	out := spillResponse("large", large)
+	var envelope MethodResponse
+	if err := json.Unmarshal(out, &envelope); err != nil || envelope.File == "" {
+		t.Fatalf("Windows inline reply escaped spill budget: %v", err)
+	}
+	if filepath.Dir(envelope.File) != filepath.Join(home, spilledResponseDirName) ||
+		platformSpillThreshold("android") != responseSpillThreshold {
+		t.Fatal("spill directory or mobile limit changed")
 	}
 }

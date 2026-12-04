@@ -4,10 +4,10 @@ FlClash is a multi-platform proxy client based on ClashMeta (mihomo), built with
 
 ## Version Notes
 
-- Flutter stays on the 3.47.x line. Release CI pins 3.47.6 and is the source
-  of truth for release builds; `.fvmrc` and local SDKs may sit on another 3.47
-  patch. The editor in `plugins/code_forge` came from `code_forge` 10.14.0, which
-  needs Dart 3.13.2, so the CI pin cannot go below Flutter 3.47.2.
+- CI and preview packaging pin Flutter 3.50.1 (Dart 3.14.0) and Go 1.27.1.
+  Read the workflow pins before choosing a local SDK; `pubspec.yaml` requires
+  Flutter 3.50.0 or newer. The editor in `plugins/code_forge` came from
+  `code_forge` 10.14.0 and requires Dart 3.13.2 or newer.
 - Before moving the pin, walk `flutter-upgrade.md`: it lists the workarounds tied to
   the current SDK, such as Impeller disabled on the Intel macOS release build.
 - The Dart SDK lower bound in `pubspec.yaml` sets the package language

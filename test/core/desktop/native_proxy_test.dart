@@ -7,6 +7,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
+  test('native dual-stack evidence uses its own addresses and interface', () {
+    const tun = NativeTunConfiguration(
+      interfaceName: 'native',
+      ipv4Addresses: ['192.0.2.1'],
+      ipv6Addresses: ['fd12::1'],
+    );
+    final snapshot = <String, dynamic>{
+      'state': 'observed',
+      'interfaces': [
+        {
+          'name': 'native',
+          'up': true,
+          'addresses': ['192.0.2.1/30', 'fd12::1/64'],
+        },
+      ],
+    };
+    expect(windowsSnapshotHasNativeTun(snapshot, tun), isTrue);
+    (snapshot['interfaces'] as List).single['name'] = 'Mihomo';
+    expect(windowsSnapshotHasNativeTun(snapshot, tun), isFalse);
+    snapshot['state'] = 'stale';
+    expect(windowsSnapshotHasNativeTun(snapshot, tun), isNull);
+  });
   late Directory temp;
   late File file;
 

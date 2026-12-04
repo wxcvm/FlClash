@@ -49,6 +49,8 @@ enum CoreMethod {
   networkChanged('network.changed'),
   networkRecover('network.recover'),
   networkHealth('network.health'),
+  networkSnapshot('network.snapshot'),
+  networkDnsTrace('network.dnsTrace'),
   networkNodeDns('network.nodeDns'),
   networkNodeHttps('network.nodeHttps'),
   networkCheck('network.check'),

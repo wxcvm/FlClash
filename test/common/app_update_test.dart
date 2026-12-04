@@ -209,10 +209,20 @@ void main() {
     );
   });
 
-  test('windowsUpdateArguments installs silently on behalf of a pid', () {
-    final arguments = windowsUpdateArguments(4242).split(' ');
-
-    expect(arguments, containsAll(['/SILENT', '/SUPPRESSMSGBOXES']));
-    expect(arguments, contains('/updatefrom=4242'));
-  });
+  test(
+    'offline transactions reject installers from before the watch protocol',
+    () {
+      const name = 'FlClash-0.9.3-windows-amd64-setup.exe';
+      final digest = List.filled(64, 'a').join();
+      final manifest = '$digest  $name\n';
+      expect(installableReleaseChecksum(manifest, name), isNull);
+      expect(
+        installableReleaseChecksum(
+          '$watchedWindowsInstallerMarker\n$manifest',
+          name,
+        ),
+        digest,
+      );
+    },
+  );
 }

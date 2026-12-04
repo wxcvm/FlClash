@@ -14,6 +14,10 @@ Map<String, dynamic> health(
   'attempt': attempt,
   'confirmed-failures': failures ?? attempt,
   'source': 'manual',
+  'checks': [
+    {'host': 'primary.test', 'state': state},
+    {'host': 'secondary.test', 'state': state},
+  ],
 };
 
 Future<bool> verify(List<Map<String, dynamic>> results) {
@@ -67,10 +71,30 @@ void main() {
       isFalse,
     );
   });
+  test('the host budget includes a wedged health read', () async {
+    final pending = Completer<Map<String, dynamic>>();
+    final started = Completer<void>();
+    final result = verifyDesktopNetwork(
+      check: () async {},
+      read: () {
+        started.complete();
+        return pending.future;
+      },
+      isCurrent: () => true,
+      startedAt: 100,
+      budget: const Duration(milliseconds: 100),
+    );
+
+    await started.future;
+    expect(await result, isFalse);
+    pending.complete(health('route-unreachable'));
+  });
+
   test('healthy or endpoint HTTP responses preserve connections', () async {
     for (final state in [
       'reachable',
       'http-response',
+      'partial-connectivity',
       'invalid-test-url',
       'inconclusive',
     ]) {
@@ -120,7 +144,36 @@ void main() {
     expect(await verify([health('dns-failure', attempt: 1)]), isFalse);
   });
 
+  test('failed new connections do not tear down a progressing flow', () async {
+    final failure = health('route-unreachable');
+    expect(await verify([failure]), isTrue);
+    expect(
+      await verify([
+        {...failure, 'existing-proxy-traffic': true},
+      ]),
+      isFalse,
+    );
+  });
+
   test('inconclusive attempts do not authorize recovery', () async {
+    expect(
+      await verify([
+        {...health('dns-failure')}..remove('checks'),
+      ]),
+      isFalse,
+    );
+    expect(
+      await verify([
+        {
+          ...health('dns-failure'),
+          'checks': [
+            {'host': 'primary.test', 'state': 'dns-failure'},
+            {'host': 'secondary.test', 'state': 'reachable'},
+          ],
+        },
+      ]),
+      isFalse,
+    );
     expect(
       await verify([
         health('checking', attempt: 1, failures: 0),

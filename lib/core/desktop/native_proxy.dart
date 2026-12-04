@@ -90,11 +90,13 @@ final class NativeTunConfiguration {
   final String? interfaceName;
   final String? dnsMode;
   final List<String> ipv4Addresses;
+  final List<String> ipv6Addresses;
 
   const NativeTunConfiguration({
     this.interfaceName,
     this.dnsMode,
     this.ipv4Addresses = const [],
+    this.ipv6Addresses = const [],
   });
 }
 
@@ -121,17 +123,21 @@ Future<NativeTunConfiguration?> detectNativeTunConfiguration(
   final inbound = routedTun.single as Map;
   final addresses = inbound['address'];
   final ipv4 = <String>{};
+  final ipv6 = <String>{};
   if (addresses is List) {
     for (final value in addresses) {
       if (value is! String) continue;
       final address = InternetAddress.tryParse(value.split('/').first);
       if (address?.type == InternetAddressType.IPv4) {
         ipv4.add(address!.address);
+      } else if (address?.type == InternetAddressType.IPv6) {
+        ipv6.add(address!.address);
       }
     }
   }
   return NativeTunConfiguration(
     ipv4Addresses: List.unmodifiable(ipv4),
+    ipv6Addresses: List.unmodifiable(ipv6),
     interfaceName: inbound['interface_name'] is String
         ? inbound['interface_name'] as String
         : null,
@@ -181,28 +187,67 @@ Future<bool> waitForNativeHttpEndpoint(
   return false;
 }
 
-/// Verify only the presence of a configured IPv4 interface in active routes.
+bool? windowsSnapshotHasNativeTun(
+  Map<String, dynamic> snapshot,
+  NativeTunConfiguration tun,
+) {
+  if (snapshot['state'] != 'observed' || snapshot['interfaces'] is! List)
+    return null;
+  final expected = {...tun.ipv4Addresses, ...tun.ipv6Addresses};
+  if (expected.isEmpty) return null;
+  for (final item in snapshot['interfaces'] as List) {
+    if (item is! Map || item['up'] != true || item['addresses'] is! List)
+      continue;
+    if (tun.interfaceName != null && item['name'] != tun.interfaceName)
+      continue;
+    final actual = <String>{};
+    for (final value in item['addresses'] as List) {
+      if (value is String) {
+        final address = InternetAddress.tryParse(value.split('/').first);
+        if (address != null) actual.add(address.address);
+      }
+    }
+    if (expected.every(actual.contains)) return true;
+  }
+  return false;
+}
+
+/// Verify the configured interface, using IPv4 routes only as a legacy fallback.
 /// This does not prove default-route coverage, DNS, or remote connectivity.
 Future<bool?> waitForWindowsNativeTun(
   NativeTunConfiguration tun, {
   Duration timeout = const Duration(seconds: 5),
+  Future<Map<String, dynamic>> Function()? snapshot,
 }) async {
-  if (tun.ipv4Addresses.isEmpty) return null;
+  if (tun.ipv4Addresses.isEmpty &&
+      (snapshot == null || tun.ipv6Addresses.isEmpty))
+    return null;
   final watch = Stopwatch()..start();
   do {
     final remaining = timeout - watch.elapsed;
     if (remaining <= Duration.zero) break;
     try {
-      final result = await Process.run('route', [
-        'print',
-        '-4',
-      ]).timeout(remaining);
-      if (result.exitCode == 0 &&
-          windowsHasNativeTunAddress(
-            result.stdout.toString(),
-            tun.ipv4Addresses,
-          )) {
-        return true;
+      final evidence = snapshot == null
+          ? null
+          : windowsSnapshotHasNativeTun(
+              await snapshot().timeout(remaining),
+              tun,
+            );
+      if (evidence == true) return true;
+      if (evidence == null) {
+        if (tun.ipv4Addresses.isEmpty) return null;
+        final left = timeout - watch.elapsed;
+        if (left <= Duration.zero) break;
+        final result = await Process.run('route', [
+          'print',
+          '-4',
+        ]).timeout(left);
+        if (result.exitCode == 0 &&
+            windowsHasNativeTunAddress(
+              result.stdout.toString(),
+              tun.ipv4Addresses,
+            ))
+          return true;
       }
     } on Exception {
       // An unavailable route query cannot establish readiness.

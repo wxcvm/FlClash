@@ -223,7 +223,7 @@ class CommonAction extends _$CommonAction {
       await clearUpdateDownloads();
       await Directory(directory).create(recursive: true);
       var shown = 0;
-      final path = await request.downloadVerifiedRelease(
+      final verified = await request.downloadVerifiedRelease(
         tag: tag,
         name: name,
         directory: directory,
@@ -240,7 +240,7 @@ class CommonAction extends _$CommonAction {
           );
         },
       );
-      download.value = UpdateReady(tag, path);
+      download.value = UpdateReady(tag, verified.path, sha256: verified.sha256);
       dialogs.showBanner(
         currentAppLocalizations.updateReadyTip,
         level: BannerLevel.success,
@@ -281,7 +281,10 @@ class CommonAction extends _$CommonAction {
     await clearUpdateDownloads();
   }
 
+  bool _installingUpdate = false;
+
   Future<void> installUpdate() async {
+    if (_installingUpdate) return;
     final download = ref.read(updateDownloadStateProvider);
     if (download is! UpdateReady) return;
     if (system.isAndroid) {
@@ -311,11 +314,73 @@ class CommonAction extends _$CommonAction {
       }
       return;
     }
-    final started = windows?.runas(download.path, windowsUpdateArguments(pid));
-    if (started == true) {
-      await ref.read(systemActionProvider.notifier).handleExit();
-    } else if (started == false) {
+    if (!system.isWindows || ref.read(safeModeProvider)) return;
+    _installingUpdate = true;
+    try {
+      final checksum = download.sha256;
+      final before = ref.read(configProvider);
+      final running = ref.read(isStartProvider) || nativeCoreRuntime.isRunning;
+      final native = nativeCoreRuntime.activeSpec;
+      final setup = ref.read(setupActionProvider.notifier);
+      final runRevision = setup.runIntentRevision;
+      bool runtimeUnchanged() =>
+          ref.read(configProvider) == before &&
+          setup.runIntentRevision == runRevision &&
+          (ref.read(isStartProvider) || nativeCoreRuntime.isRunning) ==
+              running &&
+          nativeCoreRuntime.activeSpec == native &&
+          !nativeCoreHandoff.busy;
+      if (nativeCoreHandoff.busy) throw StateError('Core handoff is active');
+      if (running &&
+          native != null &&
+          await detectNativeHttpEndpoint(native) == null &&
+          await detectNativeTunConfiguration(native) == null) {
+        throw StateError(
+          'Active native connection has no verifiable HTTP or TUN path',
+        );
+      }
+      await preferences.saveConfig(before);
+      final transaction = await WindowsUpdateTransaction.prepare(
+        installer: download.path,
+        installerSha256: checksum,
+        installDir: appPath.executableDirPath,
+        dataDir: await appPath.homeDirPath,
+        running: running,
+        tun: before.patchClashConfig.tun.enable,
+        systemProxy: before.networkProps.systemProxy,
+        nativeCore: native == null
+            ? null
+            : {
+                'kind': native.kind.name,
+                'executable': native.executable,
+                'configPath': native.absoluteConfigPath,
+              },
+      );
+      await database.customStatement('VACUUM INTO ?', [
+        transaction.databaseSnapshot,
+      ]);
+      if (!runtimeUnchanged()) {
+        throw StateError('Runtime changed while staging update');
+      }
+      final started = windows?.runas(
+        appPath.helperPath,
+        '--watch-update ${transaction.id} $checksum $pid',
+      );
+      if (started != true || !await transaction.waitUntilArmed()) {
+        throw StateError('Offline update watchdog was not armed');
+      }
+      if (!runtimeUnchanged()) {
+        throw StateError('Runtime changed before update handoff');
+      }
+      await ref.read(systemActionProvider.notifier).handoffUpdate(transaction);
+    } catch (error) {
+      commonPrint.log(
+        'Update staging failed: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
       await _showUpdateFailure(currentAppLocalizations.updateInstallFailed);
+    } finally {
+      _installingUpdate = false;
     }
   }
 

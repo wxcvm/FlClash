@@ -1,5 +1,7 @@
 import 'dart:io';
+import 'dart:math';
 
+import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/core/desktop/windows_ipv4_routes.dart';
 
 typedef LocalPortProbe = Future<void> Function(int port);
@@ -38,6 +40,8 @@ final class DesktopNetworkDiagnostics {
   final CoreHealthProbe? coreHealth;
   final NodeDnsProbe? nodeDns;
   final NodeHttpsProbe? nodeHttps;
+  final CoreHealthProbe? hostSnapshot;
+  final CoreHealthProbe? coreDnsTrace;
 
   DesktopNetworkDiagnostics({
     LocalPortProbe? localPort,
@@ -47,6 +51,8 @@ final class DesktopNetworkDiagnostics {
     this.coreHealth,
     this.nodeDns,
     this.nodeHttps,
+    this.hostSnapshot,
+    this.coreDnsTrace,
   }) : localPort = localPort ?? _checkLocalPort,
        proxiedHttps = proxiedHttps ?? _checkProxiedHttps,
        systemDns = systemDns ?? InternetAddress.lookup,
@@ -198,8 +204,12 @@ final class DesktopNetworkDiagnostics {
       } else {
         // A fresh hostname avoids a cached example.com result. A missing
         // address is expected: the AdGuard query log is the evidence.
-        final host =
-            'flclash-check-${DateTime.now().microsecondsSinceEpoch}.example.com';
+        final random = Random.secure();
+        final nonce = List.generate(
+          12,
+          (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+        ).join();
+        final host = 'flclash-check-$nonce.example.com';
         String outcome;
         try {
           await systemDns(host).timeout(const Duration(seconds: 5));
@@ -215,6 +225,49 @@ final class DesktopNetworkDiagnostics {
             NetworkCheckState.warning,
             '测试域名：$host；$outcome。请在 AdGuard DNS 查询日志搜索该完整域名；'
                 '只有日志出现该请求才能确认由 AdGuard 接管',
+          ),
+        );
+      }
+    }
+
+    if (followingWindowsDns &&
+        running &&
+        !nativeEngine &&
+        coreDnsTrace != null) {
+      try {
+        final trace = await coreDnsTrace!().timeout(const Duration(seconds: 6));
+        final host = trace['host'];
+        final validHost =
+            host is String &&
+            RegExp(r'^flclash-core-[a-f0-9]{24}\.example\.com$').hasMatch(host);
+        final checkedAt = trace['checked-at'];
+        final timestamp = checkedAt is int
+            ? DateTime.fromMillisecondsSinceEpoch(
+                checkedAt,
+                isUtc: true,
+              ).toIso8601String()
+            : 'unknown';
+        checks.add(
+          NetworkCheck(
+            currentAppLocalizations.networkCoreDnsEvidenceTitle,
+            NetworkCheckState.warning,
+            validHost
+                ? currentAppLocalizations.networkCoreDnsEvidenceDetail(
+                    host,
+                    '${trace['state']}',
+                    '${trace['resolver']}',
+                    timestamp,
+                    '${trace['process-id'] ?? 'unknown'}',
+                  )
+                : currentAppLocalizations.networkCoreDnsEvidenceMissing,
+          ),
+        );
+      } on Exception {
+        checks.add(
+          NetworkCheck(
+            currentAppLocalizations.networkCoreDnsEvidenceTitle,
+            NetworkCheckState.warning,
+            currentAppLocalizations.networkCoreDnsEvidenceTimeout,
           ),
         );
       }
@@ -395,6 +448,59 @@ final class DesktopNetworkDiagnostics {
       }
     }
 
+    var structuredRoutes = false;
+    if (hostSnapshot != null) {
+      try {
+        final snapshot = await hostSnapshot!().timeout(
+          const Duration(seconds: 5),
+        );
+        final interfaces = snapshot['interfaces'];
+        final routes = snapshot['routes'];
+        structuredRoutes = snapshot['state'] == 'observed';
+        final state = nativeEngine
+            ? 'native-unverified'
+            : structuredRoutes
+            ? snapshot['tun-route-state']
+            : 'inconclusive';
+        checks.add(
+          NetworkCheck(
+            currentAppLocalizations.networkRouteSnapshotTitle,
+            state == 'adapter-missing' || state == 'coverage-mismatch'
+                ? NetworkCheckState.failed
+                : NetworkCheckState.warning,
+            currentAppLocalizations.networkRouteSnapshotDetail(
+              '${snapshot['state']}',
+              '${interfaces is List ? interfaces.length : 0}',
+              '${routes is List ? routes.length : 0}',
+              '$state',
+            ),
+          ),
+        );
+      } on Exception {
+        checks.add(
+          NetworkCheck(
+            currentAppLocalizations.networkRouteSnapshotTitle,
+            NetworkCheckState.warning,
+            currentAppLocalizations.networkRouteSnapshotUnavailable,
+          ),
+        );
+      }
+    }
+    if (!structuredRoutes) {
+      checks.add(
+        await _legacyWindowsRouteCheck(
+          tunConfigured: tunConfigured,
+          inspectFakeIp: running && tunConfigured && !nativeEngine,
+        ),
+      );
+    }
+    return checks;
+  }
+
+  Future<NetworkCheck> _legacyWindowsRouteCheck({
+    required bool tunConfigured,
+    required bool inspectFakeIp,
+  }) async {
     try {
       final routes = await windowsRoutes().timeout(const Duration(seconds: 5));
       final defaultCount = RegExp(
@@ -409,31 +515,25 @@ final class DesktopNetworkDiagnostics {
         r'^\s*128\.0\.0\.0\s+128\.0\.0\.0\s+',
         multiLine: true,
       ).hasMatch(routes);
-      final coverage = running && tunConfigured && !nativeEngine
+      final coverage = inspectFakeIp
           ? inspectWindowsTunFakeIpRoute(routes)
           : null;
-      checks.add(
-        NetworkCheck(
-          'IPv4 路由与 TUN',
-          NetworkCheckState.warning,
-          "${tunConfigured ? 'TUN 已配置' : 'TUN 未配置'}；"
-              '默认路由 $defaultCount 条，'
-              "成对 /1 分流${lowerHalf && upperHalf ? '存在' : '未发现'}。"
-              '${coverage == null ? '' : '${coverage.detail}。'}'
-              '只读路由快照不能证明流量实际由哪个内核接管',
-        ),
+      return NetworkCheck(
+        'IPv4 路由与 TUN',
+        NetworkCheckState.warning,
+        "${tunConfigured ? 'TUN 已配置' : 'TUN 未配置'}；"
+            '默认路由 $defaultCount 条，'
+            "成对 /1 分流${lowerHalf && upperHalf ? '存在' : '未发现'}。"
+            '${coverage == null ? '' : '${coverage.detail}。'}'
+            '只读路由快照不能证明流量实际由哪个内核接管',
       );
     } on Exception catch (error) {
-      checks.add(
-        NetworkCheck(
-          'IPv4 路由与 TUN',
-          NetworkCheckState.warning,
-          '路由表无法读取：$error；TUN 所有权未验证',
-        ),
+      return NetworkCheck(
+        'IPv4 路由与 TUN',
+        NetworkCheckState.warning,
+        '路由表无法读取：$error；TUN 所有权未验证',
       );
     }
-
-    return checks;
   }
 }
 

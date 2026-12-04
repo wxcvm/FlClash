@@ -7,7 +7,9 @@ import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/about.dart';
 import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/backup_and_restore.dart';
+import 'package:fl_clash/views/config/codex_proxy.dart';
 import 'package:fl_clash/views/config/general.dart';
+import 'package:fl_clash/views/config/terminal_proxy.dart';
 import 'package:fl_clash/views/hotkey.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -66,7 +68,12 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     final developerMode = ref.watch(
       appSettingProvider.select((state) => state.developerMode),
     );
+    final showProxyLaunchers = system.isWindows && !ref.watch(safeModeProvider);
     final items = [
+      if (showProxyLaunchers) ...[
+        const CodexProxyLaunchSection(),
+        const TerminalProxyLaunchSection(),
+      ],
       Consumer(
         builder: (_, ref, _) {
           final state = ref.watch(moreToolsSelectorStateProvider);

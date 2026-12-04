@@ -46,6 +46,45 @@ void main() {
     await transport.close();
   });
 
+  test('disconnect cancels a reply while its spill is being decoded', () async {
+    final transport = FakeDesktopCoreTransport.connected();
+    final queued = Completer<void>();
+    final spill = Completer<CoreMethodResponse>();
+    final client = CoreRpcClient(
+      transport,
+      readSpill: (response, {method}) {
+        queued.complete();
+        return spill.future;
+      },
+    );
+    final invocation = client.invoke(method: CoreMethod.configRead);
+    final request = await _sentRequest(transport);
+    final expected = expectLater(
+      invocation,
+      throwsA(
+        isA<CoreMethodException>().having(
+          (error) => error.code,
+          'code',
+          'transport_disconnected',
+        ),
+      ),
+    );
+
+    transport.addJson({'id': request['id'], 'file': 'fixture'});
+    await queued.future;
+    expect(client.pendingCount, 1);
+    transport.disconnect(1);
+    await expected;
+
+    spill.complete(
+      CoreMethodResponse(id: request['id'] as String, result: true),
+    );
+    await pumpEventQueue();
+    expect(client.pendingCount, 0);
+    await client.close();
+    await transport.close();
+  });
+
   test('correlates a response and ignores a late duplicate', () async {
     final transport = FakeDesktopCoreTransport.connected();
     final client = CoreRpcClient(transport);
