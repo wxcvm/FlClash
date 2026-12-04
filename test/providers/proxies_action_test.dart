@@ -602,6 +602,52 @@ void main() {
       },
     );
 
+    test(
+      'a slow protocol does not hide recovered nodes in a mixed batch',
+      () async {
+        final calls = <String, int>{};
+        when(() => core.testDelay(_delayTest(_testUrl))).thenAnswer((
+          invocation,
+        ) async {
+          final name =
+              (invocation.positionalArguments[0] as TestDelayParams).proxyName;
+          final count = calls.update(
+            name,
+            (value) => value + 1,
+            ifAbsent: () => 1,
+          );
+          return Delay(
+            name: name,
+            url: _testUrl,
+            value: switch (name) {
+              'already up' => 10,
+              'recovered sample' ||
+              'recovered in the wave' when count > 1 => 42,
+              _ => delayTimedOutValue,
+            },
+          );
+        });
+        final container = _delayContainer(buildContainer);
+        await actionOf(container).delayTest(const [
+          Proxy(name: 'already up', type: 'vless'),
+          Proxy(name: 'still down 1', type: 'vless'),
+          Proxy(name: 'still down 2', type: 'vless'),
+          Proxy(name: 'still down 3', type: 'vless'),
+          Proxy(name: 'recovered sample', type: 'hysteria2'),
+          Proxy(name: 'recovered in the wave', type: 'hysteria2'),
+        ]);
+
+        expect(calls['already up'], 1);
+        expect(calls['recovered sample'], 2);
+        expect(calls['recovered in the wave'], 2);
+        final delays = container.read(delayDataSourceProvider)[_testUrl]!;
+        expect(delays['still down 1'], delayTimedOutValue);
+        expect(delays['recovered sample'], 42);
+        expect(delays['recovered in the wave'], 42);
+        expect(container.read(pendingDelayTestsProvider), isEmpty);
+      },
+    );
+
     test('persistent mixed failures only retry three samples', () async {
       final calls = <String, int>{};
       when(() => core.testDelay(_delayTest(_testUrl))).thenAnswer((

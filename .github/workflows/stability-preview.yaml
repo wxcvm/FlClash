@@ -58,7 +58,7 @@ jobs:
           trap 'cp "$RUNNER_TEMP/pubspec-tests.yaml" pubspec.yaml' EXIT
           sed -i 's/build_assets: true/build_assets: false/g' pubspec.yaml
           flutter analyze --no-fatal-infos
-          flutter test test/common/windows_update_test.dart test/common/app_update_test.dart test/common/request_test.dart test/providers/system_action_test.dart test/core/desktop/network_recovery_test.dart test/core/desktop/rpc_client_test.dart test/common/connectivity_refresh_test.dart test/manager/window_manager_test.dart test/core/desktop/network_diagnostics_test.dart test/core/desktop/process_probe_test.dart test/core/desktop/native_proxy_test.dart test/l10n test/lint/dynamic_message_key_test.dart
+          flutter test test/common/windows_update_test.dart test/common/app_update_test.dart test/common/request_test.dart test/providers/system_action_test.dart test/providers/proxies_action_test.dart test/core/desktop/network_recovery_test.dart test/core/desktop/rpc_client_test.dart test/common/connectivity_refresh_test.dart test/manager/window_manager_test.dart test/core/desktop/network_diagnostics_test.dart test/core/desktop/process_probe_test.dart test/core/desktop/native_proxy_test.dart test/l10n test/lint/dynamic_message_key_test.dart
       - name: Derive artifact version
         id: tag
         shell: bash

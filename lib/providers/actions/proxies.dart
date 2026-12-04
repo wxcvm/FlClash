@@ -88,11 +88,13 @@ List<String> automaticSpeedCandidates(
 class _DelayTestTarget {
   const _DelayTestTarget({
     required this.proxyName,
+    required this.proxyType,
     required this.testUrl,
     required this.key,
   });
 
   final String proxyName;
+  final String proxyType;
   final String testUrl;
   final String key;
 }
@@ -1133,6 +1135,7 @@ class ProxiesAction extends _$ProxiesAction {
         targets.add(
           _DelayTestTarget(
             proxyName: state.proxyName,
+            proxyType: proxy.type.toLowerCase(),
             testUrl: currentTestUrl,
             key: key,
           ),
@@ -1228,25 +1231,38 @@ class ProxiesAction extends _$ProxiesAction {
       );
     }
 
-    var sampled = 0;
-    var recovered = false;
-    for (final target in failed.take(3)) {
-      if (!current(target)) return;
-      await retry([target]);
-      if (!current(target)) return;
-      sampled++;
-      final delay = job.results[target.key];
-      if (delay != null && delay > 0) {
-        recovered = true;
-        break;
+    bool recovered(_DelayTestTarget target) =>
+        current(target) && (job.results[target.key] ?? 0) > 0;
+    final sampled = <_DelayTestTarget>{};
+    if (targets.any(recovered)) {
+      // One slow transport must not suppress confirmation on another.
+      final types = <String>{};
+      sampled.addAll(
+        failed.where((target) => types.add(target.proxyType)).take(3),
+      );
+      sampled.addAll(
+        failed
+            .where((target) => !sampled.contains(target))
+            .take(3 - sampled.length),
+      );
+      await retry(sampled.toList());
+    } else {
+      for (final target in failed.take(3)) {
+        if (!current(target)) return;
+        sampled.add(target);
+        await retry([target]);
+        if (!current(target)) return;
+        if (recovered(target)) break;
+        if (job.results[target.key] == _manualDelayTimedOut) return;
       }
-      // A repeated timeout already consumed a full Core probe budget.
-      if (delay == _manualDelayTimedOut) return;
     }
-    if (!recovered) return;
-    for (var offset = sampled; offset < failed.length; offset += 4) {
+    if (!sampled.any(recovered)) return;
+    final remaining = failed
+        .where((target) => !sampled.contains(target))
+        .toList();
+    for (var offset = 0; offset < remaining.length; offset += 4) {
       if (!ref.mounted || job.cancelled || !_autoSpeedOnline) return;
-      await retry(failed.skip(offset).take(4).toList());
+      await retry(remaining.skip(offset).take(4).toList());
     }
   }
 
