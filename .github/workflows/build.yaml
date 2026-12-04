@@ -468,7 +468,7 @@ jobs:
             os: macos-15-intel
             arch: amd64
           - platform: macos
-            os: macos-latest
+            os: macos-15
             arch: arm64
           - platform: windows
             os: windows-11-arm
@@ -624,10 +624,22 @@ jobs:
           shopt -s nullglob
           apks=(dist/*.apk)
           test "${#apks[@]}" -eq 3
-          for apk in "${apks[@]}"; do
+          base="${VERSION##*+}"
+          name="${VERSION%%+*}"
+          [[ "$base" =~ ^[1-9][0-9]*$ ]]
+          # Flutter split APKs add ABI_VERSION * 1000 to defaultConfig.versionCode.
+          for spec in armv7:1000 arm64:2000 amd64:4000; do
+            arch=${spec%:*}
+            code=$((base + ${spec#*:}))
+            apk="dist/FlClash-$name-android-$arch.apk"
+            test -f "$apk"
             "$apksigner" verify --print-certs "$apk" | bash tool/ci/verify-android-cert.sh "$ANDROID_EXPECTED_CERT"
             package=$("$aapt" dump badging "$apk" | sed -n '/^package: /p')
-            [[ "$package" == *"name='com.follow.clash'"* && "$package" == *"versionCode='${VERSION##*+}'"* && "$package" == *"versionName='${VERSION%%+*}'"* ]]
+            if [[ "$package" != *"name='com.follow.clash'"* || "$package" != *"versionCode='$code'"* || "$package" != *"versionName='$name'"* ]]; then
+              printf '::error::%s expected com.follow.clash, versionName=%s, versionCode=%s; found %s\n' "$apk" "$name" "$code" "$package"
+              exit 1
+            fi
+            printf 'Verified Android %s: versionName=%s versionCode=%s\n' "$arch" "$name" "$code"
           done
 
       - name: Smoke test the fork's Windows x64 installer
