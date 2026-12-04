@@ -144,6 +144,17 @@ void main() {
     expect(await verify([health('dns-failure', attempt: 1)]), isFalse);
   });
 
+  test('failed new connections do not tear down a progressing flow', () async {
+    final failure = health('route-unreachable');
+    expect(await verify([failure]), isTrue);
+    expect(
+      await verify([
+        {...failure, 'existing-proxy-traffic': true},
+      ]),
+      isFalse,
+    );
+  });
+
   test('inconclusive attempts do not authorize recovery', () async {
     expect(
       await verify([

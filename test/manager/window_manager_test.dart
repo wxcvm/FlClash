@@ -26,6 +26,9 @@ class _RecordingCoreAction extends CoreAction {
   static final recoveries = <bool>[];
 
   @override
+  void build() {} // The window tests do not start the real periodic watchdog.
+
+  @override
   Future<void> verifyNetworkAfterResume({
     bool refreshPath = false,
     bool watchdog = false,

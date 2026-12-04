@@ -4,8 +4,7 @@ Future<void> _waitForHealth() =>
     Future<void>.delayed(const Duration(seconds: 1));
 
 /// Use only a fresh final failure from the core's existing two-attempt probe.
-/// A successful HTTP response, invalid URL or inconclusive check does not
-/// justify closing otherwise healthy connections.
+/// Failed new requests do not justify closing a flow still receiving data.
 Future<bool> verifyDesktopNetwork({
   required Future<void> Function() check,
   required Future<Map<String, dynamic>> Function() read,
@@ -51,6 +50,7 @@ Future<bool> verifyDesktopNetwork({
         // A handover already rebuilt the network. Its verification must not
         // trigger a second teardown when a wake notification overlaps it.
         return health['source'] == 'manual' &&
+            health['existing-proxy-traffic'] != true &&
             (state == 'dns-failure' || state == 'route-unreachable') &&
             health['attempt'] == 2 &&
             health['confirmed-failures'] == 2 &&
@@ -72,8 +72,9 @@ bool hasConfirmedNetworkFailure(Map<String, dynamic> health) {
   for (final check in checks) {
     if (check is! Map ||
         (check['state'] != 'dns-failure' &&
-            check['state'] != 'route-unreachable'))
+            check['state'] != 'route-unreachable')) {
       return false;
+    }
     final host = check['host'];
     if (host is! String || host.isEmpty) return false;
     hosts.add(host.toLowerCase().replaceFirst(RegExp(r'\.$'), ''));
