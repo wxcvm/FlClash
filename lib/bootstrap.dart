@@ -24,6 +24,37 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+typedef StartupConfig = ({
+  Config config,
+  BootDecision boot,
+  Object? resetMixedPort,
+});
+
+@visibleForTesting
+Future<StartupConfig> resolveStartupConfig({
+  required Map<String, Object?>? storedConfig,
+  required Future<Config> Function() migrate,
+  required Future<BootDecision> Function({required int? profileId}) evaluate,
+  required Future<bool> Function(Config) save,
+}) async {
+  final resetMixedPort = unusableMixedPort(storedConfig?['patchClashConfig']);
+  var config = await migrate();
+  if (resetMixedPort != null) {
+    await save(config);
+  }
+  final boot = await evaluate(profileId: config.currentProfileId);
+  if (boot.recovery == BootRecovery.clearProfile) {
+    config = config.copyWith(currentProfileId: null);
+    await save(config);
+  }
+  final patch = config.patchClashConfig.ensureControllerSecret();
+  if (patch != config.patchClashConfig) {
+    config = config.copyWith(patchClashConfig: patch);
+    await save(config);
+  }
+  return (config: config, boot: boot, resetMixedPort: resetMixedPort);
+}
+
 class Bootstrap {
   static Bootstrap? _instance;
 
@@ -96,24 +127,18 @@ class Bootstrap {
   ) async {
     await _claimDataDirectory();
     globalState.packageInfo = await PackageInfo.fromPlatform();
-    final storedConfig = await preferences.getConfigMap();
-    _resetMixedPort = unusableMixedPort(storedConfig?['patchClashConfig']);
-    var config = await migration.run();
-    if (_resetMixedPort != null) {
-      await preferences.saveConfig(config);
-    }
-    _bootDecision = await bootGuard.evaluate(
-      profileId: config.currentProfileId,
+    final (
+      config: config,
+      boot: boot,
+      resetMixedPort: resetMixedPort,
+    ) = await resolveStartupConfig(
+      storedConfig: await preferences.getConfigMap(),
+      migrate: migration.run,
+      evaluate: bootGuard.evaluate,
+      save: preferences.saveConfig,
     );
-    if (_bootDecision.recovery == BootRecovery.clearProfile) {
-      config = config.copyWith(currentProfileId: null);
-      await preferences.saveConfig(config);
-    }
-    final patchClashConfig = config.patchClashConfig.ensureControllerSecret();
-    if (patchClashConfig != config.patchClashConfig) {
-      config = config.copyWith(patchClashConfig: patchClashConfig);
-      await preferences.saveConfig(config);
-    }
+    _bootDecision = boot;
+    _resetMixedPort = resetMixedPort;
     final appState = AppState(
       brightness: WidgetsBinding.instance.platformDispatcher.platformBrightness,
       version: version,
