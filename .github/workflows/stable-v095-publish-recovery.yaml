@@ -23,6 +23,7 @@ jobs:
       RECOVERY_RUN: '47362949640'
       RECOVERY_SHA: e55c5e7548cc295c2ca5d2a982b67de5fd062eac
       NATIVE_RUNNER: xcode-27
+      DRAFT_ID: '469351083'
       GH_TOKEN: ${{ github.token }}
       IS_STABLE: 'true'
     steps:
@@ -152,7 +153,7 @@ jobs:
           printf '%s\n' '# FlClash Windows offline update protocol: 1' >> "dist/$check"
           cp -- "dist/$check" dist/SHA256SUMS
           dart run tool/package.dart check dist
-      - name: Publish the verified set using the tagged uploader
+      - name: Publish only after the existing draft matches every asset
         shell: bash
         run: |
           set -euo pipefail
@@ -161,7 +162,50 @@ jobs:
             "$SOURCE_SHA" "$GITHUB_REPOSITORY" "$ORIGINAL_RUN" "$GITHUB_REPOSITORY" "$RECOVERY_RUN" >> release.md
           sed -e "s|RELEASE_REPOSITORY|$GITHUB_REPOSITORY|g" -e "s|TAG|$TAG|g" -e "s|VERSION|${TAG#v}|g" \
             .github/release_template.md >> release.md
-          yq -er '.jobs.upload.steps[] | select(.name == "Verify and publish the fork'\''s GitHub release").run' \
-            .github/workflows/build.yaml > "$RUNNER_TEMP/publish-flclash.sh"
-          test -s "$RUNNER_TEMP/publish-flclash.sh"
-          bash "$RUNNER_TEMP/publish-flclash.sh"
+          draft=$(gh api "repos/$GITHUB_REPOSITORY/releases/$DRAFT_ID")
+          jq -e --arg tag "$TAG" --arg source "$SOURCE_SHA" \
+            '.draft == true and .tag_name == $tag and (.body | contains($source))' <<< "$draft" > /dev/null
+          upload=$(jq -er '.upload_url | split("{")[0]' <<< "$draft")
+          test "$upload" = "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$DRAFT_ID/assets"
+          assets_endpoint="repos/$GITHUB_REPOSITORY/releases/$DRAFT_ID/assets?per_page=100"
+          for file in dist/*; do
+            name=${file##*/}
+            read -r digest _ < <(sha256sum "$file")
+            echo -e "sha256:$digest\t$name"
+          done | LC_ALL=C sort > "$RUNNER_TEMP/local-assets.tsv"
+          for file in dist/*; do
+            name=${file##*/}
+            read -r digest _ < <(sha256sum "$file")
+            existing=$(gh api "$assets_endpoint" | jq -c --arg name "$name" '.[] | select(.name == $name)')
+            if [[ -n "$existing" ]]; then
+              if jq -e --arg digest "sha256:$digest" \
+                '.state == "uploaded" and .digest == $digest' <<< "$existing" > /dev/null; then
+                continue
+              fi
+              asset=$(jq -er 'select(.state == "starter" and .size == 0) | .id' <<< "$existing")
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset"
+            fi
+            encoded=$(jq -rn --arg name "$name" '$name | @uri')
+            curl --fail-with-body --silent --show-error --request POST \
+              --header "Authorization: Bearer $GH_TOKEN" \
+              --header 'Accept: application/vnd.github+json' \
+              --header 'Content-Type: application/octet-stream' \
+              --data-binary "@$file" "$upload?name=$encoded" |
+              jq -er --arg name "$name" 'select(.name == $name and .state == "uploaded") | .name'
+          done
+          for attempt in 1 2 3 4; do
+            if gh api --paginate "$assets_endpoint" \
+                --jq '.[] | select(.state == "uploaded") | [.digest, .name] | @tsv' |
+                LC_ALL=C sort > "$RUNNER_TEMP/remote-assets.tsv" &&
+                cmp -s "$RUNNER_TEMP/local-assets.tsv" "$RUNNER_TEMP/remote-assets.tsv"; then
+              break
+            fi
+            sleep "$((attempt * 3))"
+          done
+          diff -u "$RUNNER_TEMP/local-assets.tsv" "$RUNNER_TEMP/remote-assets.tsv"
+          actual_tag=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
+          test "$actual_tag" = "$SOURCE_SHA"
+          jq -n --arg tag "$TAG" --rawfile body release.md \
+            '{tag_name:$tag, body:$body, draft:false, prerelease:false, make_latest:"true"}' |
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$DRAFT_ID" --input - \
+              --jq 'select(.draft == false and .prerelease == false) | .html_url'
