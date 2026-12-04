@@ -3,18 +3,39 @@ import 'package:fl_clash/common/print.dart';
 import 'package:fl_clash/common/system.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart' show ProxyState;
-import 'package:proxy/proxy.dart';
+import 'package:rust_api/rust_api.dart' as rust_api;
 
-final proxy = system.isDesktop && !safeModeBuild ? Proxy() : null;
+abstract interface class SystemProxy {
+  Future<bool> start(int port, List<String> bypassDomain, String? pacScript);
 
-final systemProxyQueue = proxy == null ? null : SystemProxyQueue(proxy!);
+  Future<bool> stop();
+}
+
+class _NativeSystemProxy implements SystemProxy {
+  const _NativeSystemProxy();
+
+  @override
+  Future<bool> start(int port, List<String> bypassDomain, String? pacScript) {
+    return rust_api.startSystemProxy(
+      port: port,
+      bypassDomain: bypassDomain,
+      pacScript: pacScript,
+    );
+  }
+
+  @override
+  Future<bool> stop() => rust_api.stopSystemProxy();
+}
+
+final systemProxyQueue = system.isDesktop && !safeModeBuild
+    ? SystemProxyQueue(const _NativeSystemProxy())
+    : null;
 
 /// Exit's stop goes through the same queue as every other change, so a start
 /// still waiting behind a slow call cannot turn the proxy back on after it.
-/// A stop also clears settings someone else made, so it only undoes a start
-/// of this run.
+/// Only ask the platform to stop if this run attempted to set the proxy.
 class SystemProxyQueue {
-  final Proxy _proxy;
+  final SystemProxy _proxy;
   Future<void> _tail = Future.value();
   bool _closed = false;
   bool _applied = false;
@@ -36,7 +57,11 @@ class SystemProxyQueue {
         _applied = true;
         var success = false;
         try {
-          success = await _proxy.startProxy(state.port, state.bassDomain);
+          success = await _proxy.start(
+            state.port,
+            state.bassDomain,
+            state.pacScript,
+          );
           confirmed = success;
         } finally {
           if (!success) {
@@ -68,7 +93,7 @@ class SystemProxyQueue {
       _nativeHttpPort = null;
       _applied = true;
       try {
-        success = await _proxy.startProxy(port, bypassDomain);
+        success = await _proxy.start(port, bypassDomain, null);
         if (success) _nativeHttpPort = port;
       } finally {
         if (!success) {
@@ -102,7 +127,7 @@ class SystemProxyQueue {
     if (!_applied) {
       return true;
     }
-    if (!await _proxy.stopProxy()) {
+    if (!await _proxy.stop()) {
       _logFailure();
       return false;
     }

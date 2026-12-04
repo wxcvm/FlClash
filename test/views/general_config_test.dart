@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
+
 import 'package:prism_ui/prism_ui.dart';
 
 void main() {
@@ -46,14 +47,18 @@ void main() {
 
   PatchClashConfig config() => container.read(patchClashConfigProvider);
 
-  testWidgets('the requests group keeps only request settings', (tester) async {
+  testWidgets('keeps the update settings off the requests group', (
+    tester,
+  ) async {
     await pumpGeneralView(tester);
     final l = currentAppLocalizations;
 
     expect(find.widgetWithText(ListHeader, l.requests), findsOneWidget);
     expect(find.text(l.userAgent), findsOneWidget);
     expect(find.text(l.checkCertificate), findsOneWidget);
+    expect(find.text(l.checkCertificateDesc), findsOneWidget);
     expect(find.text(l.autoCheckUpdate), findsNothing);
+    expect(find.text(l.updateChannel), findsNothing);
   });
 
   testWidgets('lists no override until one is added', (tester) async {

@@ -8,7 +8,8 @@ import (
 )
 
 // mihomo announces a connection only as it opens, and has no hook for its
-// close; the request list learns the traffic and close from these reports.
+// close; the request list learns the traffic that follows, and the close, from
+// these reports.
 const requestTrafficInterval = time.Second
 
 // A full bulk queue drops a report; a closed request holds its connection only this many retries.
@@ -79,9 +80,7 @@ func (w *requestTrafficWatch) collect(
 		upload, download := info.UploadTotal.Load(), info.DownloadTotal.Load()
 		closed := request.closedReports > 0
 		if closed || upload != request.upload || download != request.download {
-			changed = append(changed, RequestTraffic{
-				Id: id, Upload: upload, Download: download, Closed: closed,
-			})
+			changed = append(changed, RequestTraffic{Id: id, Upload: upload, Download: download, Closed: closed})
 		}
 	}
 	queued := len(changed) == 0 || queue(changed)

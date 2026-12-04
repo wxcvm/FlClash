@@ -191,9 +191,12 @@ func applyConfig(params *SetupParams) error {
 		appliedConfigDigest = &digest
 	}
 	hub.ApplyConfig(prepareEgress(cfg))
+	currentRuleTable.observe()
 	patchSelectGroup(params.SelectedMap)
-	bumpRouteEpoch()
 	updateListeners(cfg)
+	// After the listeners: a probe sent while the TUN is rebuilt carries the
+	// older epoch, and its failure goes with it.
+	bumpRouteEpoch()
 	reconcileGeoUpdater()
 	scheduleLoadMemoryRelease()
 	if err != nil {

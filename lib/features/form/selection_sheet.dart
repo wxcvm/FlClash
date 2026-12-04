@@ -162,6 +162,8 @@ class _SelectionSheetState<T> extends ConsumerState<SelectionSheet<T>>
     return null;
   }
 
+  // The list mounts only once a loading status has had its time, so the
+  // reveal waits for the list rather than for the next frame.
   void _revealPending() {
     final index = _pendingReveal;
     if (index == null || !mounted || !_revealController.isAttached) {
@@ -172,7 +174,7 @@ class _SelectionSheetState<T> extends ConsumerState<SelectionSheet<T>>
   }
 
   void _revealSelected(int index) {
-    if (!mounted || !_controller.hasClients) {
+    if (!_controller.hasClients) {
       return;
     }
     final itemContext = _selectedKey.currentContext;
@@ -329,11 +331,11 @@ class _SelectionSheetState<T> extends ConsumerState<SelectionSheet<T>>
                 ),
                 for (final (sectionIndex, section) in sections.indexed) ...[
                   SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: context.listInsets.page(),
                     sliver: SliverToBoxAdapter(child: _buildHeader(section)),
                   ),
                   SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: context.listInsets.page(),
                     sliver: SliverPrismList(
                       listController: sectionIndex == location?.section
                           ? _revealController

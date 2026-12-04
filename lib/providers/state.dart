@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
@@ -21,6 +22,7 @@ import 'config.dart';
 import 'core.dart';
 import 'database.dart';
 import 'download_speed.dart';
+import 'mitm.dart';
 
 part 'generated/state.g.dart';
 part 'state/proxies.dart';

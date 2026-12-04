@@ -1,5 +1,4 @@
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/common/system_dns.dart';
 import 'package:fl_clash/core/desktop/native_core.dart';
 import 'package:fl_clash/core/desktop/native_handoff.dart';
 import 'package:fl_clash/core/desktop/native_proxy.dart';
@@ -40,6 +39,5 @@ final nativeCoreHandoff = NativeCoreHandoff(
     // A state watcher can still have a pending OS-proxy write after
     // setRunning(false); queue an explicit release behind it.
     await systemProxyQueue?.releaseMihomo();
-    await systemDnsCoordinator?.sync(false);
   },
 );

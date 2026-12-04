@@ -3,27 +3,29 @@ import 'dart:io';
 
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/app_ports.dart';
-import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/manager/window_manager.dart';
 import 'package:fl_clash/models/config.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/services.dart' show MethodCall;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prism_ui/prism_ui.dart';
-import 'package:window/window.dart' show WindowListener, desktopWindow;
+import 'package:rust_api/window.dart'
+    show WindowEvent, WindowListener, desktopWindow;
 
+import '../helpers/fake_desktop_window.dart';
 import '../helpers/glyph_finders.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
-const _windowChannel = MethodChannel('window');
-
 class _RecordingCoreAction extends CoreAction {
   static final recoveries = <bool>[];
+
+  @override
+  void build() {} // The window tests do not start the real periodic watchdog.
 
   @override
   Future<void> verifyNetworkAfterResume({
@@ -109,19 +111,18 @@ void main() {
 
   late ProviderContainer container;
   late _RecordingWindowPort window;
-  late List<MethodCall> windowCalls;
+  late FakeDesktopWindow fakeWindow;
   late bool isAlwaysOnTop;
   late bool isMaximized;
   late bool isFullScreen;
 
   setUpAll(() async {
-    await AppLocalizations.load(const Locale('en'));
+    loadAppLocalizations(const Locale('en'));
   });
 
   setUp(() {
     _RecordingSystemAction.calls.clear();
     _RecordingCoreAction.recoveries.clear();
-    windowCalls = [];
     isAlwaysOnTop = false;
     isMaximized = false;
     isFullScreen = false;
@@ -135,25 +136,21 @@ void main() {
       ],
     );
     globalState.container = container;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(_windowChannel, (call) async {
-          windowCalls.add(call);
-          if (call.method == 'setAlwaysOnTop') {
-            isAlwaysOnTop = call.arguments['value'] as bool;
-          }
-          return switch (call.method) {
-            'isAlwaysOnTop' => isAlwaysOnTop,
-            'isMaximized' => isMaximized,
-            'isFullScreen' => isFullScreen,
-            _ => null,
-          };
-        });
+    fakeWindow = FakeDesktopWindow((call) {
+      if (call.method == 'setAlwaysOnTop') {
+        isAlwaysOnTop = call.arguments['value'] as bool;
+      }
+      return switch (call.method) {
+        'isAlwaysOnTop' => isAlwaysOnTop,
+        'isMaximized' => isMaximized,
+        'isFullScreen' => isFullScreen,
+        _ => null,
+      };
+    }).install();
   });
 
   tearDown(() {
     windowPort = null;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(_windowChannel, null);
     container.dispose();
   });
 
@@ -182,11 +179,11 @@ void main() {
   }
 
   testWidgets('system wake coalesces notifications', (tester) async {
-    final listener = await pumpWindowManager(tester);
+    await pumpWindowManager(tester);
     container.read(runTimeProvider.notifier).value = 1000;
-    listener.onSystemResume();
+    fakeWindow.emit(WindowEvent.systemResume);
     await tester.pump(const Duration(seconds: 1));
-    listener.onSystemResume();
+    fakeWindow.emit(WindowEvent.systemResume);
     await tester.pump(const Duration(seconds: 1));
     expect(_RecordingCoreAction.recoveries, isEmpty);
     await tester.pump(const Duration(seconds: 1));
@@ -195,8 +192,8 @@ void main() {
   });
 
   testWidgets('system wake does not start a stopped VPN', (tester) async {
-    final listener = await pumpWindowManager(tester);
-    listener.onSystemResume();
+    await pumpWindowManager(tester);
+    fakeWindow.emit(WindowEvent.systemResume);
     await tester.pump(const Duration(seconds: 2));
     expect(_RecordingCoreAction.recoveries, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -246,6 +243,19 @@ void main() {
     expect(signals.hasListener, isFalse);
   });
 
+  testWidgets('the screens going dark and lighting up are recorded', (
+    tester,
+  ) async {
+    await pumpWindowManager(tester);
+    expect(container.read(screensSeenProvider), isTrue);
+
+    fakeWindow.emit(WindowEvent.screensUnseen);
+    expect(container.read(screensSeenProvider), isFalse);
+
+    fakeWindow.emit(WindowEvent.screensSeen);
+    expect(container.read(screensSeenProvider), isTrue);
+  });
+
   testWidgets('moving the window records its new position', (tester) async {
     final listener = await pumpWindowManager(tester);
     window.bounds = const Rect.fromLTWH(120, 64, 1000, 800);
@@ -277,7 +287,6 @@ void main() {
 
     listener.onWindowMinimize();
     listener.onWindowRestore();
-    listener.onWindowFocus();
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
 
@@ -358,7 +367,6 @@ void main() {
     final listener = await pumpWindowManager(tester);
 
     listener.onWindowActivate();
-    listener.onWindowFocus();
     await tester.pump();
 
     expect(window.shows, 1);
@@ -454,6 +462,92 @@ void main() {
       container.read(windowSettingProvider),
       const WindowProps(width: 1200, height: 900, left: 80, top: 64),
     );
+  });
+
+  group('HiddenWindowFocusGuard', () {
+    late ValueNotifier<bool> shown;
+    late FocusNode node;
+
+    setUp(() {
+      shown = ValueNotifier(false);
+      node = FocusNode();
+    });
+
+    tearDown(() {
+      node.dispose();
+      shown.dispose();
+    });
+
+    Future<void> pumpGuard(WidgetTester tester) {
+      return tester.pumpWidget(
+        HiddenWindowFocusGuard(
+          shown: shown,
+          child: Focus(focusNode: node, child: const SizedBox()),
+        ),
+      );
+    }
+
+    testWidgets('a hidden window takes no focus', (tester) async {
+      await pumpGuard(tester);
+
+      node.requestFocus();
+      await tester.pump();
+
+      expect(node.hasFocus, isFalse);
+    });
+
+    testWidgets('hiding the window gives up the focus it held', (tester) async {
+      shown.value = true;
+      await pumpGuard(tester);
+      node.requestFocus();
+      await tester.pump();
+      expect(node.hasFocus, isTrue);
+
+      shown.value = false;
+      await tester.pump();
+
+      expect(node.hasFocus, isFalse);
+    });
+
+    testWidgets('showing the window again gives back the focus it held', (
+      tester,
+    ) async {
+      final other = FocusNode();
+      addTearDown(other.dispose);
+      shown.value = true;
+      await tester.pumpWidget(
+        HiddenWindowFocusGuard(
+          shown: shown,
+          child: Column(
+            children: [
+              Focus(focusNode: other, child: const SizedBox()),
+              Focus(focusNode: node, child: const SizedBox()),
+            ],
+          ),
+        ),
+      );
+      node.requestFocus();
+      await tester.pump();
+
+      shown.value = false;
+      await tester.pump();
+      expect(node.hasFocus, isFalse);
+      shown.value = true;
+      await tester.pump();
+
+      expect(node.hasFocus, isTrue);
+    });
+
+    testWidgets('a shown window takes focus again', (tester) async {
+      await pumpGuard(tester);
+      shown.value = true;
+      await tester.pump();
+
+      node.requestFocus();
+      await tester.pump();
+
+      expect(node.hasFocus, isTrue);
+    });
   });
 
   group('WindowHeaderContainer', () {
@@ -588,15 +682,8 @@ void main() {
   });
 
   group('WindowCaptionController', () {
-    Future<void> emitWindowEvent(String name) async {
-      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .handlePlatformMessage(
-            _windowChannel.name,
-            _windowChannel.codec.encodeMethodCall(
-              MethodCall('onEvent', {'name': name}),
-            ),
-            (_) {},
-          );
+    Future<void> emitWindowEvent(WindowEvent event) async {
+      fakeWindow.emit(event);
     }
 
     Future<WindowCaptionController> pumpController(WidgetTester tester) async {
@@ -625,19 +712,19 @@ void main() {
       tester,
     ) async {
       final caption = await pumpController(tester);
-      windowCalls.clear();
+      fakeWindow.calls.clear();
 
       await caption.toggleMaximized();
       await tester.pump();
 
-      expect(methodsOf(windowCalls), [
+      expect(methodsOf(fakeWindow.calls), [
         'isFullScreen',
         'isMaximized',
         'maximize',
       ]);
       expect(caption.value.isMaximized, isFalse);
 
-      await emitWindowEvent('maximize');
+      await emitWindowEvent(WindowEvent.maximize);
 
       expect(caption.value.isMaximized, isTrue);
     });
@@ -645,12 +732,12 @@ void main() {
     testWidgets('a maximized window is asked to restore', (tester) async {
       isMaximized = true;
       final caption = await pumpController(tester);
-      windowCalls.clear();
+      fakeWindow.calls.clear();
 
       await caption.toggleMaximized();
-      await emitWindowEvent('unmaximize');
+      await emitWindowEvent(WindowEvent.unmaximize);
 
-      expect(methodsOf(windowCalls), contains('unmaximize'));
+      expect(methodsOf(fakeWindow.calls), contains('unmaximize'));
       expect(caption.value.isMaximized, isFalse);
     });
 
@@ -660,18 +747,18 @@ void main() {
       isFullScreen = true;
       isMaximized = true;
       final caption = await pumpController(tester);
-      windowCalls.clear();
+      fakeWindow.calls.clear();
 
       await caption.toggleMaximized();
 
-      expect(methodsOf(windowCalls), isNot(contains('maximize')));
-      expect(methodsOf(windowCalls), isNot(contains('unmaximize')));
-      final leave = windowCalls.singleWhere(
+      expect(methodsOf(fakeWindow.calls), isNot(contains('maximize')));
+      expect(methodsOf(fakeWindow.calls), isNot(contains('unmaximize')));
+      final leave = fakeWindow.calls.singleWhere(
         (call) => call.method == 'setFullScreen',
       );
       expect(leave.arguments, {'value': false});
 
-      await emitWindowEvent('leave-full-screen');
+      await emitWindowEvent(WindowEvent.leaveFullScreen);
 
       expect(
         caption.value,
@@ -684,14 +771,14 @@ void main() {
     ) async {
       final caption = await pumpController(tester);
 
-      await emitWindowEvent('maximize');
+      await emitWindowEvent(WindowEvent.maximize);
       expect(caption.value.isMaximized, isTrue);
 
-      await emitWindowEvent('enter-full-screen');
+      await emitWindowEvent(WindowEvent.enterFullScreen);
       expect(caption.value.isFullScreen, isTrue);
 
-      await emitWindowEvent('leave-full-screen');
-      await emitWindowEvent('unmaximize');
+      await emitWindowEvent(WindowEvent.leaveFullScreen);
+      await emitWindowEvent(WindowEvent.unmaximize);
       expect(caption.value, const WindowCaptionState());
     });
 

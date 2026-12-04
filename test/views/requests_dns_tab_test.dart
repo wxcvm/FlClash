@@ -3,7 +3,6 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/connection/requests.dart';
-import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -65,10 +64,7 @@ void main() {
         container: container,
         child: TestApp(
           locale: const Locale('en'),
-          child: RequestsView(
-            initialFeed: RequestFeed.live,
-            connectionsReader: () async => const [],
-          ),
+          child: RequestsView(connectionsReader: () async => const []),
         ),
       ),
     );
@@ -77,10 +73,7 @@ void main() {
   }
 
   Future<void> openDns(WidgetTester tester) async {
-    final bar = find.byType(AppBar);
-    await tester.tap(find.descendant(of: bar, matching: find.text('Running')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('DNS queries').last);
+    await tester.tap(find.text('DNS'));
     await tester.pumpAndSettle();
   }
 
@@ -89,7 +82,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   }
 
-  testWidgets('Requests menu opens the DNS query feed', (tester) async {
+  testWidgets('the DNS segment opens the query feed', (tester) async {
     seedDnsQuery();
     await pumpRequests(tester);
     await openDns(tester);

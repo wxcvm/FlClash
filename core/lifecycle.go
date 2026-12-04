@@ -65,6 +65,7 @@ func handleStopListener() {
 	handleCloseConnections()
 	finishEgress()
 	resetNetworkResolver()
+	bumpRouteEpoch()
 }
 
 func updateListeners(cfg *config.Config) {

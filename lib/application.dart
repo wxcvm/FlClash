@@ -1,10 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:fl_clash/bootstrap.dart';
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/common/system_dns.dart';
 import 'package:fl_clash/common/window.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
@@ -14,18 +12,17 @@ import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
-import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:rust_api/rust_api.dart' show NetworkState;
 
 import 'pages/pages.dart';
 
 Widget buildManagerStack({
   required bool isDesktop,
-  required Future<void> Function(List<ConnectivityResult> results)
-  onConnectivityChanged,
+  required Future<void> Function(NetworkState state) onConnectivityChanged,
   Stream<ProcessSignal>? terminateSignals,
   required Widget child,
 }) {
@@ -53,45 +50,16 @@ Widget buildManagerStack({
   );
 }
 
-// Ignore VPN-only interface events, but never discard a physical disconnect
-// or reconnect just because the VPN adapter changed in the same event.
 bool shouldRefreshAfterConnectivityChange(
-  List<ConnectivityResult>? previous,
-  List<ConnectivityResult> current,
+  NetworkState? previous,
+  NetworkState current,
 ) {
-  final hasVpn = current.contains(ConnectivityResult.vpn);
-  if (previous == null) {
-    return !hasVpn;
-  }
-  final hadVpn = previous.contains(ConnectivityResult.vpn);
-  if (hadVpn == hasVpn) {
-    // A reconnect can report the same transport type (e.g. Wi-Fi).
-    return true;
-  }
-  final before = previous
-      .where((type) => type != ConnectivityResult.vpn)
-      .toSet();
-  final after = current.where((type) => type != ConnectivityResult.vpn).toSet();
-  return !setEquals(before, after);
+  if (previous == null) return !current.vpn;
+  return previous.wifi != current.wifi || previous.vpn == current.vpn;
 }
 
-// An initial snapshot, a VPN-only change, and repeated reports of the same
-// physical transports do not justify closing established connections.
-Set<ConnectivityResult> physicalNetworks(List<ConnectivityResult> results) =>
-    results
-        .where(
-          (type) =>
-              type != ConnectivityResult.none && type != ConnectivityResult.vpn,
-        )
-        .toSet();
-
-bool shouldVerifyWindowsNetwork(
-  List<ConnectivityResult>? previous,
-  List<ConnectivityResult> current,
-) =>
-    previous != null &&
-    physicalNetworks(current).isNotEmpty &&
-    shouldRefreshAfterConnectivityChange(previous, current);
+bool shouldVerifyWindowsNetwork(NetworkState? previous, NetworkState current) =>
+    previous != null && shouldRefreshAfterConnectivityChange(previous, current);
 
 class Application extends ConsumerStatefulWidget {
   const Application({super.key});
@@ -102,7 +70,7 @@ class Application extends ConsumerStatefulWidget {
 
 class ApplicationState extends ConsumerState<Application> {
   Timer? _autoUpdateProfilesTaskTimer;
-  List<ConnectivityResult>? _previousConnectivityResults;
+  NetworkState? _previousNetworkState;
   int _desktopNetworkRevision = 0;
   // Windows can only watch SIGINT and SIGHUP.
   final _terminateSignals = system.isDesktop && !system.isWindows
@@ -168,30 +136,26 @@ class ApplicationState extends ConsumerState<Application> {
     });
   }
 
-  Future<void> _handleConnectivityChanged(
-    List<ConnectivityResult> results,
-  ) async {
-    commonPrint.log('connectivityChanged ${results.toString()}');
-    final dnsSync = systemDnsCoordinator?.resync() ?? Future<void>.value();
-    unawaited(dnsSync);
+  Future<void> _handleConnectivityChanged(NetworkState state) async {
+    commonPrint.log(
+      'connectivityChanged wifi: ${state.wifi} vpn: ${state.vpn}',
+    );
     unawaited(ref.read(systemActionProvider.notifier).updateLocalIp());
-    final previous = _previousConnectivityResults;
-    final changed = shouldRefreshAfterConnectivityChange(previous, results);
-    _previousConnectivityResults = List.of(results);
-    if (changed) {
+    final previous = _previousNetworkState;
+    _previousNetworkState = state;
+    if (shouldRefreshAfterConnectivityChange(previous, state)) {
       ref.read(routeTrackerProvider.notifier).bumpHostEpoch();
       ref
           .read(proxiesActionProvider.notifier)
-          .onAutoSpeedNetworkChange(physicalNetworks(results).isNotEmpty);
+          .onAutoSpeedNetworkChange(state.wifi ? true : null);
       // Android's NetworkObserver tells the Core about a new network itself.
       if (system.isDesktop) {
         final verify =
-            system.isWindows && shouldVerifyWindowsNetwork(previous, results);
+            system.isWindows && shouldVerifyWindowsNetwork(previous, state);
         final revision = ++_desktopNetworkRevision;
         debouncer.call(
           FunctionTag.networkChange,
           () async {
-            await dnsSync;
             if (!mounted || revision != _desktopNetworkRevision) return;
             final core = ref.read(coreActionProvider.notifier);
             if (verify) {
@@ -217,12 +181,12 @@ class ApplicationState extends ConsumerState<Application> {
         );
         final themeProps = ref.watch(themeSettingProvider);
         final textScale = themeProps.textScale;
-        return PrismApp(
+        final prismApp = PrismApp(
           debugShowCheckedModeBanner: false,
           navigatorKey: globalState.navigatorKey,
           onNavigationNotification: (_) => true,
           localizationsDelegates: const [
-            AppLocalizations.delegate,
+            appLocalizationsDelegate,
             AppUiLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
             GlobalMaterialLocalizations.delegate,
@@ -237,7 +201,7 @@ class ApplicationState extends ConsumerState<Application> {
           },
           title: appName,
           locale: getLocaleForString(locale),
-          supportedLocales: AppLocalizations.delegate.supportedLocales,
+          supportedLocales: AppLocalizations.supportedLocales,
           themeMode: themeProps.themeMode,
           theme: watchAppTheme(ref, Brightness.light),
           darkTheme: watchAppTheme(ref, Brightness.dark),
@@ -259,6 +223,13 @@ class ApplicationState extends ConsumerState<Application> {
             builder: (_) => KeyboardInsetHold(child: child!),
           ),
         );
+        final desktopWindow = window;
+        return desktopWindow == null
+            ? prismApp
+            : HiddenWindowFocusGuard(
+                shown: desktopWindow.shown,
+                child: prismApp,
+              );
       },
       child: const HomePage(),
     );

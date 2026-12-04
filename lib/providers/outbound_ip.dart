@@ -22,6 +22,9 @@ class OutboundIpProbe extends _$OutboundIpProbe
   RoutedProbeState<String, IpInfo> build() => buildProbe();
 
   @override
+  bool probeConfirmsFailure(String target) => target == routedOutbound;
+
+  @override
   Future<Map<String, ProbeAnswer<IpInfo>>> probe(
     String target,
     RouteState route,
@@ -41,6 +44,7 @@ class OutboundIpProbe extends _$OutboundIpProbe
         coreEpoch: result.coreEpoch,
         routeVersion: result.routeVersion,
         hits: result.hits,
+        timedOut: result.error == probeErrorTimeout,
       ),
       // A node leaves through the same address whatever it is asked for.
       if (value != null && exit != null && exit != target)

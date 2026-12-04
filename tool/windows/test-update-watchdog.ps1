@@ -17,6 +17,42 @@ function Assert-Throws([scriptblock]$Action) {
     if (!$thrown) { throw 'Expected rejection' }
 }
 
+$statusFixture = Join-Path $fixture 'status-race'
+New-Item -ItemType Directory -Path $statusFixture -Force | Out-Null
+$statusFile = Join-Path $statusFixture 'status.json'
+$lockSignal = Join-Path $statusFixture 'locked'
+$releaseSignal = Join-Path $statusFixture 'release'
+[IO.File]::WriteAllText($statusFile,'{"state":"ready"}')
+$locker = Start-Job -ArgumentList $statusFile,$lockSignal,$releaseSignal -ScriptBlock {
+    param($Status,$Locked,$Release)
+    $stream = [IO.File]::Open($Status,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+    try {
+        [IO.File]::WriteAllText($Locked,'ready')
+        $until = [DateTime]::UtcNow.AddSeconds(5)
+        while (!(Test-Path -LiteralPath $Release) -and [DateTime]::UtcNow -lt $until) {
+            Start-Sleep -Milliseconds 15
+        }
+        Start-Sleep -Milliseconds 350
+    } finally { $stream.Dispose() }
+}
+try {
+    $until = [DateTime]::UtcNow.AddSeconds(10)
+    while (!(Test-Path -LiteralPath $lockSignal) -and [DateTime]::UtcNow -lt $until) {
+        Start-Sleep -Milliseconds 50
+    }
+    if (!(Test-Path -LiteralPath $lockSignal)) { throw 'Status reader did not acquire its sharing lock' }
+    [IO.File]::WriteAllText($releaseSignal,'go')
+    & {
+        function Invoke-UpdateUser([scriptblock]$Action) { & $Action }
+        Write-UpdateStatus $statusFixture 'committed'
+    }
+    Assert-Equal ([IO.File]::ReadAllText($statusFile) | ConvertFrom-Json).state 'committed'
+    Assert-Equal (Test-Path -LiteralPath (Join-Path $statusFixture 'status.tmp')) $false
+    Write-Output 'PASS transient Windows sharing lock during atomic status publication'
+} finally {
+    Remove-Job -Job $locker -Force
+}
+
 $source = @'
 using System;
 using System.IO;

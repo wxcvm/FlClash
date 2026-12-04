@@ -130,7 +130,7 @@ void main() {
     });
   });
 
-  test('rule search uses the canonical profile rule type', () {
+  test('a rule is found by its type as a profile writes it', () {
     final rule = Rule.parse('DOMAIN-KEYWORD,ads,REJECT');
 
     expect(rule.searchFields, contains('DOMAIN-KEYWORD'));

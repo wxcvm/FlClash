@@ -16,10 +16,11 @@ void main() {
     final launch = CodexProxyLauncher(
       isElevated: () => false,
       localAppData: () => r'C:\Users\demo\AppData\Local',
+      roamingAppData: () => r'C:\Users\demo\AppData\Roaming',
       fileExists: (_) async => true,
       appRunning: () async => false,
       portListening: (port) async => port == 17890,
-      start: (_, args, _) async => started.add(args.first),
+      start: (_, args, _) async => started.addAll(args),
     );
     await tester.pumpWidget(
       TestApp(
@@ -46,7 +47,11 @@ void main() {
     await tester.tap(find.text('Start Codex through proxy'));
     await tester.pumpAndSettle();
 
-    expect(started, ['--proxy-server=http://127.0.0.1:17890']);
+    expect(started, [
+      '--proxy-server=http://127.0.0.1:17890',
+      '--proxy-bypass-list=localhost;127.0.0.1;[::1]',
+      r'--user-data-dir=C:\Users\demo\AppData\Roaming\Codex\web\Codex',
+    ]);
     expect(tester.takeException(), isNull);
   });
 }

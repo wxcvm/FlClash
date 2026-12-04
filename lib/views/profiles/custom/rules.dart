@@ -28,8 +28,8 @@ class _CustomRulesViewState extends ConsumerState<CustomRulesView> {
   }
 
   void _handleQuickActions() {
-    showSheet<void>(
-      context: context,
+    showNestedSheet<void>(
+      context,
       builder: (_) => RulePresetSheet(
         onAdd: ref.read(profileRulesProvider(_profileId).notifier).putAll,
       ),
@@ -536,7 +536,7 @@ class _AddOrEditRuleViewState extends ConsumerState<_AddOrEditRuleView> {
       confirmationAction: customSaveAction(context, onPressed: _handleSave),
       body: ListView(
         shrinkWrap: true,
-        padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
+        padding: context.listInsets.page().copyWith(
           bottom: 20 + context.bottomInset,
           top: context.sectionsTopPadding,
         ),

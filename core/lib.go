@@ -48,11 +48,11 @@ func (th *TunHandler) start(fd int, stack, address, dns, options string) bool {
 	th.mu.Lock()
 	th.initHook()
 	th.mu.Unlock()
+	socketProtection.activate(th.callbacks.Protect)
 
-	// t.Start runs outside th.mu on purpose. Android has already established
-	// its VPN routes, so sockets opened during Start must be protected too.
-	// The callbacks are installed before the listener; do not hold th.mu
-	// while Start can call the socket hook on this goroutine.
+	// t.Start runs outside th.mu on purpose: a socket opened anywhere inside
+	// Start reaches the hooks on this very goroutine, and the owner lookup's
+	// RLock would deadlock against a write lock held here.
 	tunListener := t.Start(fd, stack, address, dns, options)
 
 	th.mu.Lock()
@@ -74,21 +74,12 @@ func (th *TunHandler) close() {
 
 func (th *TunHandler) clear() {
 	th.removeHook()
+	socketProtection.deactivate()
 	if th.listener != nil {
 		_ = th.listener.Close()
 	}
 	th.callbacks = nil
 	th.listener = nil
-}
-
-// An active VPN must not let an unprotected outbound socket re-enter TUN.
-// The callback is valid before the listener is published, since Android
-// establishes the VPN before transferring its descriptor to the core.
-func (th *TunHandler) handleProtect(fd int) bool {
-	th.mu.RLock()
-	defer th.mu.RUnlock()
-
-	return th.callbacks != nil && th.callbacks.Protect(fd)
 }
 
 func (th *TunHandler) handleResolveProcess(source, target net.Addr) (int, string) {
@@ -120,20 +111,23 @@ func (th *TunHandler) handleResolveProcess(source, target net.Addr) (int, string
 var (
 	installHooksOnce sync.Once
 	activeTunHandler atomic.Pointer[TunHandler]
+	socketProtection = newSocketProtector()
 )
+
+// Set from load on, so no socket escapes it; mihomo then ignores
+// interface-name, routing-mark and tfo, as it always has under CMFA.
+// Before activation, existing sockets are protected on the first VPN start.
+func init() {
+	dialer.DefaultSocketHook = func(network, address string, conn syscall.RawConn) error {
+		if platform.ShouldBlockConnection() {
+			return errBlocked
+		}
+		return socketProtection.guardNew(conn)
+	}
+}
 
 func installHooks() {
 	installHooksOnce.Do(func() {
-		dialer.DefaultSocketHook = func(network, address string, conn syscall.RawConn) error {
-			if platform.ShouldBlockConnection() {
-				return errBlocked
-			}
-			th := activeTunHandler.Load()
-			if th == nil {
-				return nil
-			}
-			return protectOutboundSocket(conn.Control, th.handleProtect)
-		}
 		process.DefaultPackageNameResolver = func(metadata *constant.Metadata) (string, error) {
 			th := activeTunHandler.Load()
 			if th == nil {

@@ -6,6 +6,8 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/release_asset.dart';
+import 'package:fl_clash/common/release_version.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/state.dart';
@@ -13,6 +15,9 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' show join;
 
 class Request {
+  static const _releasesPerPage = 100;
+  static const _releasePages = 5;
+
   late final Dio dio;
   late final Dio _clashDio;
 
@@ -146,19 +151,130 @@ class Request {
     UpdateChannel channel = UpdateChannel.stable,
   ]) async {
     try {
-      final release = await latestRelease(channel);
-      final remoteVersion = release['tag_name'] as String;
-      final version = globalState.packageInfo.version;
-      final hasUpdate = isNewerReleaseForChannel(
-        remoteVersion,
-        installedVersion: version,
-        installedPreviewTag: previewTag,
-        channel: channel,
+      final release = await newestRelease(channel);
+      final remote = ReleaseVersion.tryParse(release['tag_name'] as String);
+      final installed = installedReleaseVersion(
+        globalState.packageInfo.version,
       );
-      return hasUpdate ? release : null;
+      return remote != null && remote > installed ? release : null;
     } catch (error) {
       throw ReleaseUpdateStageException(ReleaseUpdateStage.metadata, error);
     }
+  }
+
+  Future<Map<String, dynamic>> newestRelease(UpdateChannel channel) {
+    return switch (channel) {
+      UpdateChannel.stable => latestRelease(),
+      UpdateChannel.pre => newestOfAllReleases(),
+    };
+  }
+
+  /// `releases/latest` never names a prerelease, so this reads the list. The
+  /// feed answers without the hourly API quota but carries no release body,
+  /// and holds only GitHub's ten newest entries, so each can be probed.
+  Future<Map<String, dynamic>> newestOfAllReleases() async {
+    try {
+      for (var page = 1; page <= _releasePages; page++) {
+        final response = await releaseDio.get<List<dynamic>>(
+          'https://api.github.com/repos/$repository/releases',
+          queryParameters: {'per_page': _releasesPerPage, 'page': page},
+          options: Options(responseType: ResponseType.json),
+        );
+        final listed = response.data!;
+        final releases = {
+          for (final release in listed)
+            if (release case {'draft': false, 'tag_name': final String tag})
+              tag: release as Map<String, dynamic>,
+        };
+        for (final tag in _candidates(releases.keys)) {
+          if (releases[tag] case {
+            'assets': final List<dynamic> assets,
+          } when _namesChecksums(assets, tag)) {
+            return await _decorateReleaseAsset(releases[tag]!);
+          }
+        }
+        if (listed.length < _releasesPerPage) {
+          break;
+        }
+      }
+    } on DioException catch (error) {
+      final status = error.response?.statusCode;
+      if (status != 403 && status != 429) rethrow;
+      commonPrint.log(
+        'release list API failed: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
+    }
+    final response = await releaseDio.get<String>(
+      'https://github.com/$repository/releases.atom',
+      options: Options(responseType: ResponseType.plain),
+    );
+    for (final tag in _candidates(releaseTagsOfFeed(response.data ?? ''))) {
+      if (await _hasChecksums(tag)) {
+        return _decorateReleaseAsset({'tag_name': tag});
+      }
+    }
+    return latestRelease(UpdateChannel.pre);
+  }
+
+  Iterable<String> _candidates(Iterable<String> tags) =>
+      releaseTagsNewestFirst(tags, appReleaseLine).where(namesReleaseFiles);
+
+  Set<String> _checksumNames(String tag) => {
+    if (namesReleaseFiles(tag)) updateChecksumsName(tag),
+    legacyReleaseChecksumsName,
+  };
+
+  bool _namesChecksums(List<dynamic> assets, String tag) =>
+      _checksumNames(tag).any((name) => _containsReleaseAsset(assets, name));
+
+  Future<bool> _hasChecksums(String tag) async {
+    for (final name in _checksumNames(tag)) {
+      if (await _hasReleaseAsset(tag, name)) return true;
+    }
+    return false;
+  }
+
+  Future<Response<String>> _releaseSums(
+    String tag, {
+    CancelToken? cancelToken,
+  }) async {
+    DioException? missing;
+    for (final name in _checksumNames(tag)) {
+      try {
+        return await releaseDio.getUri<String>(
+          releaseAssetUri(tag, name),
+          options: Options(responseType: ResponseType.plain),
+          cancelToken: cancelToken,
+        );
+      } on DioException catch (error) {
+        if (error.response?.statusCode != HttpStatus.notFound) rethrow;
+        missing = error;
+      }
+    }
+    throw missing!;
+  }
+
+  Future<Map<String, dynamic>> _decorateReleaseAsset(
+    Map<String, dynamic> release,
+  ) async {
+    final asset = selfUpdateAsset;
+    final tag = release['tag_name'] as String;
+    if (asset == null) return release;
+    if (namesReleaseFiles(tag)) {
+      try {
+        final sums = (await _releaseSums(tag)).data ?? '';
+        for (final name in updateAssetNames(tag, asset)) {
+          if (installableReleaseChecksum(sums, name) != null &&
+              await _hasReleaseAsset(tag, name)) {
+            return {...release, 'asset_available': true, 'asset_name': name};
+          }
+        }
+      } on DioException catch (error) {
+        if (error.response?.statusCode != HttpStatus.notFound) rethrow;
+      }
+    }
+    return {...release, 'asset_available': false};
   }
 
   /// The release page redirect still answers once the hourly API quota is spent.
@@ -168,7 +284,10 @@ class Request {
     if (channel == UpdateChannel.pre) {
       final stable = await _latestStableRelease();
       try {
-        final preview = await latestPreviewRelease(selfUpdateSuffix);
+        final asset = selfUpdateAsset;
+        final preview = await latestPreviewRelease(
+          asset == null ? null : legacyUpdateAssetSuffix(asset),
+        );
         final stableTag = stable['tag_name'] as String;
         final previewTag = preview['tag_name'] as String;
         return compareReleaseTags(stableTag, previewTag) >= 0
@@ -187,15 +306,7 @@ class Request {
         'https://api.github.com/repos/$repository/releases/latest',
         options: Options(responseType: ResponseType.json),
       );
-      final release = response.data!;
-      final suffix = selfUpdateSuffix;
-      if (suffix == null) {
-        return release;
-      }
-      final tag = release['tag_name'] as String;
-      final assetAvailable =
-          await _hasVerifiedReleaseAsset(tag, suffix) ?? false;
-      return {...release, 'asset_available': assetAvailable};
+      return await _decorateReleaseAsset(response.data!);
     } on DioException catch (error) {
       final status = error.response?.statusCode;
       if (status != 403 && status != 429) rethrow;
@@ -217,15 +328,7 @@ class Request {
     if (tagIndex == 0 || tagIndex >= segments.length) {
       throw FormatException('No release tag in the redirect', location);
     }
-    final tag = segments[tagIndex];
-    final suffix = selfUpdateSuffix;
-    if (suffix == null) {
-      return {'tag_name': tag};
-    }
-    return {
-      'tag_name': tag,
-      'asset_available': await _hasVerifiedReleaseAsset(tag, suffix),
-    };
+    return _decorateReleaseAsset({'tag_name': segments[tagIndex]});
   }
 
   static const _previewReleasePageSize = 30;
@@ -251,7 +354,7 @@ class Request {
               tag is! String ||
               !isPreviewReleaseTag(tag) ||
               assets is! List ||
-              !_containsReleaseAsset(assets, releaseChecksumsName)) {
+              !_namesChecksums(assets, tag)) {
             continue;
           }
           if (latest == null ||
@@ -318,17 +421,18 @@ class Request {
       if (platformSuffix == null) {
         return {'tag_name': tag};
       }
-      final name = releaseAssetName(tag, platformSuffix);
+      final name = legacyUpdateAssetName(tag, platformSuffix);
       try {
-        final sums = await releaseDio.getUri<String>(
-          releaseAssetUri(tag, releaseChecksumsName),
-          options: Options(responseType: ResponseType.plain),
-        );
+        final sums = await _releaseSums(tag);
         if (installableReleaseChecksum(sums.data ?? '', name) == null) {
           continue;
         }
         final assetAvailable = await _hasReleaseAsset(tag, name);
-        return {'tag_name': tag, 'asset_available': assetAvailable};
+        return {
+          'tag_name': tag,
+          'asset_available': assetAvailable,
+          'asset_name': name,
+        };
       } on DioException catch (error) {
         if (error.response?.statusCode != 404) rethrow;
       }
@@ -370,10 +474,7 @@ class Request {
 
   Future<bool> _hasReleaseChecksums(String tag) async {
     try {
-      final sums = await releaseDio.getUri<String>(
-        releaseAssetUri(tag, releaseChecksumsName),
-        options: Options(responseType: ResponseType.plain),
-      );
+      final sums = await _releaseSums(tag);
       return (sums.data ?? '').trim().isNotEmpty;
     } on DioException catch (error) {
       if (error.response?.statusCode == 404) {
@@ -395,7 +496,11 @@ class Request {
     if (assetAvailable == null) {
       return null;
     }
-    return {...release, 'asset_available': assetAvailable};
+    return {
+      ...release,
+      'asset_available': assetAvailable,
+      'asset_name': legacyUpdateAssetName(tag, platformSuffix),
+    };
   }
 
   bool _containsReleaseAsset(List<dynamic> assets, String name) {
@@ -406,12 +511,9 @@ class Request {
     String tag,
     String platformSuffix,
   ) async {
-    final name = releaseAssetName(tag, platformSuffix);
+    final name = legacyUpdateAssetName(tag, platformSuffix);
     try {
-      final sums = await releaseDio.getUri<String>(
-        releaseAssetUri(tag, releaseChecksumsName),
-        options: Options(responseType: ResponseType.plain),
-      );
+      final sums = await _releaseSums(tag);
       if (installableReleaseChecksum(sums.data ?? '', name) == null) {
         return null;
       }
@@ -451,40 +553,43 @@ class Request {
   }) async {
     final Response<String> sums;
     try {
-      sums = await releaseDio.getUri<String>(
-        releaseAssetUri(tag, releaseChecksumsName),
-        options: Options(responseType: ResponseType.plain),
-        cancelToken: cancelToken,
-      );
+      sums = await _releaseSums(tag, cancelToken: cancelToken);
     } on DioException catch (error) {
       if (CancelToken.isCancel(error)) rethrow;
+      if (error.response?.statusCode == HttpStatus.notFound) {
+        throw ReleaseFileMissingException(name);
+      }
       throw ReleaseUpdateStageException(ReleaseUpdateStage.checksum, error);
     } catch (error) {
       throw ReleaseUpdateStageException(ReleaseUpdateStage.checksum, error);
     }
     final expected = installableReleaseChecksum(sums.data ?? '', name);
     if (expected == null) {
-      throw ReleaseNotVerifiedException(name);
+      throw ReleaseFileMissingException(name);
     }
     final path = join(directory, name);
     final uri = releaseAssetUri(tag, name);
     try {
-      if (app case final android?) {
-        await android.downloadFile(
-          uri,
-          path,
-          title: name,
-          onReceiveProgress: onReceiveProgress ?? (_, _) {},
-          cancelToken: cancelToken ?? CancelToken(),
-        );
-      } else {
-        await releaseDio.downloadUri(
-          uri,
-          path,
-          onReceiveProgress: onReceiveProgress,
-          cancelToken: cancelToken,
-        );
-      }
+      await _releaseFile(name, () async {
+        if (app case final android?) {
+          await android.downloadFile(
+            uri,
+            path,
+            title: name,
+            onReceiveProgress: onReceiveProgress ?? (_, _) {},
+            cancelToken: cancelToken ?? CancelToken(),
+          );
+        } else {
+          await releaseDio.downloadUri(
+            uri,
+            path,
+            onReceiveProgress: onReceiveProgress,
+            cancelToken: cancelToken,
+          );
+        }
+      });
+    } on ReleaseFileMissingException {
+      rethrow;
     } on DioException catch (error) {
       if (CancelToken.isCancel(error)) rethrow;
       throw ReleaseUpdateStageException(ReleaseUpdateStage.package, error);
@@ -498,7 +603,37 @@ class Request {
   }
 }
 
+// DownloadManager reports an HTTP failure by its status code.
+Future<T> _releaseFile<T>(String name, Future<T> Function() fetch) async {
+  try {
+    return await fetch();
+  } on DioException catch (error) {
+    if (error.response?.statusCode == HttpStatus.notFound) {
+      throw ReleaseFileMissingException(name);
+    }
+    rethrow;
+  } on SystemDownloadException catch (error) {
+    if (error.reason == HttpStatus.notFound) {
+      throw ReleaseFileMissingException(name);
+    }
+    rethrow;
+  }
+}
+
 final request = Request();
+
+final _feedLink = RegExp(r'<link\b[^>]*\bhref="([^"]+)"');
+
+@visibleForTesting
+Iterable<String> releaseTagsOfFeed(String feed) sync* {
+  for (final match in _feedLink.allMatches(feed)) {
+    final segments = Uri.tryParse(match[1]!)?.pathSegments ?? const [];
+    final tagIndex = segments.indexOf('tag') + 1;
+    if (tagIndex > 0 && tagIndex < segments.length) {
+      yield segments[tagIndex];
+    }
+  }
+}
 
 /// Some subscription servers send a gzip or zlib body without saying so in
 /// Content-Encoding, which is the only signal dart:io decompresses on.

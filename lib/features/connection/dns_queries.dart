@@ -1,172 +1,214 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'connection_filters.dart';
 import 'dns_query_detail.dart';
+import 'record_feed.dart';
 
-/// The DNS events already collected by Core, presented beside recent and live
-/// connections without changing the fork's existing request feeds.
-class DnsQueriesFeed extends ConsumerStatefulWidget {
-  final String query;
-  final RecordFilterController<DnsQuery> filters;
-  final ScrollController? scrollController;
+enum DnsStatus { all, failed, cached }
 
-  const DnsQueriesFeed({
-    super.key,
-    required this.query,
-    required this.filters,
-    this.scrollController,
-  });
+extension DnsStatusExt on DnsStatus {
+  bool holds(DnsQuery dnsQuery) => switch (this) {
+    DnsStatus.all => true,
+    DnsStatus.failed => dnsQuery.isFailed,
+    DnsStatus.cached => dnsQuery.cached,
+  };
 
-  @override
-  ConsumerState<DnsQueriesFeed> createState() => _DnsQueriesFeedState();
+  String get label => switch (this) {
+    DnsStatus.all => currentAppLocalizations.connectionsAll,
+    DnsStatus.failed => currentAppLocalizations.connectionsFailed,
+    DnsStatus.cached => currentAppLocalizations.cache,
+  };
+
+  String emptyLabel(AppLocalizations appLocalizations) => switch (this) {
+    DnsStatus.all => appLocalizations.nullTip(appLocalizations.dnsQueries),
+    DnsStatus.failed => appLocalizations.noFailedDnsQueries,
+    DnsStatus.cached => appLocalizations.noCachedDnsQueries,
+  };
 }
 
-class _DnsQueriesFeedState extends ConsumerState<DnsQueriesFeed> {
-  late final ScrollController _scrollController =
-      widget.scrollController ?? sheetScrollController(context);
+/// Holds the shown queries still, but for the oldest, while not following.
+class DnsQueryFeed extends RecordFeed<DnsQuery> {
+  DnsQueryFeed() : super((dnsQuery) => dnsQuery.searchFields);
 
-  @override
-  void initState() {
-    super.initState();
-    if (widget.scrollController != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _scrollController.hasClients) {
-          _scrollController.jumpTo(0);
-        }
-      });
+  List<DnsQuery>? _waiting;
+
+  void offer(List<DnsQuery> dnsQueries) {
+    if (holdsNew) {
+      _waiting = dnsQueries;
+      return;
     }
+    _waiting = null;
+    items = following
+        ? dnsQueries
+        : retainTrimmedHead(items, dnsQueries, pausedMaxDnsQueriesLength);
   }
 
   @override
-  void dispose() {
-    if (widget.scrollController == null) {
-      _scrollController.dispose();
+  void release() {
+    if (_waiting case final waiting?) {
+      offer(waiting);
     }
-    super.dispose();
   }
+}
+
+typedef DnsFilterController = ConditionFilterController<DnsQuery, DnsStatus>;
+
+DnsFilterController dnsFilters() => ConditionFilterController(
+  facets: dnsQueryFacets,
+  statuses: DnsStatus.values,
+  fields: DnsField.values,
+  labelOf: (status) => status.label,
+  statusHolds: (status, item) => status.holds(item),
+  showsText: (count) => currentAppLocalizations.dnsConditionShows(count),
+  valuesInText: (field) => currentAppLocalizations.dnsConditionValuesIn(field),
+  conditionTip: () => currentAppLocalizations.dnsConditionTip,
+  fieldOf: (kind) => switch (kind) {
+    RecordFacetKind.type => DnsField.type,
+    RecordFacetKind.initiator => DnsField.initiator,
+    RecordFacetKind.rcode => DnsField.rcode,
+    _ => null,
+  },
+);
+
+/// The DNS queries in [feed] under the minute they were made in, following
+/// the newest.
+class DnsQueryList extends StatelessWidget {
+  final DnsQueryFeed feed;
+  final DnsFilterController filters;
+  final ScrollController scrollController;
+  final ValueListenable<DnsQuery?> selected;
+  final ValueChanged<DnsQuery> onSelect;
+  final VoidCallback onFollow;
+
+  const DnsQueryList({
+    super.key,
+    required this.feed,
+    required this.filters,
+    required this.scrollController,
+    required this.selected,
+    required this.onSelect,
+    required this.onFollow,
+  });
+
+  void _onlyDomain(String domain) => filters.onlyCondition(
+    RecordCondition(DnsField.domain, domain, match: ConditionMatch.equals),
+  );
 
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
-    final allQueries = ref.watch(dnsQueriesProvider).list;
-    final search = SearchQuery(widget.query);
-    final searched = search.isEmpty
-        ? allQueries
-        : allQueries
-              .whereMatches(search, (query) => query.searchFields)
-              .toList();
-    final filtered = widget.filters.apply(searched);
-    final newestFirst = filtered.reversed.toList(growable: false);
-
-    return NullStatusSwitcher(
-      isEmpty: newestFirst.isEmpty,
-      isSearching: search.isNotEmpty || widget.filters.isFiltering,
-      nullStatus: NullStatus(
-        label: appLocalizations.nullTip(appLocalizations.dnsQueries),
-        illustration: NullStatusIllustration.dns,
-      ),
-      child: FloatingScrollbar(
-        controller: _scrollController,
-        hintBuilder: (fraction) {
-          if (newestFirst.isEmpty) {
-            return '';
-          }
-          final index = (fraction * (newestFirst.length - 1)).round();
-          return newestFirst[index].time.showFull;
-        },
-        child: RecordFeedList<DnsQuery>(
-          controller: _scrollController,
-          padding: EdgeInsets.only(
-            top: context.contentTopPadding,
-            bottom: 16 + context.bottomInset,
+    return ListenableBuilder(
+      listenable: Listenable.merge([feed, filters]),
+      builder: (context, _) {
+        final dnsQueries = filters.apply(feed.shown);
+        return RecordFeedView<DnsQuery>(
+          rows: GroupedMinuteRows(
+            recordMinuteGroups(
+              dnsQueries,
+              (dnsQuery) => dnsQuery.time,
+              DateTime.now(),
+            ),
+            ObjectKey.new,
           ),
-          items: newestFirst,
-          keyOf: ObjectKey.new,
-          gap: recordListGap,
-          estimatedItemExtent: recordListEstimatedExtent,
-          itemBuilder: (query, _, __) => DnsQueryItem(query: query),
-        ),
-      ),
+          isEmpty: dnsQueries.isEmpty,
+          isSearching: feed.isSearching || filters.narrowsPastStatus,
+          nullStatus: NullStatus(
+            label: filters.status.emptyLabel(appLocalizations),
+            illustration: NullStatusIllustration.dns,
+          ),
+          controller: scrollController,
+          timeAt: (fraction) => recordAtFraction(dnsQueries, fraction).time,
+          following: feed.following,
+          onStopFollowing: () => feed.following = false,
+          onFollow: onFollow,
+          onHover: (hovered) => feed.hovered = hovered,
+          itemBuilder: (dnsQuery) => MemoBuilder(
+            inputs: [dnsQuery, selected, onSelect],
+            builder: (_) => RecordSelected(
+              selected: selected,
+              holds: (selected) => identical(selected, dnsQuery),
+              builder: (context, selected) => DnsQueryRow(
+                dnsQuery: dnsQuery,
+                selected: selected,
+                onPressed: () => onSelect(dnsQuery),
+                onOnlyDomain: _onlyDomain,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
-class DnsQueryItem extends StatelessWidget {
-  final DnsQuery query;
+class DnsQueryRow extends StatelessWidget {
+  final DnsQuery dnsQuery;
+  final bool selected;
+  final VoidCallback onPressed;
+  final ValueChanged<String>? onOnlyDomain;
 
-  const DnsQueryItem({super.key, required this.query});
-
-  void _filter(BuildContext context, RecordFacetKind kind, String value) {
-    RecordFilterScope.add(context, RecordFilter(kind, value));
-  }
+  const DnsQueryRow({
+    super.key,
+    required this.dnsQuery,
+    required this.onPressed,
+    this.selected = false,
+    this.onOnlyDomain,
+  });
 
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
-    final styles = RecordTextStyles.of(context);
-    final initiator = query.initiator;
-    final failed = query.isFailed;
-    final outcome = query.error.isNotEmpty
-        ? query.error
-        : failed
-        ? query.rcode
-        : query.summary;
-
-    return RecordListItem(
-      onTap: () => showDnsQueryDetail(context, query),
-      header: RecordHeader(
-        children: [
-          RecordTimestamp(query.time.showFull),
-          RecordLabel(
-            label: query.type.toUpperCase(),
-            onPressed: () => _filter(context, RecordFacetKind.type, query.type),
-          ),
-          if (initiator != null)
-            RecordLabel(
-              label: initiator.label,
-              onPressed: () =>
-                  _filter(context, RecordFacetKind.initiator, initiator.label),
-            ),
-          if (query.cached)
-            RecordLabel(
-              label: appLocalizations.cache,
-              onPressed: () => _filter(
-                context,
-                RecordFacetKind.cache,
-                appLocalizations.cache,
+    final colorScheme = context.colorScheme;
+    final secondary = colorScheme.onSurfaceVariant;
+    final failed = dnsQuery.isFailed;
+    final initiator = dnsQuery.initiator;
+    final row = DecorationListItem(
+      isSelected: selected,
+      leading: LabelWell(label: dnsQuery.type),
+      title: Text(
+        dnsQuery.domain,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTextStyle.subheadline.of(context),
+      ),
+      subtitle: DefaultTextStyle.merge(
+        style: AppTextStyle.caption1
+            .of(context)
+            .toTabular
+            .copyWith(color: secondary),
+        child: RecordLabelLine(
+          underTitle: true,
+          text: failed ? '' : dnsQuery.summary,
+          labels: [
+            if (failed)
+              RecordLabel(
+                label: dnsFailureTitle(appLocalizations, dnsQuery),
+                tone: RecordTone.error,
               ),
-            ),
-          if (query.hasFailureRcode)
-            RecordLabel(
-              label: query.rcode,
-              tone: RecordTone.error,
-              onPressed: () =>
-                  _filter(context, RecordFacetKind.rcode, query.rcode),
-            ),
-        ],
-        trailing: Text('${query.delay} ms', style: styles.secondary.toTabular),
+            if (initiator != null) RecordLabel(label: initiator.label),
+            if (dnsQuery.cached) RecordLabel(label: appLocalizations.cache),
+          ],
+        ),
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 4,
-        children: [
-          Text(query.domain, style: styles.title),
-          if (outcome.isNotEmpty)
-            Text(
-              outcome,
-              style: failed
-                  ? styles.secondary.copyWith(color: context.colorScheme.error)
-                  : styles.secondary,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-        ],
+      trailing: Text(
+        '${dnsQuery.delay} ms',
+        style: AppTextStyle.footnote
+            .of(context)
+            .toTabular
+            .copyWith(color: secondary),
       ),
+      onPressed: onPressed,
+    );
+    return ContextMenuRegion(
+      menuBuilder: (context) =>
+          dnsQueryMenuItems(context, dnsQuery, onOnlyDomain: onOnlyDomain),
+      child: selected ? RecordSelectedRow(child: row) : row,
     );
   }
 }

@@ -54,7 +54,7 @@ internal interface ServiceStateHost {
 
     fun app(): AppGateway?
 
-    fun notifyStopped()
+    fun notifyStopped(failure: StartFailure? = null)
 
     suspend fun quickSetup(initParams: String, setupParams: String): Result<String>
 
@@ -118,6 +118,8 @@ internal object AndroidServiceStateHost : ServiceStateHost {
 
     override fun updateMitm(enabled: Boolean) = ServiceConfig.updateMitm(enabled)
 
+    override fun updateMitm(enabled: Boolean) = ServiceConfig.updateMitm(enabled)
+
     override fun loadSharedState(): SharedState = GlobalState.application.sharedState
 
     override fun isVpnPermissionGranted(): Boolean =
@@ -150,8 +152,8 @@ internal object AndroidServiceStateHost : ServiceStateHost {
         }
     }
 
-    override fun notifyStopped() {
-        flutterEngine?.plugin<ServicePlugin>()?.notifyStopped()
+    override fun notifyStopped(failure: StartFailure?) {
+        flutterEngine?.plugin<ServicePlugin>()?.notifyStopped(failure)
     }
 
     override suspend fun quickSetup(initParams: String, setupParams: String): Result<String> =

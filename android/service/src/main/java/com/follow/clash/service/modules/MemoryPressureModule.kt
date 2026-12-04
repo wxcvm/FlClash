@@ -36,8 +36,8 @@ internal class MemoryPressureModule(
 ) : ServiceModule {
     override fun start() {
         val activityManager = service.getSystemService<ActivityManager>() ?: return
+        val info = ActivityManager.MemoryInfo()
         scope.launch {
-            val info = ActivityManager.MemoryInfo()
             pollWhile(ServiceConfig.mitm) {
                 activityManager.getMemoryInfo(info)
                 MitmPressure.onMemoryInfo(info)

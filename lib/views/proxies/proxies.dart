@@ -103,7 +103,6 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
             final speeds = ref.read(downloadSpeedSortSnapshotProvider);
             showSnapSheet(
               context,
-              initialScrollOffset: 0,
               builder: (_, controller) => NestedPagedSheet(
                 builder: (_) => _NodeQualitySnapshot(
                   controller: controller,

@@ -11,6 +11,13 @@ class CommonAction extends _$CommonAction {
 
   void toggleRunning() {
     final running = !ref.read(isStartProvider);
+    if (running && ref.read(coreStatusProvider) == CoreStatus.disconnected) {
+      ref.read(setupActionProvider.notifier).resumeOnRestart();
+      unawaited(
+        globalState.safeRun(ref.read(coreActionProvider.notifier).restartCore),
+      );
+      return;
+    }
     unawaited(
       globalState.safeRun(
         () => ref
@@ -152,8 +159,8 @@ class CommonAction extends _$CommonAction {
     if (data != null) {
       final context = globalState.navigatorKey.currentContext!;
       final tag = data['tag_name'] as String;
-      final suffix = selfUpdateSuffix;
-      final canInstall = suffix != null && data['asset_available'] != false;
+      final asset = selfUpdateAsset;
+      final canInstall = asset != null && data['asset_available'] != false;
       final res = await dialogs.showMessage(
         title: currentAppLocalizations.discoverNewVersion,
         message: _releaseSpan(context, tag, data['body'] as String?),
@@ -166,7 +173,7 @@ class CommonAction extends _$CommonAction {
         if (!canInstall) {
           _openReleasePage(tag);
         } else {
-          unawaited(_downloadUpdate(tag, releaseAssetName(tag, suffix)));
+          unawaited(_downloadUpdate(tag, _updateAssetName(tag, asset, data)));
         }
       } else if (!isUser && res == false) {
         ref
@@ -183,22 +190,19 @@ class CommonAction extends _$CommonAction {
     }
   }
 
-  void _openReleasePage([String? tag]) {
-    final path = tag == null
-        ? 'https://github.com/$repository/releases'
-        : 'https://github.com/$repository/releases/tag/$tag';
-    unawaited(launchUrl(Uri.parse(path)));
+  void _openReleasePage(String tag) {
+    unawaited(openReleasePage(tag));
   }
 
   /// Downloads the latest release for this build even when it is not newer.
   Future<void> testUpdateDownload() async {
-    final suffix = selfUpdateSuffix;
-    if (suffix == null || ref.read(updateDownloadStateProvider) != null) {
+    final asset = selfUpdateAsset;
+    if (asset == null || ref.read(updateDownloadStateProvider) != null) {
       return;
     }
     final channel = ref.read(appSettingProvider).updateChannel;
     final release = await globalState.loadingRun(
-      () => request.latestRelease(channel),
+      () => request.newestRelease(channel),
       title: currentAppLocalizations.updateDownloadTest,
       tag: LoadingTag.checkUpdate,
     );
@@ -208,7 +212,18 @@ class CommonAction extends _$CommonAction {
       _openReleasePage(tag);
       return;
     }
-    await _downloadUpdate(tag, releaseAssetName(tag, suffix));
+    await _downloadUpdate(tag, _updateAssetName(tag, asset, release));
+  }
+
+  String _updateAssetName(
+    String tag,
+    SelfUpdateAsset asset,
+    Map<String, dynamic> release,
+  ) {
+    final name = release['asset_name'];
+    return name is String && updateAssetNames(tag, asset).contains(name)
+        ? name
+        : updateAssetName(tag, asset);
   }
 
   Future<void> _downloadUpdate(String tag, String name) async {
@@ -240,7 +255,12 @@ class CommonAction extends _$CommonAction {
           );
         },
       );
-      download.value = UpdateReady(tag, verified.path, sha256: verified.sha256);
+      final ready = switch (macosAppUpdate) {
+        final macos? => await macos.stage(verified.path, directory),
+        null => verified.path,
+      };
+      if (cancelToken.cancelError case final cancelled?) throw cancelled;
+      download.value = UpdateReady(tag, ready, sha256: verified.sha256);
       dialogs.showBanner(
         currentAppLocalizations.updateReadyTip,
         level: BannerLevel.success,
@@ -257,11 +277,17 @@ class CommonAction extends _$CommonAction {
       if (error is DioException && CancelToken.isCancel(error)) {
         return;
       }
+      if (error is ReleaseFileMissingException) {
+        _openReleasePage(tag);
+        dialogs.showBanner(currentAppLocalizations.updateFileMissing);
+        return;
+      }
       commonPrint.log(
         'Update download failed: ${compactError(error)}',
         logLevel: LogLevel.warning,
       );
       await _showUpdateFailure(
+        tag,
         userFacingErrorMessage(error, currentAppLocalizations),
       );
     } finally {
@@ -300,7 +326,10 @@ class CommonAction extends _$CommonAction {
         final status = await installer.installPackage(download.path);
         await clearUpdateDownloads();
         if (status != null && packageInstallFailed(status)) {
-          await _showUpdateFailure(currentAppLocalizations.updateInstallFailed);
+          await _showUpdateFailure(
+            download.tag,
+            currentAppLocalizations.updateInstallFailed,
+          );
         }
       } on PlatformException catch (error) {
         commonPrint.log(
@@ -309,12 +338,25 @@ class CommonAction extends _$CommonAction {
         );
         if (ref.mounted) {
           ref.read(updateDownloadStateProvider.notifier).value = download;
-          await _showUpdateFailure(currentAppLocalizations.updateInstallFailed);
+          await _showUpdateFailure(
+            download.tag,
+            currentAppLocalizations.updateInstallFailed,
+          );
         }
       }
       return;
     }
-    if (!system.isWindows || ref.read(safeModeProvider)) return;
+    if (ref.read(safeModeProvider)) return;
+    if (macosAppUpdate case final macos?) {
+      _installingUpdate = true;
+      try {
+        await _installMacosUpdate(macos, download);
+      } finally {
+        _installingUpdate = false;
+      }
+      return;
+    }
+    if (!system.isWindows) return;
     _installingUpdate = true;
     try {
       final checksum = download.sha256;
@@ -378,20 +420,66 @@ class CommonAction extends _$CommonAction {
         'Update staging failed: ${compactError(error)}',
         logLevel: LogLevel.warning,
       );
-      await _showUpdateFailure(currentAppLocalizations.updateInstallFailed);
+      await _showUpdateFailure(
+        download.tag,
+        currentAppLocalizations.updateInstallFailed,
+      );
     } finally {
       _installingUpdate = false;
     }
   }
 
-  Future<void> _showUpdateFailure(String message) async {
+  Future<void> _installMacosUpdate(
+    MacosAppUpdate macos,
+    UpdateReady download,
+  ) async {
+    try {
+      final started = await macos.install(
+        staged: download.path,
+        tag: download.tag,
+        marker: await macosInstallFailurePath,
+      );
+      if (!started) return;
+    } catch (error) {
+      commonPrint.log(
+        'Update install failed: ${compactError(error)}',
+        logLevel: LogLevel.warning,
+      );
+      await _showUpdateFailure(
+        download.tag,
+        currentAppLocalizations.updateInstallFailed,
+      );
+      return;
+    }
+    await ref.read(systemActionProvider.notifier).handleExit();
+  }
+
+  /// Clears what an earlier update left behind and reports a macOS install
+  /// that could not finish after the app quit.
+  Future<void> settleUpdateDownloads() async {
+    final failure = system.isMacOS
+        ? await takeMacosInstallFailure(await macosInstallFailurePath)
+        : null;
+    await clearUpdateDownloads();
+    if (failure == null) return;
+    commonPrint.log(
+      'Update install failed: ${failure.reason}',
+      logLevel: LogLevel.warning,
+    );
+    await _showUpdateFailure(
+      failure.tag,
+      currentAppLocalizations.updateInstallFailed,
+    );
+  }
+
+  Future<void> _showUpdateFailure(String tag, String message) async {
     final res = await dialogs.showMessage(
       title: currentAppLocalizations.updateFailed,
       message: TextSpan(text: message),
       confirmText: currentAppLocalizations.goDownload,
     );
     if (res == true) {
-      _openReleasePage();
+      _openReleasePage(tag);
     }
   }
 }

@@ -8,8 +8,10 @@ import 'package:fl_clash/common/boot_record.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/plugins/app_icon.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
+import 'package:rust_api/rust_api.dart' show NetworkState;
 
 const _platformProbeTimeout = Duration(seconds: 2);
 
@@ -23,12 +25,18 @@ const _downloadPollInterval = Duration(milliseconds: 500);
 bool packageInstallFailed(int status) =>
     status != _packageInstallSucceeded && status != _packageInstallAborted;
 
-class App {
+class App extends AppIconSource {
   static App? _instance;
   late MethodChannel methodChannel;
   Function()? onExit;
   Function()? onPackagesChanged;
   final floatingKeyboard = ValueNotifier(false);
+  late final _networkChanges = StreamController<NetworkState>.broadcast(
+    onListen: () => methodChannel.invokeMethod<bool>('watchNetwork', true),
+    onCancel: () => methodChannel.invokeMethod<bool>('watchNetwork', false),
+  );
+
+  Stream<NetworkState> get networkChanges => _networkChanges.stream;
 
   App._internal() {
     methodChannel = const MethodChannel('$packageName/app');
@@ -42,6 +50,14 @@ class App {
           onPackagesChanged?.call();
         case 'floatingImeChanged':
           floatingKeyboard.value = call.arguments as bool;
+        case 'networkChanged':
+          final state = call.arguments as Map;
+          _networkChanges.add(
+            NetworkState(
+              wifi: state['wifi'] as bool,
+              vpn: state['vpn'] as bool,
+            ),
+          );
         default:
           throw MissingPluginException();
       }
@@ -51,6 +67,16 @@ class App {
   factory App() {
     _instance ??= App._internal();
     return _instance!;
+  }
+
+  Future<({int sdkInt, bool isTelevision})> getDeviceInfo() async {
+    final info = await methodChannel.invokeMapMethod<String, Object?>(
+      'getDeviceInfo',
+    );
+    return (
+      sdkInt: info!['sdkInt'] as int,
+      isTelevision: info['isTelevision'] as bool,
+    );
   }
 
   Future<bool?> moveTaskToBack() async {
@@ -100,53 +126,9 @@ class App {
     return Isolate.run(() => _parsePackageNames(packageNamesString));
   }
 
-  final Map<String, ImageProvider?> _packageIcons = {};
-  final Map<String, Future<ImageProvider?>> _packageIconTasks = {};
-  final TaskPool _packageIconPool = TaskPool(maxConcurrentIconLoads);
-
-  ImageProvider? getCachedPackageIcon(String packageName) {
-    return _packageIcons[packageName];
-  }
-
-  Future<ImageProvider?> getPackageIcon(String packageName) {
-    if (_packageIcons.containsKey(packageName)) {
-      return Future.value(_packageIcons[packageName]);
-    }
-    return _packageIconTasks[packageName] ??= _loadPackageIcon(packageName);
-  }
-
-  Future<ImageProvider?> _loadPackageIcon(String packageName) async {
-    var icon = await _requestPackageIcon(packageName);
-    if (icon == null && packageName.isNotEmpty) {
-      icon = await getPackageIcon('');
-    }
-    _packageIcons[packageName] = icon;
-    unawaited(_packageIconTasks.remove(packageName));
-    return icon;
-  }
-
-  Future<ImageProvider?> _requestPackageIcon(String packageName) async {
-    try {
-      final path = await _packageIconPool.run(
-        () => methodChannel.invokeMethod<String>('getPackageIcon', {
-          'packageName': packageName,
-        }),
-      );
-      if (path == null || path.isEmpty) {
-        return null;
-      }
-      return FileImage(File(path));
-    } catch (error) {
-      commonPrint.log('getPackageIcon error: $error');
-      return null;
-    }
-  }
-
-  @visibleForTesting
-  void clearPackageIconCache() {
-    _packageIcons.clear();
-    _packageIconTasks.clear();
-  }
+  @override
+  Future<String?> loadIconFile(String id) =>
+      methodChannel.invokeMethod<String>('getPackageIcon', {'packageName': id});
 
   Future<bool?> tip(String? message) async {
     return methodChannel.invokeMethod<bool>('tip', {'message': '$message'});

@@ -8,20 +8,25 @@ import sys
 
 root = Path(sys.argv[1]).resolve()
 here = Path(__file__).resolve().parent
-if subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip() != "024245dc72bc92f48237f865119afe0cd53ac9e6":
+if subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip() != "fea29264f541cba170bb8b7dda84697aa1dbcc3b":
     raise SystemExit("Unreviewed Mihomo revision")
-# The pinned upstream spells Windows' NCSI probe hosts incorrectly.
-# Correct only its built-in defaults; do not rewrite user DNS profiles.
-ncsi_config = root / "config/config.go"
-ncsi_source = ncsi_config.read_text(encoding="utf-8")
-for old, new in (
-    ('"dns.msftnsci.com"', '"dns.msftncsi.com"'),
-    ('"www.msftnsci.com"', '"www.msftncsi.com"'),
-):
-    if ncsi_source.count(old) != 1:
+# The pinned revision already includes the correct Windows NCSI probe names.
+ncsi = (root / "config/config.go").read_text(encoding="utf-8")
+for domain in ("dns.msftncsi.com", "www.msftncsi.com"):
+    if ncsi.count(f'"{domain}"') != 1:
         raise SystemExit("Mihomo NCSI default source changed")
-    ncsi_source = ncsi_source.replace(old, new, 1)
-ncsi_config.write_text(ncsi_source, encoding="utf-8", newline="\n")
+
+# The pinned revision supplies the final TCP/UDP dial-failure hook itself.
+# Keep checking the two delivery points and run the existing host fixture.
+tunnel_patch = (root / "tunnel/patch.go").read_text(encoding="utf-8")
+tunnel_source = (root / "tunnel/tunnel.go").read_text(encoding="utf-8")
+if (
+    tunnel_patch.count("type DialFailureNotify") != 1
+    or tunnel_patch.count("var DefaultDialFailureNotify") != 1
+    or tunnel_patch.count("func notifyDialFailure") != 1
+    or tunnel_source.count("notifyDialFailure(metadata, rule, proxy, err)") != 2
+):
+    raise SystemExit("Mihomo dial-failure hook changed")
 
 # Unified latency optionally sends a second HEAD. A failed optional sample
 # must not inflate the first successful sample by its entire timeout.
@@ -157,60 +162,6 @@ if text.count(old) != 1 or text.count(field) != 1:
 text = text.replace(field, field + "\tsendMu sync.Mutex\n", 1)
 udp.write_text(text.replace(old, new, 1))
 shutil.copyfile(here / "flclash_udp_sender_test.go", root / "tunnel/flclash_udp_sender_test.go")
-
-# Report a TCP/UDP dial failure after the tunnel exhausts its retries. The
-# pinned submodule predates this host hook, so extend it through the same
-# reviewed source-patch path as the other downstream Mihomo fixes.
-tunnel_patch = root / "tunnel/patch.go"
-text = tunnel_patch.read_text()
-if "type DialFailureNotify" in text or "func notifyDialFailure" in text:
-    raise SystemExit("Mihomo dial-failure hook already exists")
-text += """
-
-// DialFailureNotify hears of a connection the tunnel gave up dialing, after
-// its last retry. The connection never reaches the statistic Manager.
-type DialFailureNotify func(metadata *C.Metadata, rule C.Rule, proxy C.Proxy, err error)
-
-var DefaultDialFailureNotify DialFailureNotify
-
-func notifyDialFailure(metadata *C.Metadata, rule C.Rule, proxy C.Proxy, err error) {
-    if DefaultDialFailureNotify != nil {
-        DefaultDialFailureNotify(metadata, rule, proxy, err)
-    }
-}
-"""
-tunnel_patch.write_text(text, encoding="utf-8", newline="\n")
-
-tunnel_file = root / "tunnel/tunnel.go"
-text = tunnel_file.read_text()
-for old, new in [
-    (
-        """\t\t\tif err != nil {
-\t\t\t\treturn nil, nil, err
-\t\t\t}
-\t\t\tlogMetadata(metadata, rule, rawPc)""",
-        """\t\t\tif err != nil {
-\t\t\t\tnotifyDialFailure(metadata, rule, proxy, err)
-\t\t\t\treturn nil, nil, err
-\t\t\t}
-\t\t\tlogMetadata(metadata, rule, rawPc)""",
-    ),
-    (
-        """\tif err != nil {
-\t\treturn
-\t}
-\tlogMetadata(metadata, rule, remoteConn)""",
-        """\tif err != nil {
-\t\tnotifyDialFailure(metadata, rule, proxy, err)
-\t\treturn
-\t}
-\tlogMetadata(metadata, rule, remoteConn)""",
-    ),
-]:
-    if text.count(old) != 1:
-        raise SystemExit("Mihomo dial-failure source changed")
-    text = text.replace(old, new, 1)
-tunnel_file.write_text(text, encoding="utf-8", newline="\n")
 
 shutil.copyfile(here / "flclash_dial_failure_test.go", root / "tunnel/flclash_dial_failure_test.go")
 

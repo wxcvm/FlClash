@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:fl_clash/core/desktop/network_diagnostics.dart';
-import 'package:fl_clash/l10n/l10n.dart';
+import 'package:fl_clash/common/app_localizations.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  setUpAll(() => AppLocalizations.load(const Locale('zh', 'CN')));
+  setUpAll(() => loadAppLocalizations(const Locale('zh', 'CN')));
   test(
     'AdGuard ownership needs the core marker and external log evidence',
     () async {

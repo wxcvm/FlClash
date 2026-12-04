@@ -40,7 +40,7 @@ jobs:
           cp pubspec.yaml "$RUNNER_TEMP/pubspec.yaml"
           sed -i 's/build_assets: true/build_assets: false/g' pubspec.yaml
           flutter pub get
-          dart run intl_utils:generate
+          flutter gen-l10n
           git diff --name-only origin/main...HEAD -- '*.dart' | xargs -r dart format
           cp "$RUNNER_TEMP/pubspec.yaml" pubspec.yaml
           git diff --binary -- lib test tool plugins setup.dart > normalized-source.patch
@@ -58,7 +58,7 @@ jobs:
           trap 'cp "$RUNNER_TEMP/pubspec-tests.yaml" pubspec.yaml' EXIT
           sed -i 's/build_assets: true/build_assets: false/g' pubspec.yaml
           flutter analyze --no-fatal-infos
-          flutter test test/common/windows_update_test.dart test/common/app_update_test.dart test/common/request_test.dart test/providers/system_action_test.dart test/core/desktop/network_recovery_test.dart test/core/desktop/rpc_client_test.dart test/common/connectivity_refresh_test.dart test/manager/window_manager_test.dart test/core/desktop/network_diagnostics_test.dart test/core/desktop/process_probe_test.dart test/core/desktop/native_proxy_test.dart test/l10n test/lint/dynamic_message_key_test.dart
+          flutter test test/common/windows_update_test.dart test/common/app_update_test.dart test/common/request_test.dart test/providers/system_action_test.dart test/providers/proxies_action_test.dart test/core/desktop/network_recovery_test.dart test/core/desktop/rpc_client_test.dart test/common/connectivity_refresh_test.dart test/manager/window_manager_test.dart test/core/desktop/network_diagnostics_test.dart test/core/desktop/process_probe_test.dart test/core/desktop/native_proxy_test.dart test/l10n test/lint/dynamic_message_key_test.dart
       - name: Derive artifact version
         id: tag
         shell: bash
@@ -134,14 +134,18 @@ jobs:
           CMAKE_BUILD_PARALLEL_LEVEL: '2'
         run: |
           flutter pub get
-          dart setup.dart windows --env pre --targets exe,zip -v
+          dart tool/package.dart windows --env pre --targets exe,zip -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Path preview-assets -Force | Out-Null
           $version = $env:FLCLASH_PREVIEW_TAG.Substring(1)
-          foreach ($suffix in @('windows-amd64-setup.exe','windows-amd64.zip')) {
-            $package = @(Get-ChildItem dist -Recurse -File -Filter "FlClash-*-$suffix")
+          $packageSuffixes = @{
+            'windows-amd64-setup.exe' = 'windows-amd64-setup.exe'
+            'windows-amd64-portable.zip' = 'windows-amd64.zip'
+          }
+          foreach ($suffix in $packageSuffixes.Keys) {
+            $package = @(Get-ChildItem dist -File -Filter "FlClash-*-$suffix")
             if ($package.Count -ne 1) { throw "Expected one Windows package for $suffix" }
-            Copy-Item -LiteralPath $package[0].FullName -Destination "preview-assets/FlClash-$version-$suffix"
+            Copy-Item -LiteralPath $package[0].FullName -Destination "preview-assets/FlClash-$version-$($packageSuffixes[$suffix])"
           }
           Get-ChildItem preview-assets -File | ForEach-Object { "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" } | Set-Content preview-assets/SHA256SUMS -Encoding ascii
           '# FlClash Windows offline update protocol: 1' | Add-Content preview-assets/SHA256SUMS -Encoding ascii

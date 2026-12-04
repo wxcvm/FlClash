@@ -329,7 +329,7 @@ jobs:
       - name: Build Windows candidate packages
         run: |
           flutter pub get
-          dart setup.dart windows --env pre --targets exe,zip
+          dart tool/package.dart windows --env pre --targets exe,zip
       - name: Upload Windows candidate
         uses: actions/upload-artifact@v4
         with:

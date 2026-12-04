@@ -4,7 +4,9 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/dns"
+	"github.com/metacubex/mihomo/tunnel"
 	"github.com/metacubex/mihomo/tunnel/statistic"
 )
 
@@ -22,8 +24,8 @@ func handleResetTraffic() {
 	statistic.DefaultManager.ResetStatistic()
 }
 
-func handleGetConnections() *statistic.Snapshot {
-	return statistic.DefaultManager.Snapshot()
+func handleGetConnections() *connectionSnapshot {
+	return newConnectionSnapshot(statistic.DefaultManager.Snapshot())
 }
 
 func handleGetConnectionCount() int {
@@ -65,16 +67,18 @@ func handleClearDnsCache() {
 // duplicate resets and may close sockets opened on the new network.
 var resetNetworkResolver = dns.ClearAll
 
-// Guarded by configMu. Passive network changes leave the route epoch intact,
-// but invalidate network-dependent selection checks already in flight.
+// Guarded by configMu; a passive change invalidates pending selection checks.
 var networkPathGeneration uint64
 
 // handleNetworkChanged is how the desktop host reports a new network, which
-// Android's NetworkObserver reports through handleResetNetwork.
+// Android's NetworkObserver reports through handleResetNetwork. The epoch
+// moves so the probes left on the old network, which hang or were just
+// closed, give up their slots and their answers.
 func handleNetworkChanged() {
 	networkResetMu.Lock()
 	defer networkResetMu.Unlock()
 	resetNetworkPath()
+	bumpRouteEpoch()
 }
 
 // Caller holds networkResetMu so passive notifications cannot interrupt an
@@ -85,11 +89,8 @@ func resetNetworkPath() {
 	defer configMu.Unlock()
 	networkPathGeneration++
 	resetNetworkResolver()
-	// The host already invalidates its probe cache on connectivity changes.
 }
 
-// A connection that went out over a network the device has left hangs until
-// TCP gives up on it, and so do the DNS clients' pooled connections.
 var networkResetMu sync.Mutex
 
 // Android dispatches recovery asynchronously. An older queued handover must
@@ -113,10 +114,43 @@ func handleResetNetwork() {
 func resetNetworkAndOutbounds() {
 	handleCloseConnections()
 	resetNetworkPath()
-	rebuilt := reloadOutboundsOnNetworkChange()
+	reset := resetOutbounds()
+	rebuilt := reset == 0 && reloadOutboundsOnNetworkChange()
+	if !rebuilt {
+		bumpRouteEpoch()
+	}
 	if isRunning.Load() {
 		scheduleRecoveryHealth(rebuilt)
 	}
+}
+
+type networkResetter interface{ ResetNetwork() }
+
+// AllProxies keeps one proxy per name; providers may each hold one by that name.
+func resetOutbounds() int {
+	configMu.Lock()
+	defer configMu.Unlock()
+	reset := make(map[networkResetter]struct{})
+	visit := func(proxy constant.Proxy) {
+		outbound, ok := proxy.Adapter().(networkResetter)
+		if !ok {
+			return
+		}
+		if _, done := reset[outbound]; done {
+			return
+		}
+		reset[outbound] = struct{}{}
+		outbound.ResetNetwork()
+	}
+	for _, proxy := range tunnel.AllProxies() {
+		visit(proxy)
+	}
+	for _, provider := range tunnel.ProvidersSnapshot() {
+		for _, proxy := range provider.Proxies() {
+			visit(proxy)
+		}
+	}
+	return len(reset)
 }
 
 // A connection that is already gone is closed as far as the host is concerned.

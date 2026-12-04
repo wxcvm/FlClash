@@ -62,7 +62,7 @@ func TestRequestTrafficReportsChangesUntilTheRequestCloses(t *testing.T) {
 		t.Fatalf("write: %v", err)
 	}
 	changed, _ := collectDelivered(&watch, isOpen)
-	if len(changed) != 1 || changed[0].Id != tracker.ID() || changed[0].Upload != 5 {
+	if len(changed) != 1 || changed[0].Id != tracker.ID() || changed[0].Upload != 5 || changed[0].Closed {
 		t.Fatalf("after a write: %v", changed)
 	}
 	if changed, _ := collectDelivered(&watch, isOpen); len(changed) != 0 {
@@ -79,6 +79,25 @@ func TestRequestTrafficReportsChangesUntilTheRequestCloses(t *testing.T) {
 	}
 	if !watch.add(tracker) {
 		t.Fatal("a request after the watch stopped did not restart it")
+	}
+}
+
+func TestRequestTrafficReportsTheCloseOfAnIdleRequest(t *testing.T) {
+	tracker := newPipeTracker(t)
+	watch := requestTrafficWatch{requests: map[string]*watchedRequest{}}
+	open := true
+	isOpen := func(string) bool { return open }
+
+	watch.add(tracker)
+	if _, err := tracker.Write([]byte("hello")); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	collectDelivered(&watch, isOpen)
+	open = false
+	changed, watching := collectDelivered(&watch, isOpen)
+	want := RequestTraffic{Id: tracker.ID(), Upload: 5, Closed: true}
+	if len(changed) != 1 || changed[0] != want || watching {
+		t.Fatalf("closed idle request: changed %v, watching %v", changed, watching)
 	}
 }
 

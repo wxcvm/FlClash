@@ -1,12 +1,12 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/desktop/codex_proxy_launcher.dart';
-import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/models/config.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'local_proxy_launch.dart';
 
 class CodexProxyLaunchSection extends ConsumerStatefulWidget {
   const CodexProxyLaunchSection({
@@ -25,22 +25,10 @@ class _CodexProxyLaunchSectionState
     extends ConsumerState<CodexProxyLaunchSection> {
   bool _launching = false;
 
-  bool get _authenticated =>
-      ref.read(networkSettingProvider).authentication.credentials.isNotEmpty;
-
-  bool _isCurrent(int port) =>
-      mounted &&
-      !ref.read(safeModeProvider) &&
-      ref.read(isStartProvider) &&
-      !ref.read(suspendProvider) &&
-      ref.read(coreStatusProvider) == CoreStatus.connected &&
-      ref.read(patchClashConfigProvider).mixedPort == port &&
-      !_authenticated;
-
   Future<void> _launch() async {
     if (_launching) return;
     final l10n = context.appLocalizations;
-    if (_authenticated) {
+    if (proxyLaunchHasAuthentication(ref)) {
       dialogs.showBanner(
         l10n.codexProxyAuthenticated,
         level: BannerLevel.error,
@@ -52,7 +40,7 @@ class _CodexProxyLaunchSectionState
     try {
       final result = await widget.launcher.launch(
         port: port,
-        isCurrent: () => _isCurrent(port),
+        isCurrent: () => mounted && proxyLaunchIsCurrent(ref, port),
       );
       if (!mounted) return;
       final message = switch (result) {

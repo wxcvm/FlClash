@@ -14,7 +14,6 @@ import 'package:fl_clash/core/desktop/native_proxy.dart';
 import 'package:fl_clash/providers/native_core.dart';
 import 'package:fl_clash/database/database.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
@@ -37,6 +36,7 @@ class Bootstrap {
 
   BootDecision _bootDecision = const BootDecision();
   WindowsUpdateResume? _updateResume;
+  Object? _resetMixedPort;
 
   Future<ProviderContainer> init(
     int version, {
@@ -96,7 +96,12 @@ class Bootstrap {
   ) async {
     await _claimDataDirectory();
     globalState.packageInfo = await PackageInfo.fromPlatform();
+    final storedConfig = await preferences.getConfigMap();
+    _resetMixedPort = unusableMixedPort(storedConfig?['patchClashConfig']);
     var config = await migration.run();
+    if (_resetMixedPort != null) {
+      await preferences.saveConfig(config);
+    }
     _bootDecision = await bootGuard.evaluate(
       profileId: config.currentProfileId,
     );
@@ -113,7 +118,7 @@ class Bootstrap {
       brightness: WidgetsBinding.instance.platformDispatcher.platformBrightness,
       version: version,
       viewSize: Size.zero,
-      requests: FixedList(maxRequestsLength),
+      requests: ConnectionLog(maxRequestsLength),
       logs: FixedList(maxLogsLength),
       traffics: FixedList(trafficSampleLength),
       totalTraffic: const Traffic(),
@@ -134,7 +139,7 @@ class Bootstrap {
         );
     final profiles = await database.profilesDao.query().get();
     container.read(profilesProvider.notifier).reorder(profiles);
-    await AppLocalizations.load(
+    loadAppLocalizations(
       getLocaleForString(config.appSettingProps.locale) ??
           WidgetsBinding.instance.platformDispatcher.locale,
     );
@@ -157,12 +162,13 @@ class Bootstrap {
 
   Future<void> _initApp() async {
     unawaited(_container.read(systemActionProvider.notifier).updateTray());
-    if (_updateResume == null)
+    if (_updateResume == null) {
       unawaited(
         _container.read(profilesActionProvider.notifier).autoUpdateProfiles(),
       );
-    if (_updateResume == null) {
-      unawaited(clearUpdateDownloads());
+      unawaited(
+        _container.read(commonActionProvider.notifier).settleUpdateDownloads(),
+      );
       unawaited(
         _container.read(commonActionProvider.notifier).autoCheckUpdate(),
       );
@@ -178,6 +184,12 @@ class Bootstrap {
     await _handleFailedPreference();
     await _showCrashRecoveryTip();
     await _updateResume?.waitForService();
+    if (_resetMixedPort case final value?) {
+      dialogs.showMixedPortReset(
+        value,
+        _container.read(patchClashConfigProvider).mixedPort,
+      );
+    }
     await _container.read(coreActionProvider.notifier).startCore();
     if (_updateResume case final resume?) {
       unawaited(_restoreUpdateRun(resume));
@@ -206,7 +218,7 @@ class Bootstrap {
     bool superseded() =>
         nativeStoppedByUser || setup.runIntentRevision != expectedIntent;
     try {
-      globalState.needInitStatus = false;
+      setup.skipInitialStatus();
       final native = resume.manifest['nativeCore'];
       if (resume.running && native is Map<String, dynamic>) {
         await setup.applyProfile(force: true);

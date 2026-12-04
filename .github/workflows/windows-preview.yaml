@@ -132,7 +132,7 @@ jobs:
       - name: Build Windows preview packages
         env:
           CMAKE_BUILD_PARALLEL_LEVEL: '2'
-        run: dart setup.dart windows --env pre --targets exe,zip -v
+        run: dart tool/package.dart windows --env pre --targets exe,zip -v
       - name: Collect Windows packages
         shell: pwsh
         run: |

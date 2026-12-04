@@ -95,6 +95,7 @@ func reloadOutboundsOnNetworkChange() bool {
 	selected := manualSelectionsOnNetworkChange()
 	currentConfig = cfg
 	hub.ApplyConfig(prepareEgress(cfg))
+	currentRuleTable.observe()
 	patchSelectGroup(selected)
 	bumpRouteEpoch()
 	updateListeners(cfg)

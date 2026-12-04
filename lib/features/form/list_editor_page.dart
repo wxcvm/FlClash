@@ -1,7 +1,6 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -378,8 +377,9 @@ class ListEditorAddAction extends StatelessWidget {
   }
 }
 
-/// Delays constructing list rows until the frame after the route starts.
-/// This lets the page scaffold enter before a large list lays out its rows.
+/// Lays out [child] a held frame after the rest of a page its route pushes.
+/// Only this element depends on the route, so the page does not rebuild when
+/// another page covers or uncovers it.
 class _RowsAfterPush extends StatefulWidget {
   const _RowsAfterPush({required this.child});
 

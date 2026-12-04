@@ -1,6 +1,5 @@
 import 'dart:math';
 
-import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -254,7 +253,8 @@ class RenderUnfoldSliver extends RenderProxySliver {
   }
 }
 
-/// One row of a group, built once [motion] passes [buildAfter].
+/// One card of a group, built once [motion] passes [buildAfter], the share of
+/// the unfolding at which its row shows.
 class UnfoldRow extends StatefulWidget {
   const UnfoldRow({
     super.key,
@@ -307,46 +307,5 @@ class _UnfoldRowState extends State<UnfoldRow> {
   @override
   Widget build(BuildContext context) {
     return _built ? widget.builder(context) : const SizedBox.shrink();
-  }
-}
-
-abstract final class UnfoldMotion {
-  /// UIKit's spring for the outline, read from its `CASpringAnimation`s:
-  /// critically damped, a 0.25 s response.
-  static const spring = SpringDescription(
-    mass: 1,
-    stiffness: 631.65,
-    damping: 50.27,
-  );
-
-  /// Ends the motion where UIKit's animation ends, 0.367 s from rest.
-  static const _tolerance = Tolerance(distance: 1e-3, velocity: 0.03);
-
-  static final chevronTurns = Tween<double>(begin: -0.25, end: 0);
-
-  /// Moves [controller] toward [open] from where it stands and as fast as it
-  /// moves, so a tap during the motion turns it around without a jolt.
-  static void run(
-    AnimationController controller, {
-    required bool open,
-    bool animate = true,
-  }) {
-    final target = open ? 1.0 : 0.0;
-    if (!controller.isAnimating && controller.value == target) {
-      return;
-    }
-    // Without motion it still runs, from the target: setting the value alone
-    // reports no status when it lands on the one a new controller starts with.
-    final simulation = SpringSimulation(
-      spring,
-      animate ? controller.value : target,
-      target,
-      animate ? controller.velocity : 0,
-      snapToEnd: true,
-      tolerance: _tolerance,
-    );
-    open
-        ? controller.animateWith(simulation)
-        : controller.animateBackWith(simulation);
   }
 }

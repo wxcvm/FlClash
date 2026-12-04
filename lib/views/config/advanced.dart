@@ -1,4 +1,6 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/config/dns.dart';
@@ -7,20 +9,25 @@ import 'package:fl_clash/views/config/icon_sets.dart';
 import 'package:fl_clash/views/config/mitm.dart';
 import 'package:fl_clash/views/config/native_core.dart';
 import 'package:fl_clash/views/config/android_core.dart';
+import 'package:fl_clash/views/config/mitm_modules.dart';
 import 'package:fl_clash/views/config/network.dart';
 import 'package:fl_clash/views/config/providers.dart';
 import 'package:fl_clash/views/config/scripts.dart';
 import 'package:fl_clash/views/profiles/custom/custom_proxies.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'rules.dart';
 
-class AdvancedConfigView extends StatelessWidget {
-  const AdvancedConfigView({super.key});
+class AdvancedConfigView extends ConsumerWidget {
+  const AdvancedConfigView({super.key, this.isAndroid});
+
+  final bool? isAndroid;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
+    final isAndroid = this.isAndroid ?? system.isAndroid;
     final items = [
       if (system.isDesktop || system.isAndroid)
         ListItem.open(
@@ -53,12 +60,6 @@ class AdvancedConfigView extends StatelessWidget {
         leading: const GlyphIcon(AppGlyphs.code),
         widget: const ScriptsView(),
       ),
-      if (mitmFeature)
-        ListItem.open(
-          title: Text(appLocalizations.mitm),
-          leading: const GlyphIcon(AppGlyphs.lockOpen),
-          widget: MitmView(isAndroid: system.isAndroid),
-        ),
     ];
     final customItems = [
       ListItem.open(
@@ -82,10 +83,11 @@ class AdvancedConfigView extends StatelessWidget {
         widget: const IconSetsView(),
       ),
     ];
-    return BaseScaffold(
+    return Scaffold(
       title: appLocalizations.advancedConfig,
+      isLoading: ref.watch(loadingProvider(LoadingTag.mitm)),
       body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
+        padding: context.listInsets.page().copyWith(
           top: context.sectionsTopPadding,
           bottom: 16 + context.bottomInset,
         ),
@@ -95,6 +97,22 @@ class AdvancedConfigView extends StatelessWidget {
             title: appLocalizations.customResources,
             items: customItems,
           ),
+          if (rsFeature)
+            generateSection(
+              title: appLocalizations.mitm,
+              footer: isAndroid ? appLocalizations.mitmAndroidRootDesc : null,
+              last: true,
+              items: [
+                const MitmEnableItem(),
+                const MitmModulesItem(),
+                const MitmHostnameItem(),
+                ListItem.open(
+                  title: Text(appLocalizations.options),
+                  leading: const GlyphIcon(AppGlyphs.sliders),
+                  widget: MitmOptionsView(isAndroid: isAndroid),
+                ),
+              ],
+            ),
         ],
       ),
     );

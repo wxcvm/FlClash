@@ -103,7 +103,6 @@ void main() {
             },
             realPatchConfig: patch,
             overrides: const ProfileOverrides(),
-            keepEmptyDnsOverrides: true,
             appendSystemDns: false,
             proxyGroups: const [],
             rules: const [],

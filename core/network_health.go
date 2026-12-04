@@ -6,11 +6,15 @@ import (
 	"errors"
 	"net/netip"
 	"net/url"
+	"runtime"
 	"sync"
 	"time"
 
 	"github.com/metacubex/mihomo/component/resolver"
+	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/log"
+	"github.com/metacubex/mihomo/tunnel"
+	"github.com/metacubex/mihomo/tunnel/statistic"
 )
 
 const (
@@ -30,20 +34,21 @@ type recoveryHealthResult struct {
 // The snapshot is only about the configured test endpoint on the current
 // route. DNS is marked untested unless an independent lookup actually ran.
 type NetworkHealthSnapshot struct {
-	State        string                `json:"state"`
-	Source       string                `json:"source,omitempty"`
-	Host         string                `json:"host,omitempty"`
-	Attempt      int                   `json:"attempt"`
-	Failures     int                   `json:"confirmed-failures"`
-	HTTPStatus   int                   `json:"http-status,omitempty"`
-	Delay        int64                 `json:"delay,omitempty"`
-	DNS          string                `json:"dns"`
-	Rebuilt      bool                  `json:"rebuilt"`
-	CheckedAt    int64                 `json:"checked-at,omitempty"`
-	CoreEpoch    uint64                `json:"core-epoch"`
-	RouteVersion uint64                `json:"route-version"`
-	Checks       []RecoveryHealthCheck `json:"checks,omitempty"`
-	Reason       string                `json:"reason,omitempty"`
+	State                string                `json:"state"`
+	Source               string                `json:"source,omitempty"`
+	Host                 string                `json:"host,omitempty"`
+	Attempt              int                   `json:"attempt"`
+	Failures             int                   `json:"confirmed-failures"`
+	HTTPStatus           int                   `json:"http-status,omitempty"`
+	Delay                int64                 `json:"delay,omitempty"`
+	DNS                  string                `json:"dns"`
+	Rebuilt              bool                  `json:"rebuilt"`
+	CheckedAt            int64                 `json:"checked-at,omitempty"`
+	CoreEpoch            uint64                `json:"core-epoch"`
+	RouteVersion         uint64                `json:"route-version"`
+	Checks               []RecoveryHealthCheck `json:"checks,omitempty"`
+	Reason               string                `json:"reason,omitempty"`
+	ExistingProxyTraffic bool                  `json:"existing-proxy-traffic,omitempty"`
 }
 
 // An inconclusive probe (for example, no available probe slot) is not a
@@ -198,7 +203,7 @@ func startRecoveryHealth(source string, rebuilt bool) {
 	recoveryHealth = snapshot
 	recoveryHealthMu.Unlock()
 
-	publish := func(attempt int, result recoveryHealthResult, final bool) {
+	publish := func(attempt int, result recoveryHealthResult, final bool, existingProxyTraffic bool) {
 		recoveryHealthMu.Lock()
 		defer recoveryHealthMu.Unlock()
 		if ctx.Err() != nil || recoveryHealthRun != run {
@@ -216,6 +221,7 @@ func startRecoveryHealth(source string, rebuilt bool) {
 		snapshot.Delay = result.delay
 		snapshot.CheckedAt = time.Now().UnixMilli()
 		if final {
+			snapshot.ExistingProxyTraffic = existingProxyTraffic
 			snapshot.State = result.state
 		}
 		recoveryHealth = snapshot
@@ -254,6 +260,14 @@ func startRecoveryHealth(source string, rebuilt bool) {
 				return checkMixedHealth(ctx, req, mixedProxy)
 			}
 		}
+		var existing map[string]int64
+		if source == "manual" && runtime.GOOS == "windows" {
+			outbounds := tunnel.AllProxies()
+			existing = snapshotRecoveryDownloads(statistic.DefaultManager.Range, func(name string) bool {
+				proxy := outbounds[name]
+				return proxy != nil && proxy.Type() != constant.Direct
+			})
+		}
 		for attempt := 1; attempt <= 2; attempt++ {
 			if !valid() {
 				return
@@ -265,7 +279,9 @@ func startRecoveryHealth(source string, rebuilt bool) {
 			done := result.state == "reachable" || result.state == "http-response" ||
 				result.state == "partial-connectivity" ||
 				result.state == "invalid-test-url" || attempt == 2
-			publish(attempt, result, done)
+			stillReceiving := done && (result.state == "dns-failure" || result.state == "route-unreachable") &&
+				progressingRecoveryDownload(existing, statistic.DefaultManager.Get)
+			publish(attempt, result, done, stillReceiving)
 			if result.state == "reachable" || result.state == "http-response" || result.state == "partial-connectivity" {
 				log.Infoln("[Network recovery] %s HTTP %d (attempt %d, rebuilt=%t)", result.state, result.status, attempt, rebuilt)
 				return
