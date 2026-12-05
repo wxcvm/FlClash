@@ -1480,5 +1480,20 @@
       }
     }
   },
-  "codexProxyStandardUserRequired": "Exit FlClash and reopen it normally from the Start menu, not as administrator, then start Codex here."
+  "codexProxyStandardUserRequired": "Exit FlClash and reopen it normally from the Start menu, not as administrator, then start Codex here.",
+  "appProxyTitle": "Application proxy",
+  "appProxyAdd": "Add application",
+  "appProxyExecutable": "Select local .exe",
+  "appProxyRoute": "Proxy route",
+  "appProxyMihomo": "FlClash Mihomo",
+  "appProxyNative": "Active native core",
+  "appProxyIndependent": "Independent dual-core",
+  "appProxyEnvironment": "Proxy environment variables",
+  "appProxyChromium": "Chromium (separate browser profile)",
+  "appProxyDesc": "Tap an app to launch it. Open its context menu to edit or remove it. Only the newly launched process receives the proxy; apps that ignore these settings are not redirected.",
+  "appProxyInvalid": "Enter a name (up to 80 characters) and select a local .exe.",
+  "appProxyAlreadyRunning": "Close that application normally before launching it with a proxy.",
+  "appProxyRouteUnavailable": "The selected backend has no ready local HTTP proxy.",
+  "appProxyIndependentUnavailable": "The independent backend is not configured or could not be started.",
+  "appProxyStorageError": "Could not read or save the application list."
 }

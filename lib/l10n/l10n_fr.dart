@@ -4476,4 +4476,55 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get codexProxyStandardUserRequired =>
       'Quittez FlClash et rouvrez-le normalement depuis le menu Démarrer, sans droits d’administrateur, puis lancez Codex ici.';
+
+  @override
+  String get appProxyTitle => 'Proxy par application';
+
+  @override
+  String get appProxyAdd => 'Ajouter une application';
+
+  @override
+  String get appProxyExecutable => 'Choisir un .exe local';
+
+  @override
+  String get appProxyRoute => 'Itinéraire proxy';
+
+  @override
+  String get appProxyMihomo => 'FlClash Mihomo';
+
+  @override
+  String get appProxyNative => 'Moteur natif actif';
+
+  @override
+  String get appProxyIndependent => 'Double moteur indépendant';
+
+  @override
+  String get appProxyEnvironment => 'Variables d’environnement du proxy';
+
+  @override
+  String get appProxyChromium => 'Chromium (profil distinct)';
+
+  @override
+  String get appProxyDesc =>
+      'Touchez une application pour la lancer. Le menu contextuel permet de la modifier ou de la retirer. Le proxy s’applique au nouveau processus seulement, si celui-ci respecte les réglages.';
+
+  @override
+  String get appProxyInvalid =>
+      'Saisissez un nom de 80 caractères maximum et choisissez un .exe local.';
+
+  @override
+  String get appProxyAlreadyRunning =>
+      'Quittez normalement l’application avant de la lancer via le proxy.';
+
+  @override
+  String get appProxyRouteUnavailable =>
+      'Le moteur sélectionné n’a pas de proxy HTTP local disponible.';
+
+  @override
+  String get appProxyIndependentUnavailable =>
+      'Le proxy indépendant n’est pas configuré ou n’a pas démarré.';
+
+  @override
+  String get appProxyStorageError =>
+      'Impossible de lire ou d’enregistrer la liste des applications.';
 }

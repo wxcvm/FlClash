@@ -4213,4 +4213,50 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get codexProxyStandardUserRequired =>
       'FlClash を終了し、管理者としてではなくスタート メニューから通常どおり開き直してから、ここで Codex を起動してください。';
+
+  @override
+  String get appProxyTitle => 'アプリのプロキシ';
+
+  @override
+  String get appProxyAdd => 'アプリを追加';
+
+  @override
+  String get appProxyExecutable => 'ローカルの .exe を選択';
+
+  @override
+  String get appProxyRoute => 'プロキシ経路';
+
+  @override
+  String get appProxyMihomo => 'FlClash Mihomo';
+
+  @override
+  String get appProxyNative => '実行中のネイティブコア';
+
+  @override
+  String get appProxyIndependent => '独立デュアルコア';
+
+  @override
+  String get appProxyEnvironment => 'プロキシ環境変数';
+
+  @override
+  String get appProxyChromium => 'Chromium（別のプロファイル）';
+
+  @override
+  String get appProxyDesc =>
+      '項目を選択して起動し、コンテキストメニューで編集・削除できます。設定は新規プロセスにのみ渡され、無視するアプリの通信は変更されません。';
+
+  @override
+  String get appProxyInvalid => '80 文字以内の名前を入力し、ローカルの .exe を選択してください。';
+
+  @override
+  String get appProxyAlreadyRunning => 'プロキシで起動する前に、対象アプリを通常の方法で終了してください。';
+
+  @override
+  String get appProxyRouteUnavailable => '選択した経路には利用可能なローカル HTTP プロキシがありません。';
+
+  @override
+  String get appProxyIndependentUnavailable => '独立プロキシが未設定か、起動できませんでした。';
+
+  @override
+  String get appProxyStorageError => 'アプリ一覧の読み込みまたは保存に失敗しました。';
 }

@@ -4423,4 +4423,55 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get codexProxyStandardUserRequired =>
       'Закройте FlClash и заново откройте его из меню «Пуск» без прав администратора, затем запустите Codex отсюда.';
+
+  @override
+  String get appProxyTitle => 'Прокси приложений';
+
+  @override
+  String get appProxyAdd => 'Добавить приложение';
+
+  @override
+  String get appProxyExecutable => 'Выбрать локальный .exe';
+
+  @override
+  String get appProxyRoute => 'Маршрут прокси';
+
+  @override
+  String get appProxyMihomo => 'FlClash Mihomo';
+
+  @override
+  String get appProxyNative => 'Активное стороннее ядро';
+
+  @override
+  String get appProxyIndependent => 'Независимые два ядра';
+
+  @override
+  String get appProxyEnvironment => 'Переменные окружения прокси';
+
+  @override
+  String get appProxyChromium => 'Chromium (отдельный профиль)';
+
+  @override
+  String get appProxyDesc =>
+      'Нажмите на приложение для запуска. Изменение и удаление доступны в контекстном меню. Настройки получает только новый процесс; приложения могут их игнорировать.';
+
+  @override
+  String get appProxyInvalid =>
+      'Введите имя до 80 символов и выберите локальный .exe.';
+
+  @override
+  String get appProxyAlreadyRunning =>
+      'Закройте приложение обычным способом перед запуском через прокси.';
+
+  @override
+  String get appProxyRouteUnavailable =>
+      'Для выбранного маршрута нет готового локального HTTP-прокси.';
+
+  @override
+  String get appProxyIndependentUnavailable =>
+      'Независимый прокси не настроен или не запустился.';
+
+  @override
+  String get appProxyStorageError =>
+      'Не удалось прочитать или сохранить список приложений.';
 }

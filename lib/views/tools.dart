@@ -16,6 +16,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'config/advanced.dart';
+import 'config/app_proxy.dart';
 import 'developer.dart';
 import 'disclaimer.dart';
 import 'theme.dart';
@@ -85,6 +86,15 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     final showProxyLaunchers = system.isWindows && !ref.watch(safeModeProvider);
     final items = [
       if (showProxyLaunchers) ...[
+        generateSection(
+          items: [
+            ListItem.open(
+              leading: const GlyphIcon(AppGlyphs.appsList),
+              title: Text(context.appLocalizations.appProxyTitle),
+              widget: const AppProxyView(),
+            ),
+          ],
+        ),
         const CodexProxyLaunchSection(),
         const TerminalProxyLaunchSection(),
       ],

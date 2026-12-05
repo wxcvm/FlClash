@@ -1267,5 +1267,20 @@
   "terminalProxyMissing": "No se encontró {terminal} en este equipo.",
   "terminalProxyStandardUserRequired": "Abre FlClash sin privilegios de administrador para iniciar una terminal mediante el proxy.",
   "terminalProxyFailed": "No se pudo abrir {terminal} mediante el proxy local.",
-  "codexProxyStandardUserRequired": "Cierra FlClash y ábrelo normalmente desde el menú Inicio, sin permisos de administrador. Después inicia Codex aquí."
+  "codexProxyStandardUserRequired": "Cierra FlClash y ábrelo normalmente desde el menú Inicio, sin permisos de administrador. Después inicia Codex aquí.",
+  "appProxyTitle": "Proxy por aplicación",
+  "appProxyAdd": "Añadir aplicación",
+  "appProxyExecutable": "Seleccionar .exe local",
+  "appProxyRoute": "Ruta del proxy",
+  "appProxyMihomo": "FlClash Mihomo",
+  "appProxyNative": "Núcleo nativo activo",
+  "appProxyIndependent": "Doble núcleo independiente",
+  "appProxyEnvironment": "Variables de entorno del proxy",
+  "appProxyChromium": "Chromium (perfil separado)",
+  "appProxyDesc": "Pulsa una aplicación para iniciarla. Usa el menú contextual para editarla o quitarla. El proxy solo se comunica al proceso nuevo; las aplicaciones pueden ignorar estos ajustes.",
+  "appProxyInvalid": "Escribe un nombre de hasta 80 caracteres y elige un .exe local.",
+  "appProxyAlreadyRunning": "Cierra la aplicación normalmente antes de iniciarla a través del proxy.",
+  "appProxyRouteUnavailable": "La ruta seleccionada no tiene un proxy HTTP local preparado.",
+  "appProxyIndependentUnavailable": "El proxy independiente no está configurado o no pudo iniciarse.",
+  "appProxyStorageError": "No se pudo leer o guardar la lista de aplicaciones."
 }

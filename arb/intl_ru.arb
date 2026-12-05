@@ -1267,5 +1267,20 @@
   "terminalProxyMissing": "{terminal} не найден на этом компьютере.",
   "terminalProxyStandardUserRequired": "Запустите FlClash без прав администратора, чтобы открыть терминал через прокси.",
   "terminalProxyFailed": "Не удалось открыть {terminal} через локальный прокси.",
-  "codexProxyStandardUserRequired": "Закройте FlClash и заново откройте его из меню «Пуск» без прав администратора, затем запустите Codex отсюда."
+  "codexProxyStandardUserRequired": "Закройте FlClash и заново откройте его из меню «Пуск» без прав администратора, затем запустите Codex отсюда.",
+  "appProxyTitle": "Прокси приложений",
+  "appProxyAdd": "Добавить приложение",
+  "appProxyExecutable": "Выбрать локальный .exe",
+  "appProxyRoute": "Маршрут прокси",
+  "appProxyMihomo": "FlClash Mihomo",
+  "appProxyNative": "Активное стороннее ядро",
+  "appProxyIndependent": "Независимые два ядра",
+  "appProxyEnvironment": "Переменные окружения прокси",
+  "appProxyChromium": "Chromium (отдельный профиль)",
+  "appProxyDesc": "Нажмите на приложение для запуска. Изменение и удаление доступны в контекстном меню. Настройки получает только новый процесс; приложения могут их игнорировать.",
+  "appProxyInvalid": "Введите имя до 80 символов и выберите локальный .exe.",
+  "appProxyAlreadyRunning": "Закройте приложение обычным способом перед запуском через прокси.",
+  "appProxyRouteUnavailable": "Для выбранного маршрута нет готового локального HTTP-прокси.",
+  "appProxyIndependentUnavailable": "Независимый прокси не настроен или не запустился.",
+  "appProxyStorageError": "Не удалось прочитать или сохранить список приложений."
 }

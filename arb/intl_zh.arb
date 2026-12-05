@@ -1267,5 +1267,20 @@
   "terminalProxyMissing": "本机未找到 {terminal}。",
   "terminalProxyStandardUserRequired": "请以普通用户身份打开 FlClash，再启动代理终端。",
   "terminalProxyFailed": "启动代理终端 {terminal} 失败。",
-  "codexProxyStandardUserRequired": "请从托盘退出 FlClash，然后从开始菜单正常打开（不要以管理员身份运行），再从这里启动 Codex。"
+  "codexProxyStandardUserRequired": "请从托盘退出 FlClash，然后从开始菜单正常打开（不要以管理员身份运行），再从这里启动 Codex。",
+  "appProxyTitle": "应用代理",
+  "appProxyAdd": "添加应用",
+  "appProxyExecutable": "选择本机 .exe",
+  "appProxyRoute": "代理出口",
+  "appProxyMihomo": "FlClash Mihomo",
+  "appProxyNative": "当前独立内核",
+  "appProxyIndependent": "独立双核代理",
+  "appProxyEnvironment": "代理环境变量",
+  "appProxyChromium": "Chromium（独立浏览器资料）",
+  "appProxyDesc": "点应用即可启动，右键编辑或删除。代理只传给本次启动的进程；忽略代理设置的程序不会被接管。",
+  "appProxyInvalid": "请输入不超过 80 字的名称，并选择本机 .exe。",
+  "appProxyAlreadyRunning": "请先正常退出该应用，再通过代理启动。",
+  "appProxyRouteUnavailable": "所选出口没有已就绪的本地 HTTP 代理。",
+  "appProxyIndependentUnavailable": "独立代理未配置或启动失败。",
+  "appProxyStorageError": "读取或保存应用列表失败。"
 }

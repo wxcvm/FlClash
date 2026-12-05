@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$Check)
+param([switch]$Check, [switch]$Endpoint)
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -76,6 +76,11 @@ try {
     }
     $port = [int]$inbound[0].listen_port
     $proxy = "http://127.0.0.1:$port"
+    if ($Endpoint) {
+        $null = Start-PrivateCore $port
+        Write-Output $port
+        return
+    }
     $app = Get-AppxPackage -Name OpenAI.Codex | Sort-Object Version -Descending | Select-Object -First 1
     $aliasPath = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\chatgpt-desktop.exe'
     if (!$app -or !(Test-Path -LiteralPath $aliasPath)) { throw 'The normal Windows Codex execution alias is unavailable.' }
@@ -110,7 +115,7 @@ try {
     $start.EnvironmentVariables['NO_PROXY'] = 'localhost,127.0.0.1,::1'
     [Diagnostics.Process]::Start($start).Dispose()
 } catch {
-    if ($Check) { throw }
+    if ($Check -or $Endpoint) { throw }
     Add-Type -AssemblyName System.Windows.Forms
     [void][Windows.Forms.MessageBox]::Show($_.Exception.Message, 'Codex - Private proxy')
     exit 1

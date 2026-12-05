@@ -4158,4 +4158,49 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get codexProxyStandardUserRequired =>
       '请从托盘退出 FlClash，然后从开始菜单正常打开（不要以管理员身份运行），再从这里启动 Codex。';
+
+  @override
+  String get appProxyTitle => '应用代理';
+
+  @override
+  String get appProxyAdd => '添加应用';
+
+  @override
+  String get appProxyExecutable => '选择本机 .exe';
+
+  @override
+  String get appProxyRoute => '代理出口';
+
+  @override
+  String get appProxyMihomo => 'FlClash Mihomo';
+
+  @override
+  String get appProxyNative => '当前独立内核';
+
+  @override
+  String get appProxyIndependent => '独立双核代理';
+
+  @override
+  String get appProxyEnvironment => '代理环境变量';
+
+  @override
+  String get appProxyChromium => 'Chromium（独立浏览器资料）';
+
+  @override
+  String get appProxyDesc => '点应用即可启动，右键编辑或删除。代理只传给本次启动的进程；忽略代理设置的程序不会被接管。';
+
+  @override
+  String get appProxyInvalid => '请输入不超过 80 字的名称，并选择本机 .exe。';
+
+  @override
+  String get appProxyAlreadyRunning => '请先正常退出该应用，再通过代理启动。';
+
+  @override
+  String get appProxyRouteUnavailable => '所选出口没有已就绪的本地 HTTP 代理。';
+
+  @override
+  String get appProxyIndependentUnavailable => '独立代理未配置或启动失败。';
+
+  @override
+  String get appProxyStorageError => '读取或保存应用列表失败。';
 }

@@ -7732,6 +7732,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Exit FlClash and reopen it normally from the Start menu, not as administrator, then start Codex here.'**
   String get codexProxyStandardUserRequired;
+
+  /// No description provided for @appProxyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Application proxy'**
+  String get appProxyTitle;
+
+  /// No description provided for @appProxyAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add application'**
+  String get appProxyAdd;
+
+  /// No description provided for @appProxyExecutable.
+  ///
+  /// In en, this message translates to:
+  /// **'Select local .exe'**
+  String get appProxyExecutable;
+
+  /// No description provided for @appProxyRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy route'**
+  String get appProxyRoute;
+
+  /// No description provided for @appProxyMihomo.
+  ///
+  /// In en, this message translates to:
+  /// **'FlClash Mihomo'**
+  String get appProxyMihomo;
+
+  /// No description provided for @appProxyNative.
+  ///
+  /// In en, this message translates to:
+  /// **'Active native core'**
+  String get appProxyNative;
+
+  /// No description provided for @appProxyIndependent.
+  ///
+  /// In en, this message translates to:
+  /// **'Independent dual-core'**
+  String get appProxyIndependent;
+
+  /// No description provided for @appProxyEnvironment.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy environment variables'**
+  String get appProxyEnvironment;
+
+  /// No description provided for @appProxyChromium.
+  ///
+  /// In en, this message translates to:
+  /// **'Chromium (separate browser profile)'**
+  String get appProxyChromium;
+
+  /// No description provided for @appProxyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap an app to launch it. Open its context menu to edit or remove it. Only the newly launched process receives the proxy; apps that ignore these settings are not redirected.'**
+  String get appProxyDesc;
+
+  /// No description provided for @appProxyInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name (up to 80 characters) and select a local .exe.'**
+  String get appProxyInvalid;
+
+  /// No description provided for @appProxyAlreadyRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Close that application normally before launching it with a proxy.'**
+  String get appProxyAlreadyRunning;
+
+  /// No description provided for @appProxyRouteUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected backend has no ready local HTTP proxy.'**
+  String get appProxyRouteUnavailable;
+
+  /// No description provided for @appProxyIndependentUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The independent backend is not configured or could not be started.'**
+  String get appProxyIndependentUnavailable;
+
+  /// No description provided for @appProxyStorageError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read or save the application list.'**
+  String get appProxyStorageError;
 }
 
 class _AppLocalizationsDelegate

@@ -4292,4 +4292,50 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get codexProxyStandardUserRequired =>
       'FlClash를 종료한 뒤 관리자 권한 없이 시작 메뉴에서 다시 열고, 여기에서 Codex를 시작하세요.';
+
+  @override
+  String get appProxyTitle => '앱 프록시';
+
+  @override
+  String get appProxyAdd => '앱 추가';
+
+  @override
+  String get appProxyExecutable => '로컬 .exe 선택';
+
+  @override
+  String get appProxyRoute => '프록시 경로';
+
+  @override
+  String get appProxyMihomo => 'FlClash Mihomo';
+
+  @override
+  String get appProxyNative => '실행 중인 네이티브 코어';
+
+  @override
+  String get appProxyIndependent => '독립 듀얼 코어';
+
+  @override
+  String get appProxyEnvironment => '프록시 환경 변수';
+
+  @override
+  String get appProxyChromium => 'Chromium(별도 브라우저 프로필)';
+
+  @override
+  String get appProxyDesc =>
+      '앱을 눌러 실행하고 컨텍스트 메뉴에서 편집하거나 삭제하세요. 프록시는 새 프로세스에만 전달되며 설정을 무시하는 앱은 변경되지 않습니다.';
+
+  @override
+  String get appProxyInvalid => '80자 이하의 이름과 로컬 .exe를 선택하세요.';
+
+  @override
+  String get appProxyAlreadyRunning => '프록시로 실행하기 전에 해당 앱을 정상적으로 종료하세요.';
+
+  @override
+  String get appProxyRouteUnavailable => '선택한 경로에 준비된 로컬 HTTP 프록시가 없습니다.';
+
+  @override
+  String get appProxyIndependentUnavailable => '독립 프록시가 설정되지 않았거나 시작하지 못했습니다.';
+
+  @override
+  String get appProxyStorageError => '앱 목록을 읽거나 저장하지 못했습니다.';
 }

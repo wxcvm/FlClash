@@ -1267,5 +1267,20 @@
   "terminalProxyMissing": "このコンピューターに {terminal} が見つかりません。",
   "terminalProxyStandardUserRequired": "プロキシ経由でターミナルを開くには、FlClash を管理者権限なしで起動してください。",
   "terminalProxyFailed": "ローカルプロキシ経由で {terminal} を開けませんでした。",
-  "codexProxyStandardUserRequired": "FlClash を終了し、管理者としてではなくスタート メニューから通常どおり開き直してから、ここで Codex を起動してください。"
+  "codexProxyStandardUserRequired": "FlClash を終了し、管理者としてではなくスタート メニューから通常どおり開き直してから、ここで Codex を起動してください。",
+  "appProxyTitle": "アプリのプロキシ",
+  "appProxyAdd": "アプリを追加",
+  "appProxyExecutable": "ローカルの .exe を選択",
+  "appProxyRoute": "プロキシ経路",
+  "appProxyMihomo": "FlClash Mihomo",
+  "appProxyNative": "実行中のネイティブコア",
+  "appProxyIndependent": "独立デュアルコア",
+  "appProxyEnvironment": "プロキシ環境変数",
+  "appProxyChromium": "Chromium（別のプロファイル）",
+  "appProxyDesc": "項目を選択して起動し、コンテキストメニューで編集・削除できます。設定は新規プロセスにのみ渡され、無視するアプリの通信は変更されません。",
+  "appProxyInvalid": "80 文字以内の名前を入力し、ローカルの .exe を選択してください。",
+  "appProxyAlreadyRunning": "プロキシで起動する前に、対象アプリを通常の方法で終了してください。",
+  "appProxyRouteUnavailable": "選択した経路には利用可能なローカル HTTP プロキシがありません。",
+  "appProxyIndependentUnavailable": "独立プロキシが未設定か、起動できませんでした。",
+  "appProxyStorageError": "アプリ一覧の読み込みまたは保存に失敗しました。"
 }
