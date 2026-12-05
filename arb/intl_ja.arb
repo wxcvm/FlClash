@@ -1282,5 +1282,14 @@
   "appProxyAlreadyRunning": "プロキシで起動する前に、対象アプリを通常の方法で終了してください。",
   "appProxyRouteUnavailable": "選択した経路には利用可能なローカル HTTP プロキシがありません。",
   "appProxyIndependentUnavailable": "独立プロキシが未設定か、起動できませんでした。",
-  "appProxyStorageError": "アプリ一覧の読み込みまたは保存に失敗しました。"
+  "appProxyStorageError": "アプリ一覧の読み込みまたは保存に失敗しました。",
+  "edgeProxyTitle": "永続アプリプロキシ · Edge",
+  "edgeProxyEnable": "永続プロキシを適用",
+  "edgeProxyDisable": "永続プロキシを削除",
+  "edgeProxyOff": "FlClash で未設定",
+  "edgeProxyOn": "ポリシーとログオン時の起動を設定済み",
+  "edgeProxyPending": "設定が中断されました。再試行するか保存済みの設定を解除してください。",
+  "edgeProxyConflict": "既存のプロキシまたはログオン項目は上書きされません。",
+  "edgeProxyError": "永続プロキシ設定を読み取り・変更できませんでした。",
+  "edgeProxyEnableDetail": "対象は Microsoft Edge のみです。通常のアイコンから開けます。Windows ログオン時に独立バックエンドも開始します。システムプロキシや TUN は変更しません。"
 }

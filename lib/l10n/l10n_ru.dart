@@ -4474,4 +4474,35 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get appProxyStorageError =>
       'Не удалось прочитать или сохранить список приложений.';
+
+  @override
+  String get edgeProxyTitle => 'Постоянный прокси приложений · Edge';
+
+  @override
+  String get edgeProxyEnable => 'Применить постоянный прокси';
+
+  @override
+  String get edgeProxyDisable => 'Удалить постоянный прокси';
+
+  @override
+  String get edgeProxyOff => 'Не настроено FlClash';
+
+  @override
+  String get edgeProxyOn => 'Политика и запуск при входе настроены';
+
+  @override
+  String get edgeProxyPending =>
+      'Настройка прервалась. Повторите её или удалите сохранённые параметры.';
+
+  @override
+  String get edgeProxyConflict =>
+      'FlClash не заменяет чужую политику прокси или запись автозапуска.';
+
+  @override
+  String get edgeProxyError =>
+      'Не удалось прочитать или изменить настройки постоянного прокси.';
+
+  @override
+  String get edgeProxyEnableDetail =>
+      'Настраивается только Microsoft Edge: используйте обычный значок. Независимый прокси запускается при входе в Windows. Системный прокси и TUN не меняются.';
 }

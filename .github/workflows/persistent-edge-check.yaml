@@ -1,0 +1,39 @@
+name: Windows persistent app proxy
+
+on:
+  push:
+    branches: [main, codex/persistent-app-proxy]
+    paths:
+      - '.github/workflows/persistent-edge-check.yaml'
+      - 'lib/common/file.dart'
+      - 'lib/core/desktop/persistent_edge_proxy.dart'
+      - 'pubspec.*'
+      - 'tool/windows/test_persistent_edge_policy.dart'
+  pull_request:
+    paths:
+      - '.github/workflows/persistent-edge-check.yaml'
+      - 'lib/common/file.dart'
+      - 'lib/core/desktop/persistent_edge_proxy.dart'
+      - 'pubspec.*'
+      - 'tool/windows/test_persistent_edge_policy.dart'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-edge-policy:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+      - name: Resolve locked dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Verify native Edge routing and rollback on this disposable VM
+        run: dart tool/windows/test_persistent_edge_policy.dart

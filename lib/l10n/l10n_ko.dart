@@ -4338,4 +4338,32 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get appProxyStorageError => '앱 목록을 읽거나 저장하지 못했습니다.';
+
+  @override
+  String get edgeProxyTitle => '지속 앱 프록시 · Edge';
+
+  @override
+  String get edgeProxyEnable => '지속 프록시 적용';
+
+  @override
+  String get edgeProxyDisable => '지속 프록시 제거';
+
+  @override
+  String get edgeProxyOff => 'FlClash에서 미설정';
+
+  @override
+  String get edgeProxyOn => '정책 및 로그인 시작 설정됨';
+
+  @override
+  String get edgeProxyPending => '설정이 중단되었습니다. 다시 시도하거나 기록된 설정을 제거하세요.';
+
+  @override
+  String get edgeProxyConflict => '다른 곳에서 설정한 프록시 또는 로그인 항목은 덮어쓰지 않습니다.';
+
+  @override
+  String get edgeProxyError => '지속 프록시 설정을 읽거나 변경하지 못했습니다.';
+
+  @override
+  String get edgeProxyEnableDetail =>
+      'Microsoft Edge만 설정하며 기존 아이콘으로 열 수 있습니다. Windows 로그인 시 독립 백엔드도 시작하며 시스템 프록시나 TUN은 변경하지 않습니다.';
 }

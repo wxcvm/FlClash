@@ -4527,4 +4527,35 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get appProxyStorageError =>
       'Impossible de lire ou d’enregistrer la liste des applications.';
+
+  @override
+  String get edgeProxyTitle => 'Proxy d’application persistant · Edge';
+
+  @override
+  String get edgeProxyEnable => 'Appliquer le proxy persistant';
+
+  @override
+  String get edgeProxyDisable => 'Retirer le proxy persistant';
+
+  @override
+  String get edgeProxyOff => 'Non configuré par FlClash';
+
+  @override
+  String get edgeProxyOn => 'Stratégie et démarrage à la connexion configurés';
+
+  @override
+  String get edgeProxyPending =>
+      'Configuration interrompue. Réessayez ou retirez les réglages enregistrés.';
+
+  @override
+  String get edgeProxyConflict =>
+      'FlClash ne remplace pas une stratégie proxy ou un démarrage défini ailleurs.';
+
+  @override
+  String get edgeProxyError =>
+      'Impossible de lire ou modifier les réglages du proxy persistant.';
+
+  @override
+  String get edgeProxyEnableDetail =>
+      'Seul Microsoft Edge est configuré : ouvrez-le depuis son icône habituelle. Le proxy indépendant démarre à la connexion Windows. Le proxy système et TUN restent inchangés.';
 }

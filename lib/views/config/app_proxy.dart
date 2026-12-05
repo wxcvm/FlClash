@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as path;
 
 import 'local_proxy_launch.dart';
+import 'persistent_edge_proxy.dart';
 
 final _store = AppProxyStore(() async => Directory(await appPath.homeDirPath));
 
@@ -207,6 +208,16 @@ class _AppProxyViewState extends ConsumerState<AppProxyView> {
           bottom: 20 + context.bottomInset,
         ),
         children: [
+          if (system.isWindows && !ref.watch(safeModeProvider))
+            generateSection(
+              items: [
+                ListItem.open(
+                  leading: const GlyphIcon(AppGlyphs.settings),
+                  title: Text(l10n.edgeProxyTitle),
+                  widget: const PersistentEdgeProxyView(),
+                ),
+              ],
+            ),
           generateSection(
             footer: l10n.appProxyDesc,
             items: [

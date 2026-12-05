@@ -4203,4 +4203,32 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appProxyStorageError => '读取或保存应用列表失败。';
+
+  @override
+  String get edgeProxyTitle => '持久应用代理 · Edge';
+
+  @override
+  String get edgeProxyEnable => '应用持久代理';
+
+  @override
+  String get edgeProxyDisable => '移除持久代理';
+
+  @override
+  String get edgeProxyOff => 'FlClash 尚未配置';
+
+  @override
+  String get edgeProxyOn => '已配置代理策略与登录启动';
+
+  @override
+  String get edgeProxyPending => '上次配置未完成，可重试或移除已记录的设置。';
+
+  @override
+  String get edgeProxyConflict => '发现其他来源的代理策略或登录启动项，FlClash 不会覆盖。';
+
+  @override
+  String get edgeProxyError => '读取或修改持久代理设置失败。';
+
+  @override
+  String get edgeProxyEnableDetail =>
+      '只配置 Microsoft Edge，从原图标打开即可。此操作也会让独立后端在 Windows 登录时启动，不改系统代理或 TUN。';
 }

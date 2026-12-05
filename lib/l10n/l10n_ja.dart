@@ -4259,4 +4259,32 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get appProxyStorageError => 'アプリ一覧の読み込みまたは保存に失敗しました。';
+
+  @override
+  String get edgeProxyTitle => '永続アプリプロキシ · Edge';
+
+  @override
+  String get edgeProxyEnable => '永続プロキシを適用';
+
+  @override
+  String get edgeProxyDisable => '永続プロキシを削除';
+
+  @override
+  String get edgeProxyOff => 'FlClash で未設定';
+
+  @override
+  String get edgeProxyOn => 'ポリシーとログオン時の起動を設定済み';
+
+  @override
+  String get edgeProxyPending => '設定が中断されました。再試行するか保存済みの設定を解除してください。';
+
+  @override
+  String get edgeProxyConflict => '既存のプロキシまたはログオン項目は上書きされません。';
+
+  @override
+  String get edgeProxyError => '永続プロキシ設定を読み取り・変更できませんでした。';
+
+  @override
+  String get edgeProxyEnableDetail =>
+      '対象は Microsoft Edge のみです。通常のアイコンから開けます。Windows ログオン時に独立バックエンドも開始します。システムプロキシや TUN は変更しません。';
 }

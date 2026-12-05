@@ -4476,4 +4476,35 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get appProxyStorageError =>
       'Could not read or save the application list.';
+
+  @override
+  String get edgeProxyTitle => 'Persistent app proxy · Edge';
+
+  @override
+  String get edgeProxyEnable => 'Apply persistent proxy';
+
+  @override
+  String get edgeProxyDisable => 'Remove persistent proxy';
+
+  @override
+  String get edgeProxyOff => 'Not configured by FlClash';
+
+  @override
+  String get edgeProxyOn => 'Policy and logon startup are configured';
+
+  @override
+  String get edgeProxyPending =>
+      'Apply was interrupted; retry or remove the recorded settings.';
+
+  @override
+  String get edgeProxyConflict =>
+      'An existing proxy policy or logon entry is owned elsewhere. FlClash will not replace it.';
+
+  @override
+  String get edgeProxyError =>
+      'Could not read or change the persistent proxy settings.';
+
+  @override
+  String get edgeProxyEnableDetail =>
+      'Only Microsoft Edge is configured. Edge can open from its usual icon. This also starts the independent backend at Windows sign-in. System proxy and TUN stay unchanged.';
 }

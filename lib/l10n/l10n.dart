@@ -7822,6 +7822,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not read or save the application list.'**
   String get appProxyStorageError;
+
+  /// No description provided for @edgeProxyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Persistent app proxy · Edge'**
+  String get edgeProxyTitle;
+
+  /// No description provided for @edgeProxyEnable.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply persistent proxy'**
+  String get edgeProxyEnable;
+
+  /// No description provided for @edgeProxyDisable.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove persistent proxy'**
+  String get edgeProxyDisable;
+
+  /// No description provided for @edgeProxyOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Not configured by FlClash'**
+  String get edgeProxyOff;
+
+  /// No description provided for @edgeProxyOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Policy and logon startup are configured'**
+  String get edgeProxyOn;
+
+  /// No description provided for @edgeProxyPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply was interrupted; retry or remove the recorded settings.'**
+  String get edgeProxyPending;
+
+  /// No description provided for @edgeProxyConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'An existing proxy policy or logon entry is owned elsewhere. FlClash will not replace it.'**
+  String get edgeProxyConflict;
+
+  /// No description provided for @edgeProxyError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read or change the persistent proxy settings.'**
+  String get edgeProxyError;
+
+  /// No description provided for @edgeProxyEnableDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Only Microsoft Edge is configured. Edge can open from its usual icon. This also starts the independent backend at Windows sign-in. System proxy and TUN stay unchanged.'**
+  String get edgeProxyEnableDetail;
 }
 
 class _AppLocalizationsDelegate

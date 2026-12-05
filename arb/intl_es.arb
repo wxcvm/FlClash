@@ -1282,5 +1282,14 @@
   "appProxyAlreadyRunning": "Cierra la aplicación normalmente antes de iniciarla a través del proxy.",
   "appProxyRouteUnavailable": "La ruta seleccionada no tiene un proxy HTTP local preparado.",
   "appProxyIndependentUnavailable": "El proxy independiente no está configurado o no pudo iniciarse.",
-  "appProxyStorageError": "No se pudo leer o guardar la lista de aplicaciones."
+  "appProxyStorageError": "No se pudo leer o guardar la lista de aplicaciones.",
+  "edgeProxyTitle": "Proxy persistente de aplicación · Edge",
+  "edgeProxyEnable": "Aplicar proxy persistente",
+  "edgeProxyDisable": "Quitar proxy persistente",
+  "edgeProxyOff": "Sin configurar por FlClash",
+  "edgeProxyOn": "Directiva e inicio de sesión configurados",
+  "edgeProxyPending": "La configuración se interrumpió. Reintenta o elimina los ajustes registrados.",
+  "edgeProxyConflict": "FlClash no reemplaza directivas ni entradas de inicio ajenas.",
+  "edgeProxyError": "No se pudo leer o modificar el proxy persistente.",
+  "edgeProxyEnableDetail": "Solo se configura Microsoft Edge, que puede abrirse desde su icono habitual. El proxy independiente se inicia al entrar en Windows. No cambia el proxy del sistema ni TUN."
 }

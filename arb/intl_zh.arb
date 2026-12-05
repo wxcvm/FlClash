@@ -1282,5 +1282,14 @@
   "appProxyAlreadyRunning": "请先正常退出该应用，再通过代理启动。",
   "appProxyRouteUnavailable": "所选出口没有已就绪的本地 HTTP 代理。",
   "appProxyIndependentUnavailable": "独立代理未配置或启动失败。",
-  "appProxyStorageError": "读取或保存应用列表失败。"
+  "appProxyStorageError": "读取或保存应用列表失败。",
+  "edgeProxyTitle": "持久应用代理 · Edge",
+  "edgeProxyEnable": "应用持久代理",
+  "edgeProxyDisable": "移除持久代理",
+  "edgeProxyOff": "FlClash 尚未配置",
+  "edgeProxyOn": "已配置代理策略与登录启动",
+  "edgeProxyPending": "上次配置未完成，可重试或移除已记录的设置。",
+  "edgeProxyConflict": "发现其他来源的代理策略或登录启动项，FlClash 不会覆盖。",
+  "edgeProxyError": "读取或修改持久代理设置失败。",
+  "edgeProxyEnableDetail": "只配置 Microsoft Edge，从原图标打开即可。此操作也会让独立后端在 Windows 登录时启动，不改系统代理或 TUN。"
 }

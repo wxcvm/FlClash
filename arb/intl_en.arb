@@ -1495,5 +1495,14 @@
   "appProxyAlreadyRunning": "Close that application normally before launching it with a proxy.",
   "appProxyRouteUnavailable": "The selected backend has no ready local HTTP proxy.",
   "appProxyIndependentUnavailable": "The independent backend is not configured or could not be started.",
-  "appProxyStorageError": "Could not read or save the application list."
+  "appProxyStorageError": "Could not read or save the application list.",
+  "edgeProxyTitle": "Persistent app proxy · Edge",
+  "edgeProxyEnable": "Apply persistent proxy",
+  "edgeProxyDisable": "Remove persistent proxy",
+  "edgeProxyOff": "Not configured by FlClash",
+  "edgeProxyOn": "Policy and logon startup are configured",
+  "edgeProxyPending": "Apply was interrupted; retry or remove the recorded settings.",
+  "edgeProxyConflict": "An existing proxy policy or logon entry is owned elsewhere. FlClash will not replace it.",
+  "edgeProxyError": "Could not read or change the persistent proxy settings.",
+  "edgeProxyEnableDetail": "Only Microsoft Edge is configured. Edge can open from its usual icon. This also starts the independent backend at Windows sign-in. System proxy and TUN stay unchanged."
 }
