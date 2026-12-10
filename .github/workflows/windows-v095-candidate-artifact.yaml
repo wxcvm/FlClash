@@ -1,0 +1,115 @@
+name: FlClash v0.9.5 Windows x64 test artifact
+on:
+  push:
+    branches: [codex/windows-flclash-v095-candidate-20261210]
+permissions:
+  contents: read
+jobs:
+  candidate:
+    if: github.repository == 'wxcvm/FlClash'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      FLUTTER_VERSION: '3.50.1'
+      GO_VERSION: '1.27.1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          submodules: recursive
+          fetch-depth: 0
+      - name: Enable long paths
+        run: git config --global core.longpaths true
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: |
+            core/go.sum
+            plugins/setup/setup_hooks/lib/src/go_builder.dart
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: desktop-windows
+          workspaces: |
+            services/helper
+            plugins/rust_api/rust
+          cache-directories: .dart_tool/hooks_runner
+      - name: Install pinned Flutter SDK for Windows
+        shell: pwsh
+        run: |
+          $mirror = 'https://storage.googleapis.com/flutter_infra_release/releases'
+          $manifest = Invoke-RestMethod "$mirror/releases_windows.json"
+          $archive = "stable/windows/flutter_windows_${env:FLUTTER_VERSION}-stable.zip"
+          $sdk = @($manifest.releases | Where-Object { $_.archive -eq $archive -and $_.channel -eq 'stable' -and $_.version -eq $env:FLUTTER_VERSION })
+          if ($sdk.Count -ne 1 -or $sdk[0].sha256 -notmatch '^[0-9a-f]{64}$') { throw 'Pinned official SDK unavailable' }
+          $zip = Join-Path $env:RUNNER_TEMP 'flclash-flutter.zip'
+          $dir = Join-Path $env:RUNNER_TEMP 'flclash-flutter'
+          Invoke-WebRequest "$mirror/$archive" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $sdk[0].sha256) { throw 'Flutter SDK checksum mismatch' }
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir
+          $bin = Join-Path $dir 'flutter/bin'
+          if (!(Test-Path (Join-Path $bin 'flutter.bat') -PathType Leaf)) { throw 'SDK extraction incomplete' }
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Apply Mihomo recovery source extension
+        shell: bash
+        run: python3 tool/mihomo-recovery/apply.py core/Clash.Meta
+      - name: Fetch CA bundle
+        shell: bash
+        run: |
+          bundle=core/Clash.Meta/component/ca/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" https://curl.se/ca/cacert-2026-09-25.pem
+          echo "a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505  $bundle" | sha256sum -c -
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Register Windows packaging tool paths
+        shell: pwsh
+        run: |
+          $inno = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6'
+          if (!(Test-Path (Join-Path $inno 'ISCC.exe') -PathType Leaf)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          if (!(Test-Path (Join-Path $inno 'ISCC.exe') -PathType Leaf)) { throw 'Inno Setup 6 is missing' }
+          $inno | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Verify x64 Windows prerequisites and proxy tests
+        shell: pwsh
+        run: |
+          Get-Command ISCC.exe,cargo -ErrorAction Stop | Select-Object Name,Source
+          if ((Select-String -Path pubspec.yaml -Pattern '^version: 0\.9\.5\+').Count -ne 1) { throw 'Wrong FlClash baseline' }
+          cargo test --locked --manifest-path plugins/rust_api/rust/Cargo.toml proxy::windows::tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build Windows preview packages
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: '2'
+        run: dart tool/package.dart windows --env pre --targets exe,zip --tag "v0.9.5-preview.${env:GITHUB_RUN_NUMBER}.${env:GITHUB_RUN_ATTEMPT}" -v
+      - name: Verify packages and record signing status
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem dist -Recurse -File | Where-Object Extension -in '.exe','.zip')
+          if (@($files | Where-Object Extension -eq '.exe').Count -ne 1 -or @($files | Where-Object Extension -eq '.zip').Count -ne 1) {
+            throw 'Expected one Windows installer and one portable ZIP'
+          }
+          New-Item -ItemType Directory -Force candidate-assets | Out-Null
+          $items = @(foreach ($file in $files) {
+            if ($file.Length -eq 0) { throw 'Empty Windows artifact' }
+            Copy-Item $file.FullName (Join-Path candidate-assets $file.Name)
+            [ordered]@{
+              name = $file.Name
+              sha256 = (Get-FileHash $file.FullName -Algorithm SHA256).Hash
+              bytes = $file.Length
+              authenticode = if ($file.Extension -eq '.exe') { (Get-AuthenticodeSignature $file.FullName).Status.ToString() } else { 'Not applicable to ZIP container' }
+            }
+          })
+          [ordered]@{ sourceSha = $env:GITHUB_SHA; architecture = 'x64'; assets = $items } |
+            ConvertTo-Json -Depth 4 | Set-Content candidate-assets/manifest.json
+      - name: Smoke test installer on the disposable GitHub runner
+        shell: powershell
+        run: |
+          $installer = (Get-ChildItem candidate-assets -Filter '*.exe').FullName
+          tool/windows/test-preview-installer.ps1 -InstallerPath $installer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FlClash-Windows-x64-Test-${{ github.sha }}
+          path: candidate-assets/*
+          if-no-files-found: error
+          retention-days: 7

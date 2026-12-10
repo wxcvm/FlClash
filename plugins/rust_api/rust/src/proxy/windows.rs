@@ -50,10 +50,8 @@ pub fn start(target: &Target) -> bool {
             original: current.clone(),
             applied: current.clone(),
         });
-        owner.remember(&current, requested);
-        let wrote = write_snapshot(connection, &owner.applied);
-        let confirmed =
-            read_snapshot(connection).is_some_and(|actual| owner.confirm_write(&current, actual));
+        let wrote = write_snapshot(connection, &requested);
+        let confirmed = owner.record_write(&current, requested, wrote, read_snapshot(connection));
         wrote && confirmed
     });
     let notified = notify_settings_changed();
@@ -82,7 +80,7 @@ fn stop_locked(settings: &mut Option<Connections>) -> bool {
             return false;
         }
         let restored = match read_snapshot(connection) {
-            Some(current) if current != owner.applied => true,
+            Some(current) if !owner.still_owns(&current) => true,
             Some(_) => write_snapshot(connection, &owner.original),
             None => false,
         };
@@ -111,27 +109,32 @@ struct Ownership {
 }
 
 impl Ownership {
-    fn remember(&mut self, current: &Snapshot, next: Snapshot) {
-        if current != &self.applied {
-            self.original = current.clone();
-        }
-        self.applied = next;
+    fn still_owns(&self, current: &Snapshot) -> bool {
+        current == &self.applied
     }
 
-    fn confirm_write(&mut self, before: &Snapshot, actual: Snapshot) -> bool {
+    fn record_write(
+        &mut self,
+        before: &Snapshot,
+        requested: Snapshot,
+        wrote: bool,
+        actual: Option<Snapshot>,
+    ) -> bool {
         let proxy_modes = PROXY_TYPE_PROXY | PROXY_TYPE_AUTO_PROXY_URL;
-        let mode = self.applied.flags & proxy_modes;
-        if actual.flags & proxy_modes != mode
-            || (mode == PROXY_TYPE_PROXY && actual.server != self.applied.server)
-            || (mode == PROXY_TYPE_AUTO_PROXY_URL && actual.pac_url != self.applied.pac_url)
-        {
-            if &actual == before {
-                self.applied = actual;
+        let mode = requested.flags & proxy_modes;
+        let confirmed = actual.as_ref().is_some_and(|snapshot| {
+            snapshot.flags & proxy_modes == mode
+                && (mode != PROXY_TYPE_PROXY || snapshot.server == requested.server)
+                && (mode != PROXY_TYPE_AUTO_PROXY_URL || snapshot.pac_url == requested.pac_url)
+        });
+        if confirmed || (wrote && actual.is_none()) {
+            if !self.still_owns(before) {
+                self.original = before.clone();
             }
-            return false;
+            // With no read-back, stop only restores if this exact snapshot is observed.
+            self.applied = actual.unwrap_or(requested);
         }
-        self.applied = actual;
-        true
+        confirmed
     }
 }
 
@@ -506,10 +509,10 @@ mod tests {
             original: original.clone(),
             applied: first.clone(),
         };
-        owner.remember(&first, manual(&first, 8090));
-        let mut actual = owner.applied.clone();
+        let requested = manual(&first, 8090);
+        let mut actual = requested.clone();
         actual.bypass = "localhost".encode_utf16().collect();
-        assert!(owner.confirm_write(&first, actual.clone()));
+        assert!(owner.record_write(&first, requested, true, Some(actual.clone())));
         assert_eq!(owner.original, original);
         assert_eq!(owner.applied, actual);
     }
@@ -523,8 +526,10 @@ mod tests {
         };
         let mut external = owner.applied.clone();
         external.bypass = "example.test".encode_utf16().collect();
-        assert_ne!(external, owner.applied);
-        owner.remember(&external, manual(&external, 8090));
+        assert!(!owner.still_owns(&external));
+        assert!(owner.still_owns(&owner.applied));
+        let requested = manual(&external, 8090);
+        assert!(owner.record_write(&external, requested.clone(), true, Some(requested)));
         assert_eq!(owner.original, external);
     }
 
@@ -536,9 +541,24 @@ mod tests {
             original: original.clone(),
             applied: active.clone(),
         };
-        owner.remember(&active, manual(&active, 8090));
-        assert!(!owner.confirm_write(&active, active.clone()));
+        assert!(!owner.record_write(&active, manual(&active, 8090), false, Some(active.clone())));
         assert_eq!(owner.applied, active);
+        assert_eq!(owner.original, original);
+    }
+
+    #[test]
+    fn missing_readback_retains_rollback_for_last_successful_write() {
+        let original = baseline();
+        let first = manual(&original, 7890);
+        let next = manual(&first, 8090);
+        let mut owner = Ownership {
+            original: original.clone(),
+            applied: first.clone(),
+        };
+        assert!(!owner.record_write(&first, next.clone(), false, None));
+        assert_eq!(owner.applied, first);
+        assert!(!owner.record_write(&first, next.clone(), true, None));
+        assert_eq!(owner.applied, next);
         assert_eq!(owner.original, original);
     }
 
@@ -549,17 +569,19 @@ mod tests {
             applied: manual(&original, 7890),
             original: original.clone(),
         };
-        assert!(!owner.confirm_write(&original, manual(&original, 7891)));
-        assert!(!owner.confirm_write(&original, original.clone()));
+        let first = owner.applied.clone();
+        assert!(!owner.record_write(&original, first.clone(), true, Some(manual(&original, 7891))));
+        assert!(!owner.record_write(&original, first.clone(), false, Some(original.clone())));
         let pac = Target::Pac {
             url: "http://127.0.0.1:8080/flclash.pac".into(),
         };
         let next = requested_snapshot(&owner.applied, &pac);
-        owner.remember(&owner.applied.clone(), next.clone());
         let mut external = next.clone();
         external.pac_url = "https://example.test/other.pac".encode_utf16().collect();
-        assert!(!owner.confirm_write(&original, external));
-        assert!(owner.confirm_write(&original, next));
+        assert!(!owner.record_write(&first, next.clone(), true, Some(external.clone())));
+        assert!(!owner.still_owns(&external));
+        assert_eq!(owner.applied, first);
+        assert!(owner.record_write(&first, next.clone(), true, Some(next)));
         assert_eq!(owner.original, original);
     }
 }

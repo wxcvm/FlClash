@@ -19,7 +19,7 @@ case "$*" in
     ;;
   'api repos/wxcvm/FlClash/actions/runs/46171677782/jobs?filter=latest&per_page=100')
     jq -n --arg scenario "$SCENARIO" '
-      {jobs:(["CI scope","Dart","Plugins","Desktop linux","Desktop windows","Desktop macos","Go core","Android unit tests","Windows helper test","Rust"] |
+      {total_count:(if $scenario == "truncated" then 11 else 10 end),jobs:(["CI scope","Dart","Plugins","Desktop linux","Desktop windows","Desktop macos","Go core","Android unit tests","Windows helper test","Rust"] |
         map({name:.,status:"completed",conclusion:(if . == "Desktop macos" and $scenario == "cancelled" then "cancelled" elif . == "Dart" and $scenario == "skipped" then "skipped" else "success" end)}))}'
     ;;
   *) exit 2 ;;
@@ -27,7 +27,7 @@ esac
 MOCK
 chmod +x "$tmp/gh"
 export PATH="$tmp:$PATH"
-for SCENARIO in success wrong-sha fork running cancelled skipped; do
+for SCENARIO in success wrong-sha fork running cancelled skipped truncated; do
   export SCENARIO
   rc=0
   bash "$root/check-device-candidate.sh" > "$tmp/output" 2>&1 || rc=$?
