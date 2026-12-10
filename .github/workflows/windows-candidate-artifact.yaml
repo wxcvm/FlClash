@@ -36,8 +36,8 @@ jobs:
       - name: Install pinned Flutter SDK for Windows
         shell: pwsh
         run: |
-          $mirror = 'https://storage.googleapis.com/flutter_infra_release/flutter'
-          $manifest = Invoke-RestMethod "$mirror/releases/releases_windows.json"
+          $mirror = 'https://storage.googleapis.com/flutter_infra_release/releases'
+          $manifest = Invoke-RestMethod "$mirror/releases_windows.json"
           $archive = "stable/windows/flutter_windows_${env:FLUTTER_VERSION}-stable.zip"
           $sdk = @($manifest.releases | Where-Object { $_.archive -eq $archive -and $_.channel -eq 'stable' -and $_.version -eq $env:FLUTTER_VERSION })
           if ($sdk.Count -ne 1 -or $sdk[0].sha256 -notmatch '^[0-9a-f]{64}$') { throw 'Pinned official SDK unavailable' }
