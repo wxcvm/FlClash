@@ -398,7 +398,7 @@ final class ProxiesActionProvider
   }
 }
 
-String _$proxiesActionHash() => r'241c0512f92a22e204ad871f29e66b24a80859a7';
+String _$proxiesActionHash() => r'c6f6547ac2157eeb548cebc3cdda42970ad84e12';
 
 abstract class _$ProxiesAction extends $Notifier<void> {
   void build();
@@ -450,7 +450,7 @@ final class ProfilesActionProvider
   }
 }
 
-String _$profilesActionHash() => r'636ac1cd1c5b38af8cdf6c5f26e26ec9550b0a5c';
+String _$profilesActionHash() => r'237b62e670a03cbdc95e1d2384078f3d3ae97340';
 
 abstract class _$ProfilesAction extends $Notifier<void> {
   void build();
