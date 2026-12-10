@@ -33,11 +33,71 @@ jobs:
             services/helper
             plugins/rust_api/rust
           cache-directories: .dart_tool/hooks_runner
-      - uses: subosito/flutter-action@v2
+      - name: Install pinned Flutter SDK for Windows
+        shell: pwsh
+        run: |
+          $mirror = 'https://storage.googleapis.com/flutter_infra_release/flutter'
+          $manifest = Invoke-RestMethod "$mirror/releases/releases_windows.json"
+          $sdk = @($manifest.releases | Where-Object {
+            $_.version -eq $env:FLUTTER_VERSION -and $_.channel -eq 'stable' -and
+            $_.archive -eq "stable/windows/flutter_windows_${env:FLUTTER_VERSION}-stable.zip"
+          })
+          if ($sdk.Count -ne 1 -or $sdk[0].sha256 -notmatch '^[0-9a-f]{64}      - name: Apply Mihomo recovery source extension
+        shell: bash
+        run: python3 tool/mihomo-recovery/apply.py core/Clash.Meta
+      - name: Fetch CA bundle
+        shell: bash
+        run: |
+          bundle=core/Clash.Meta/component/ca/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" https://curl.se/ca/cacert-2026-09-25.pem
+          echo "a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505  $bundle" | sha256sum -c -
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Build Windows preview packages
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: '2'
+        run: dart setup.dart windows --env pre --targets exe,zip -v
+      - name: Verify packages and record signing status
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem dist -Recurse -File | Where-Object Extension -in '.exe','.zip')
+          if (@($files | Where-Object Extension -eq '.exe').Count -ne 1 -or @($files | Where-Object Extension -eq '.zip').Count -ne 1) {
+            throw 'Expected one Windows installer and one portable ZIP'
+          }
+          New-Item -ItemType Directory -Force candidate-assets | Out-Null
+          $items = @(foreach ($file in $files) {
+            if ($file.Length -eq 0) { throw 'Empty Windows artifact' }
+            Copy-Item $file.FullName (Join-Path candidate-assets $file.Name)
+            [ordered]@{
+              name = $file.Name
+              sha256 = (Get-FileHash $file.FullName -Algorithm SHA256).Hash
+              bytes = $file.Length
+              authenticode = if ($file.Extension -eq '.exe') { (Get-AuthenticodeSignature $file.FullName).Status.ToString() } else { 'Not applicable to ZIP container' }
+            }
+          })
+          [ordered]@{ sourceSha = $env:GITHUB_SHA; architecture = 'x64'; assets = $items } |
+            ConvertTo-Json -Depth 4 | Set-Content candidate-assets/manifest.json
+      - uses: actions/upload-artifact@v4
         with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
+          name: FlClash-Windows-x64-Test-${{ github.sha }}
+          path: candidate-assets/*
+          if-no-files-found: error
+          retention-days: 7
+) {
+            throw "Pinned Flutter Windows SDK missing from the official release manifest: $env:FLUTTER_VERSION"
+          }
+          $zip = Join-Path $env:RUNNER_TEMP 'flclash-flutter.zip'
+          $dest = Join-Path $env:RUNNER_TEMP 'flclash-flutter'
+          Invoke-WebRequest "$mirror/$($sdk[0].archive)" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $sdk[0].sha256) {
+            throw 'Flutter SDK checksum mismatch'
+          }
+          Expand-Archive -LiteralPath $zip -DestinationPath $dest
+          $bin = Join-Path $dest 'flutter/bin'
+          if (!(Test-Path (Join-Path $bin 'flutter.bat') -PathType Leaf)) {
+            throw 'Flutter SDK archive does not contain flutter.bat'
+          }
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Apply Mihomo recovery source extension
         shell: bash
         run: python3 tool/mihomo-recovery/apply.py core/Clash.Meta
