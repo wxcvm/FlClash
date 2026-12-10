@@ -1,7 +1,7 @@
-name: FlClash v0.9.5 Windows x64 test artifact
+name: FlClash v0.9.5 Windows x64 speed and multi-core test artifact
 on:
   push:
-    branches: [codex/windows-flclash-v095-candidate-20261210]
+    branches: [codex/windows-flclash-v095-speed-multicore-20261210]
 permissions:
   contents: read
 jobs:
@@ -78,6 +78,16 @@ jobs:
           if ((Select-String -Path pubspec.yaml -Pattern '^version: 0\.9\.5\+').Count -ne 1) { throw 'Wrong FlClash baseline' }
           cargo test --locked --manifest-path plugins/rust_api/rust/Cargo.toml proxy::windows::tests
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify offline Flutter delay and multi-core regressions
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: '2'
+        run: >-
+          flutter test --no-pub
+          test/common/in_flight_probe_test.dart
+          test/core/desktop/native_clash_controller_test.dart
+          test/core/desktop/native_core_test.dart
+          test/core/desktop/native_handoff_test.dart
+          test/providers/proxies_action_test.dart
       - name: Build Windows preview packages
         env:
           CMAKE_BUILD_PARALLEL_LEVEL: '2'

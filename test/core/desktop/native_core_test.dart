@@ -7,6 +7,10 @@ import 'package:path/path.dart' as p;
 
 void main() {
   test('native cores keep their distinct check and run CLI flags', () {
+    expect(NativeCoreKind.singBox.configFormatLabel, 'JSON');
+    expect(NativeCoreKind.xray.configFormatLabel, 'JSON');
+    expect(NativeCoreKind.hysteria2.configFormatLabel, 'YAML');
+
     expect(NativeCoreKind.singBox.checkArguments('config.json'), [
       'check',
       '-c',
@@ -79,6 +83,90 @@ void main() {
     expect(cwd, tempDir.path);
     await runtime.close();
   });
+
+  test(
+    'a hung config checker is killed without starting a native core',
+    () async {
+      final process = _FakeProcess();
+      var starts = 0;
+      final runtime = NativeCoreRuntime(
+        validationTimeout: const Duration(milliseconds: 10),
+        startCheck: (_, _, {workingDirectory}) async => process,
+        start: (_, _, {workingDirectory}) async {
+          starts++;
+          throw StateError('unexpected start');
+        },
+      );
+
+      final result = await runtime.validate(spec);
+      expect(result.valid, isFalse);
+      expect(result.details, contains('timed out'));
+      expect(process.signals, [ProcessSignal.sigkill]);
+      expect(starts, 0);
+      expect(runtime.isRunning, isFalse);
+      await runtime.close();
+    },
+  );
+
+  test('an unconfirmed checker exit prevents another checker', () async {
+    final process = _FakeProcess(ignoreSigkill: true);
+    var launches = 0;
+    final runtime = NativeCoreRuntime(
+      validationTimeout: const Duration(milliseconds: 10),
+      startCheck: (_, _, {workingDirectory}) async {
+        launches++;
+        return launches == 1 ? process : (_FakeProcess()..finish(0));
+      },
+    );
+
+    expect((await runtime.validate(spec)).valid, isFalse);
+    expect((await runtime.validate(spec)).details, contains('still running'));
+    expect(launches, 1);
+    process.finish(0);
+    await process.exitCode;
+    expect((await runtime.validate(spec)).valid, isTrue);
+    expect(launches, 2);
+    await runtime.close();
+  });
+
+  test(
+    'checker output is drained without exposing diagnostic contents',
+    () async {
+      final process = _FakeProcess(
+        output: Stream.value(List.filled(100000, 65)),
+      )..finish(0);
+      final runtime = NativeCoreRuntime(
+        startCheck: (_, _, {workingDirectory}) async => process,
+      );
+      final result = await runtime.validate(spec);
+      expect(result.valid, isTrue);
+      expect(result.details, 'Native configuration check passed');
+      await runtime.close();
+    },
+  );
+
+  test(
+    'the real checker child exits after its deadline',
+    () async {
+      late Process checker;
+      final runtime = NativeCoreRuntime(
+        validationTimeout: const Duration(milliseconds: 200),
+        startCheck: (_, _, {workingDirectory}) async {
+          checker = await Process.start('/bin/sh', [
+            '-c',
+            'exec sleep 60',
+          ], workingDirectory: workingDirectory);
+          return checker;
+        },
+      );
+      final result = await runtime.validate(spec);
+      expect(result.details, contains('timed out'));
+      await checker.exitCode.timeout(const Duration(seconds: 3));
+      expect(runtime.isRunning, isFalse);
+      await runtime.close();
+    },
+    skip: Platform.isWindows ? 'Uses a local POSIX-only fixture' : false,
+  );
 
   test('Hysteria YAML check uses version without starting a client', () async {
     final config = File(p.join(tempDir.path, 'hysteria.yaml'));

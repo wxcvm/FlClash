@@ -76,11 +76,16 @@ final class NativeCoreHandoff {
 
   bool get ownsNativeSystemProxy => _nativeProxyOwned;
 
+  /// No child is active, but OS proxy cleanup or Mihomo restart is still due.
+  bool get recoveryPending =>
+      !_busy && !runtime.isRunning && (_restoreMihomo || _nativeProxyOwned);
+
   /// True while a running sing-box was launched with auto_route TUN.
   /// This is not an independent assertion of OS route or DNS health.
   bool get nativeTunConfigured => _nativeTunConfigured;
 
-  bool get blocksMihomoStart => _busy || runtime.isRunning || _nativeProxyOwned;
+  bool get blocksMihomoStart =>
+      _busy || runtime.isRunning || _nativeProxyOwned || _restoreMihomo;
 
   Future<void> activate(NativeCoreSpec spec) async {
     if (_busy || runtime.isRunning || _restoreMihomo || _nativeProxyOwned) {
@@ -216,8 +221,16 @@ final class NativeCoreHandoff {
   Future<void> _restore() async {
     if (!_restoreMihomo) return;
     runtime.setNativeMode(false);
-    if (!await setMihomoRunning(true)) {
-      throw StateError('Mihomo could not be restarted after native core exit');
+    try {
+      if (!await setMihomoRunning(true)) {
+        throw StateError(
+          'Mihomo could not be restarted after native core exit',
+        );
+      }
+    } catch (_) {
+      // Keep the failed handoff pending until an explicit retry succeeds.
+      runtime.setNativeMode(true);
+      rethrow;
     }
     _restoreMihomo = false;
     _emit('Mihomo network listeners restored');

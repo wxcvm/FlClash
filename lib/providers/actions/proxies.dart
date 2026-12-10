@@ -120,6 +120,12 @@ class ProxiesAction extends _$ProxiesAction {
   CoreController get _core => ref.read(coreHandlerProvider);
 
   final TaskPool _delayTestPool = TaskPool(maxConcurrentDelayTests);
+  final _delayProbes =
+      InFlightProbe<
+        ({CoreController core, String target, Duration timeout}),
+        Delay
+      >();
+
   final TaskPool _speedTestPool = TaskPool(1);
   int _speedTestGeneration = 0;
   final Set<String> _speedTestingGroups = {};
@@ -466,6 +472,7 @@ class ProxiesAction extends _$ProxiesAction {
     _bufferedStarts.clear();
     _bufferedFinishes.clear();
     _latestDelayTestGeneration.clear();
+    _delayProbes.clear();
     ref.read(pendingDelayTestsProvider.notifier).clear();
   }
 
@@ -1278,11 +1285,15 @@ class ProxiesAction extends _$ProxiesAction {
       _scheduleDelayFlush();
     }
     try {
-      final delay = await _core.testDelay(
-        TestDelayParams(
-          proxyName: target.proxyName,
-          testUrl: target.testUrl,
-          timeout: job.timeout.inMilliseconds,
+      final core = _core;
+      final delay = await _delayProbes.run(
+        (core: core, target: target.key, timeout: job.timeout),
+        () => core.testDelay(
+          TestDelayParams(
+            proxyName: target.proxyName,
+            testUrl: target.testUrl,
+            timeout: job.timeout.inMilliseconds,
+          ),
         ),
       );
       // An older request must not replace a fresher measurement.

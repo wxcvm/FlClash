@@ -240,6 +240,12 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
     }
   }
 
+  Future<void> _performPicker(Future<void> Function() picker) =>
+      _perform(() async {
+        await picker();
+        return '';
+      });
+
   Future<String> _validate() async {
     if (_configPath.trim().isEmpty) return '请先选择配置文件';
     final result = await nativeCoreRuntime.validate(_spec);
@@ -263,7 +269,7 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
         ? '${_kind.label} 已启动；原生 JSON 已配置自动路由 TUN，实际路由状态未独立验证'
         : nativeCoreHandoff.ownsNativeSystemProxy
         ? '${_kind.label} 已启动，并已接管系统代理'
-        : '${_kind.label} 已启动，当前仅使用原生 JSON 网络配置';
+        : '${_kind.label} 已启动，当前仅使用原生 ${_kind.configFormatLabel} 网络配置';
   }
 
   Future<String> _stop() async {
@@ -423,6 +429,7 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
   @override
   Widget build(BuildContext context) {
     final active = nativeCoreRuntime.activeKind;
+    final recoveryPending = nativeCoreHandoff.recoveryPending;
     final requiresTun =
         ref.watch(isStartProvider) &&
         ref.watch(patchClashConfigProvider).tun.enable;
@@ -439,10 +446,16 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
             items: [
               ListItem(
                 title: Text(
-                  nativeCoreHandoff.busy ? '正在切换' : active?.label ?? 'Mihomo',
+                  nativeCoreHandoff.busy
+                      ? '正在切换'
+                      : recoveryPending
+                      ? '待恢复'
+                      : active?.label ?? 'Mihomo',
                 ),
                 subtitle: Text(
-                  active != null
+                  recoveryPending
+                      ? '上次切换尚未恢复，网络状态未确认'
+                      : active != null
                       ? '独立内核已运行，实际连通性仍需验证'
                       : ref.watch(isStartProvider)
                       ? '已启动'
@@ -554,24 +567,20 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
                 ListItem(
                   title: const Text('选择内核程序'),
                   subtitle: Text(_executable),
-                  onTap: _busy ? null : _chooseExecutable,
+                  onTap: _busy ? null : () => _performPicker(_chooseExecutable),
                 ),
                 ListItem(
                   title: const Text('手动填写程序路径'),
-                  onTap: _busy ? null : _editExecutable,
+                  onTap: _busy ? null : () => _performPicker(_editExecutable),
                 ),
                 ListItem(
-                  title: Text(
-                    _kind == NativeCoreKind.hysteria2
-                        ? '选择原生 YAML 配置'
-                        : '选择原生 JSON 配置',
-                  ),
+                  title: Text('选择原生 ${_kind.configFormatLabel} 配置'),
                   subtitle: Text(
                     _configPath.isEmpty ? '尚未选择' : _configPath,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  onTap: _busy ? null : _chooseConfig,
+                  onTap: _busy ? null : () => _performPicker(_chooseConfig),
                 ),
               ],
             ],
@@ -582,7 +591,9 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
               ListItem(
                 title: const Text('运行状态'),
                 subtitle: Text(
-                  active == null
+                  recoveryPending
+                      ? '恢复尚未完成'
+                      : active == null
                       ? ref.watch(isStartProvider)
                             ? 'Mihomo 已启动（外网连通性未验证）'
                             : '内核未运行'
@@ -592,7 +603,9 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
               ListItem(
                 title: const Text('系统代理接管'),
                 subtitle: Text(
-                  nativeCoreHandoff.ownsNativeSystemProxy
+                  recoveryPending && nativeCoreHandoff.ownsNativeSystemProxy
+                      ? '系统代理待清理，未确认恢复'
+                      : nativeCoreHandoff.ownsNativeSystemProxy
                       ? '系统代理已设置（不代表代理出口可用）'
                       : '未由独立内核设置',
                 ),

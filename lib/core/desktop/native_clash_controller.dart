@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -147,43 +148,56 @@ final class NativeClashController {
 
   String get testUrl => _testUrl;
 
-  Future<int> testDelay(String outbound) async {
+  Future<int> testDelay(
+    String outbound, {
+    Duration deadline = const Duration(seconds: 17),
+  }) async {
     final client = HttpClient();
     client.findProxy = (_) => 'DIRECT';
     client.connectionTimeout = const Duration(seconds: 3);
     try {
-      final request = await client
-          .getUrl(
-            Uri(
-              scheme: 'http',
-              host: '127.0.0.1',
-              port: _port,
-              pathSegments: ['proxies', outbound, 'delay'],
-              queryParameters: {'url': _testUrl, 'timeout': '10000'},
-            ),
-          )
-          .timeout(const Duration(seconds: 5));
-      request.followRedirects = false;
-      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $_secret');
-      final response = await request.close().timeout(
-        const Duration(seconds: 12),
-      );
-      final buffer = BytesBuilder(copy: false);
-      await for (final chunk in response) {
-        if (buffer.length + chunk.length > 64 * 1024) {
-          throw const FormatException('Native delay response too large');
+      return await (() async {
+        final request = await client
+            .getUrl(
+              Uri(
+                scheme: 'http',
+                host: '127.0.0.1',
+                port: _port,
+                pathSegments: ['proxies', outbound, 'delay'],
+                queryParameters: {'url': _testUrl, 'timeout': '10000'},
+              ),
+            )
+            .timeout(const Duration(seconds: 5));
+        request.followRedirects = false;
+        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $_secret');
+        final response = await request.close().timeout(
+          const Duration(seconds: 12),
+        );
+        if (response.statusCode != HttpStatus.ok) {
+          throw HttpException('Native delay HTTP ${response.statusCode}');
         }
-        buffer.add(chunk);
-      }
-      if (response.statusCode != HttpStatus.ok) {
-        throw HttpException('Native delay HTTP ${response.statusCode}');
-      }
-      final data = jsonDecode(utf8.decode(buffer.takeBytes()));
-      final delay = data is Map ? data['delay'] : null;
-      if (delay is! num || delay <= 0) {
-        throw const FormatException('Invalid native delay result');
-      }
-      return delay.toInt();
+        final buffer = BytesBuilder(copy: false);
+        await for (final chunk in response) {
+          if (buffer.length + chunk.length > 64 * 1024) {
+            throw const FormatException('Native delay response too large');
+          }
+          buffer.add(chunk);
+        }
+        final data = jsonDecode(utf8.decode(buffer.takeBytes()));
+        final delay = data is Map ? data['delay'] : null;
+        if (delay is! num || delay <= 0) {
+          throw const FormatException('Invalid native delay result');
+        }
+        return delay.toInt();
+      })().timeout(
+        deadline,
+        onTimeout: () {
+          throw TimeoutException(
+            'Native delay controller deadline exceeded',
+            deadline,
+          );
+        },
+      );
     } finally {
       client.close(force: true);
     }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -99,6 +100,73 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test(
+    'a stalled delay body times out and immediate retest can succeed',
+    () async {
+      await HttpOverrides.runWithHttpOverrides(() async {
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        final flushed = Completer<void>();
+        var calls = 0;
+        server.listen((request) async {
+          request.response.bufferOutput = false;
+          request.response.write('{"delay":');
+          await request.response.flush();
+          if (++calls == 1) {
+            flushed.complete();
+            return;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+          request.response.write('42}');
+          await request.response.close();
+        });
+        final api = NativeClashController.fromConfig(
+          controllerConfig('127.0.0.1:${server.port}', 'synthetic-only'),
+        )!;
+        final result = expectLater(
+          api.testDelay('fixture', deadline: const Duration(milliseconds: 350)),
+          throwsA(isA<TimeoutException>()),
+        );
+        await flushed.future;
+        await result;
+        expect(
+          await api.testDelay('fixture', deadline: const Duration(seconds: 2)),
+          42,
+        );
+        expect(calls, 2);
+      }, _LoopbackHttpOverrides());
+    },
+  );
+
+  test(
+    'controller 429 status is reported before an unfinished error body',
+    () async {
+      await HttpOverrides.runWithHttpOverrides(() async {
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        server.listen((request) async {
+          request.response.statusCode = HttpStatus.tooManyRequests;
+          request.response.bufferOutput = false;
+          request.response.write('unfinished');
+          await request.response.flush();
+        });
+        final api = NativeClashController.fromConfig(
+          controllerConfig('127.0.0.1:${server.port}', 'synthetic-only'),
+        )!;
+        await expectLater(
+          api.testDelay('fixture', deadline: const Duration(seconds: 2)),
+          throwsA(
+            isA<HttpException>().having(
+              (error) => error.message,
+              'message',
+              'Native delay HTTP 429',
+            ),
+          ),
+        );
+      }, _LoopbackHttpOverrides());
+    },
+  );
 
   test(
     'local API sends bearer credentials and reads actual selections',

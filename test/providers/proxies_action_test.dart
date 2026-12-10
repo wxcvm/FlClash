@@ -436,28 +436,34 @@ void main() {
       expect(container.read(pendingDelayTestsProvider), isEmpty);
     });
 
-    test('a late old result cannot overwrite a newer measurement', () async {
-      final earlier = Completer<Delay>();
-      final newer = Completer<Delay>();
-      var calls = 0;
-      when(
-        () => core.testDelay(_delayTest(_testUrl, 'HK-01')),
-      ).thenAnswer((_) => ++calls == 1 ? earlier.future : newer.future);
-      final container = _delayContainer(buildContainer);
-      final action = actionOf(container);
+    test(
+      'a late result from a different test budget cannot overwrite a newer measurement',
+      () async {
+        final earlier = Completer<Delay>();
+        final newer = Completer<Delay>();
+        var calls = 0;
+        when(
+          () => core.testDelay(_delayTest(_testUrl, 'HK-01')),
+        ).thenAnswer((_) => ++calls == 1 ? earlier.future : newer.future);
+        final container = _delayContainer(buildContainer);
+        final action = actionOf(container);
 
-      final first = action.proxyDelayTest(_proxy);
-      final second = action.proxyDelayTest(_proxy);
-      expect(calls, 2);
+        final first = action.proxyDelayTest(_proxy);
+        container
+            .read(appSettingProvider.notifier)
+            .update((state) => state.copyWith(delayTestTimeout: 2000));
+        final second = action.proxyDelayTest(_proxy);
+        expect(calls, 2);
 
-      newer.complete(const Delay(name: 'HK-01', url: _testUrl, value: 56));
-      await second;
-      earlier.complete(const Delay(name: 'HK-01', url: _testUrl, value: 900));
-      await first;
+        newer.complete(const Delay(name: 'HK-01', url: _testUrl, value: 56));
+        await second;
+        earlier.complete(const Delay(name: 'HK-01', url: _testUrl, value: 900));
+        await first;
 
-      expect(container.read(delayDataSourceProvider)[_testUrl]?['HK-01'], 56);
-      expect(container.read(pendingDelayTestsProvider), isEmpty);
-    });
+        expect(container.read(delayDataSourceProvider)[_testUrl]?['HK-01'], 56);
+        expect(container.read(pendingDelayTestsProvider), isEmpty);
+      },
+    );
 
     test('keeps the last measurement when the Core does not answer', () async {
       when(
@@ -811,6 +817,39 @@ void main() {
 
       verify(() => core.testDelay(_delayTest(_testUrl, 'HK-01'))).called(1);
     });
+
+    test(
+      'overlapping page and single-node tests share only the in-flight request',
+      () async {
+        final firstAnswer = Completer<Delay>();
+        var calls = 0;
+        when(() => core.testDelay(_delayTest(_testUrl, 'HK-01'))).thenAnswer((
+          _,
+        ) {
+          calls++;
+          return calls == 1
+              ? firstAnswer.future
+              : Future.value(
+                  const Delay(name: 'HK-01', url: _testUrl, value: -1),
+                );
+        });
+        final container = _delayContainer(buildContainer);
+        final action = actionOf(container);
+        final bulk = action.delayTest(const [_proxy]);
+        final single = action.proxyDelayTest(_proxy);
+        expect(calls, 1);
+        firstAnswer.complete(
+          const Delay(name: 'HK-01', url: _testUrl, value: 10),
+        );
+        await Future.wait([bulk, single]);
+        expect(container.read(pendingDelayTestsProvider), isEmpty);
+        expect(container.read(delayDataSourceProvider)[_testUrl]?['HK-01'], 10);
+
+        await action.proxyDelayTest(_proxy);
+        expect(calls, 2);
+        expect(container.read(delayDataSourceProvider)[_testUrl]?['HK-01'], -1);
+      },
+    );
 
     test('passes the delay test timeout setting to the core', () async {
       when(() => core.testDelay(_delayTest(_testUrl, 'HK-01'))).thenAnswer(

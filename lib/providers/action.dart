@@ -6,6 +6,7 @@ import 'package:dio/dio.dart' show CancelToken, DioException;
 import 'package:fl_clash/common/app_data.dart';
 import 'package:fl_clash/common/boot_guard.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/in_flight_probe.dart';
 import 'package:fl_clash/common/macos_update.dart';
 import 'package:fl_clash/common/mitm_module.dart';
 import 'package:fl_clash/common/windows_adguard_dns.dart';

@@ -15,6 +15,11 @@ extension NativeCoreCommands on NativeCoreKind {
     NativeCoreKind.hysteria2 => 'Hysteria 2',
   };
 
+  String get configFormatLabel => switch (this) {
+    NativeCoreKind.singBox || NativeCoreKind.xray => 'JSON',
+    NativeCoreKind.hysteria2 => 'YAML',
+  };
+
   String get executableName => switch (this) {
     NativeCoreKind.singBox => 'sing-box',
     NativeCoreKind.xray => 'xray',
@@ -89,7 +94,11 @@ typedef NativeCoreStart =
 /// The application must coordinate network ownership before calling start().
 /// It never changes system proxy, DNS or TUN settings on its own.
 final class NativeCoreRuntime {
-  final NativeCoreRun _run;
+  final NativeCoreRun? _run;
+  final NativeCoreStart _startCheck;
+  final Duration validationTimeout;
+  bool _checking = false;
+  Process? _checker;
   final NativeCoreStart _start;
   final StreamController<String> _logs = StreamController<String>.broadcast();
   final StreamController<NativeCoreExit> _exits =
@@ -102,9 +111,12 @@ final class NativeCoreRuntime {
   bool _nativeMode = false;
 
   NativeCoreRuntime({
-    NativeCoreRun run = Process.run,
+    NativeCoreRun? run,
+    NativeCoreStart startCheck = Process.start,
+    this.validationTimeout = const Duration(seconds: 15),
     NativeCoreStart start = Process.start,
   }) : _run = run,
+       _startCheck = startCheck,
        _start = start;
 
   Stream<String> get logs => _logs.stream;
@@ -145,12 +157,15 @@ final class NativeCoreRuntime {
             details: 'Hysteria client YAML needs a server address',
           );
         }
-      } on Exception catch (error) {
-        return NativeCoreValidation(valid: false, details: error.toString());
+      } on Exception {
+        return const NativeCoreValidation(
+          valid: false,
+          details: 'Could not read valid Hysteria client YAML',
+        );
       }
     }
     try {
-      final result = await _run(
+      final result = await _runConfigCheck(
         spec.executable,
         spec.kind.checkArguments(spec.absoluteConfigPath),
         workingDirectory: spec.workingDirectory,
@@ -165,8 +180,75 @@ final class NativeCoreRuntime {
             ? 'YAML syntax checked; native settings checked at startup\n$details'
             : details,
       );
-    } on ProcessException catch (error) {
-      return NativeCoreValidation(valid: false, details: error.toString());
+    } on TimeoutException {
+      return const NativeCoreValidation(
+        valid: false,
+        details: 'Core configuration check timed out',
+      );
+    } on StateError catch (error) {
+      return NativeCoreValidation(valid: false, details: error.message);
+    } on ProcessException {
+      return const NativeCoreValidation(
+        valid: false,
+        details: 'Could not run the native configuration check',
+      );
+    }
+  }
+
+  Future<ProcessResult> _runConfigCheck(
+    String executable,
+    List<String> arguments, {
+    String? workingDirectory,
+  }) async {
+    final run = _run;
+    if (run != null) {
+      return run(
+        executable,
+        arguments,
+        workingDirectory: workingDirectory,
+      ).timeout(validationTimeout);
+    }
+    if (_checking || _checker != null) {
+      throw StateError('A core configuration check is still running');
+    }
+    _checking = true;
+    try {
+      final process = await _startCheck(
+        executable,
+        arguments,
+        workingDirectory: workingDirectory,
+      );
+      _checker = process;
+      final exited = process.exitCode;
+      unawaited(
+        exited.then((_) {
+          if (identical(_checker, process)) _checker = null;
+        }),
+      );
+      final stdout = _CheckOutput(process.stdout);
+      final stderr = _CheckOutput(process.stderr);
+      try {
+        final values = await Future.wait<Object>([
+          exited,
+          stdout.output,
+          stderr.output,
+        ], eagerError: true).timeout(validationTimeout);
+        final code = values[0] as int;
+        return ProcessResult(
+          process.pid,
+          code,
+          code == 0
+              ? 'Native configuration check passed'
+              : 'Native configuration check failed (exit code $code)',
+          '',
+        );
+      } finally {
+        if (identical(_checker, process)) process.kill(ProcessSignal.sigkill);
+        unawaited(stdout.cancel());
+        unawaited(stderr.cancel());
+      }
+    } finally {
+      _checking = false;
     }
   }
 
@@ -256,6 +338,26 @@ final class NativeCoreRuntime {
     if (!_logs.isClosed) await _logs.close();
     if (!_exits.isClosed) await _exits.close();
   }
+}
+
+// Checkers can echo config secrets. Drain to avoid pipe backpressure without
+// recording either process stream in memory or logs.
+final class _CheckOutput {
+  final _drained = Completer<bool>();
+  late final StreamSubscription<List<int>> _subscription;
+
+  _CheckOutput(Stream<List<int>> stream) {
+    _subscription = stream.listen(
+      (_) {},
+      onError: _drained.completeError,
+      onDone: () => _drained.complete(true),
+      cancelOnError: true,
+    );
+  }
+
+  Future<bool> get output => _drained.future;
+
+  Future<void> cancel() => _subscription.cancel();
 }
 
 /// A desktop-scoped runtime, shared across settings pages and stopped on exit.

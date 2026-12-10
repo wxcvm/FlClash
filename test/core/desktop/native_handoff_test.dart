@@ -13,6 +13,7 @@ void main() {
   late _Child child;
   late NativeCoreRuntime runtime;
   late bool mihomoRunning;
+  late bool rejectRestore;
   late List<String> calls;
   late NativeCoreHandoff handoff;
 
@@ -31,12 +32,14 @@ void main() {
       start: (_, _, {workingDirectory}) async => child,
     );
     mihomoRunning = true;
+    rejectRestore = false;
     calls = [];
     handoff = NativeCoreHandoff(
       runtime: runtime,
       isMihomoRunning: () => mihomoRunning,
       setMihomoRunning: (running) async {
         calls.add('mihomo:$running');
+        if (running && rejectRestore) return false;
         mihomoRunning = running;
         return true;
       },
@@ -65,6 +68,27 @@ void main() {
     expect(runtime.isRunning, isFalse);
     expect(runtime.blocksMihomoStart, isFalse);
     expect(handoff.hasMihomoToRestore, isFalse);
+  });
+
+  test('a failed Mihomo restore stays pending until explicit retry', () async {
+    await handoff.activate(spec);
+    expect(handoff.recoveryPending, isFalse);
+    rejectRestore = true;
+
+    await expectLater(handoff.deactivate(), throwsA(isA<StateError>()));
+    expect(mihomoRunning, isFalse);
+    expect(runtime.isRunning, isFalse);
+    expect(runtime.blocksMihomoStart, isTrue);
+    expect(handoff.blocksMihomoStart, isTrue);
+    expect(handoff.hasMihomoToRestore, isTrue);
+    expect(handoff.recoveryPending, isTrue);
+
+    rejectRestore = false;
+    await handoff.deactivate();
+    expect(mihomoRunning, isTrue);
+    expect(handoff.hasMihomoToRestore, isFalse);
+    expect(handoff.recoveryPending, isFalse);
+    expect(runtime.blocksMihomoStart, isFalse);
   });
 
   test('a native config validation error leaves Mihomo untouched', () async {
@@ -471,10 +495,12 @@ void main() {
     await expectLater(proxyHandoff.deactivate(), throwsStateError);
     expect(runtime.isRunning, isFalse);
     expect(proxyHandoff.ownsNativeSystemProxy, isTrue);
+    expect(proxyHandoff.recoveryPending, isTrue);
     expect(proxyHandoff.blocksMihomoStart, isTrue);
     expect(mihomoRunning, isFalse);
     await proxyHandoff.deactivate();
     expect(proxyHandoff.ownsNativeSystemProxy, isFalse);
+    expect(proxyHandoff.recoveryPending, isFalse);
     expect(mihomoRunning, isTrue);
     expect(releases, 2);
     await proxyHandoff.close();
