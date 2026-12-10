@@ -226,8 +226,17 @@ abstract class UnpackJniLibs : DefaultTask() {
     }
 }
 
+val mihomoRecovery = rootProject.layout.projectDirectory.dir("../tool/mihomo-recovery").asFile
+val prepareMihomo =
+    tasks.register<Exec>("prepareMihomo") {
+        val python = if (System.getProperty("os.name").startsWith("Windows")) "python.exe" else "python3"
+        commandLine(python, mihomoRecovery.resolve("apply.py").path, goModule.dir("Clash.Meta").asFile.path)
+    }
+
 val bindCore =
     tasks.register<GomobileBind>("bindCore") {
+        dependsOn(prepareMihomo)
+        sources.from(fileTree(mihomoRecovery) { include("*.py", "*.json", "*.go") })
         sources.from(
             fileTree(goModule) {
                 exclude("**/*_test.go", "**/testdata/**", "cmd/**", "Clash.Meta/.github/**")

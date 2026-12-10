@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Apply reviewed changes to FlClash's pinned Mihomo submodule."""
+import hashlib
 import json
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 
@@ -10,6 +10,52 @@ root = Path(sys.argv[1]).resolve()
 here = Path(__file__).resolve().parent
 if subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip() != "fea29264f541cba170bb8b7dda84697aa1dbcc3b":
     raise SystemExit("Unreviewed Mihomo revision")
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+gitdir = Path(subprocess.check_output(
+    ["git", "-C", str(root), "rev-parse", "--absolute-git-dir"], text=True,
+).strip())
+stamp = gitdir / "flclash-mihomo-recovery.json"
+changes = json.loads((here / "changes.json").read_text(encoding="utf-8"))
+inputs = [p for p in sorted(here.iterdir()) if p.suffix in (".json", ".go", ".py")]
+managed = [
+    "adapter/adapter.go", "constant/path.go", "constant/flclash_geo_path_test.go",
+    "dns/patch_android.go", "dns/patch_clear.go", "dns/flclash_system_dns_test.go",
+    "tunnel/connection.go", "tunnel/flclash_udp_sender_test.go",
+    "tunnel/flclash_dial_failure_test.go",
+    *(f"adapter/outboundgroup/{name}" for name in (
+        *changes, "flclash_failure_gate.go", "flclash_failure_gate_test.go",
+    )),
+]
+verified = [*managed, "config/config.go", "tunnel/patch.go", "tunnel/tunnel.go"]
+input_hashes = {p.name: digest(p) for p in inputs}
+
+def manifest():
+    return {
+        "inputs": input_hashes,
+        "sources": {name: digest(root / name) for name in verified if (root / name).is_file()},
+    }
+
+if stamp.is_file() and json.loads(stamp.read_text(encoding="utf-8")) == manifest():
+    print("Verified pinned Mihomo recovery source extension")
+    raise SystemExit(0)
+
+dirty = subprocess.check_output(
+    ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all", "--", *verified],
+    text=True,
+)
+if dirty.strip():
+    raise SystemExit("Mihomo recovery sources differ from both the pin and the verified overlay; use a clean submodule")
+
+out = {}
+
+def put_text(path, text):
+    out[path] = text.encode("utf-8")
+
+def copy_file(source, target):
+    out[target] = source.read_bytes()
 # The pinned revision already includes the correct Windows NCSI probe names.
 ncsi = (root / "config/config.go").read_text(encoding="utf-8")
 for domain in ("dns.msftncsi.com", "www.msftncsi.com"):
@@ -40,7 +86,7 @@ for old, new in (
     if adapter_source.count(old) != 1:
         raise SystemExit("Mihomo unified delay source changed")
     adapter_source = adapter_source.replace(old, new, 1)
-adapter_path.write_text(adapter_source, encoding="utf-8", newline="\n")
+put_text(adapter_path, adapter_source)
 
 # MMDB discovery must not overwrite the protobuf GeoIP.dat filename.
 # With both packaged resources present, doing so makes a subsequent GEOIP
@@ -56,11 +102,10 @@ new = '''strings.EqualFold(fi.Name(), "GEOIP.metadb") {
 '''
 if geo_source.count(old) != 1:
     raise SystemExit("Mihomo MMDB discovery source changed")
-geo_path.write_text(geo_source.replace(old, new, 1), encoding="utf-8", newline="\n")
-shutil.copyfile(here / "flclash_geo_path_test.go", root / "constant/flclash_geo_path_test.go")
+put_text(geo_path, geo_source.replace(old, new, 1))
+copy_file(here / "flclash_geo_path_test.go", root / "constant/flclash_geo_path_test.go")
 
 group = root / "adapter/outboundgroup"
-changes = json.loads((here / "changes.json").read_text())
 updated = {}
 for name, replacements in changes.items():
     path = group / name
@@ -71,9 +116,9 @@ for name, replacements in changes.items():
         text = text.replace(old, new, 1)
     updated[path] = text
 for path, text in updated.items():
-    path.write_text(text)
+    put_text(path, text)
 for name in ("flclash_failure_gate.go", "flclash_failure_gate_test.go"):
-    shutil.copyfile(here / name, group / name)
+    copy_file(here / name, group / name)
 # Android publishes the system resolver list while DNS workers read it.
 # Publish immutable snapshots; a reader may finish using the previous list.
 android_dns = root / "dns/patch_android.go"
@@ -89,7 +134,7 @@ for old, new in [
     if text.count(old) != 1:
         raise SystemExit("Mihomo Android DNS source changed")
     text = text.replace(old, new, 1)
-android_dns.write_text(text)
+put_text(android_dns, text)
 
 # The upstream SystemResolver is a plain *Resolver, not a Resolvers wrapper.
 # ClearAll must reach it as well as the profile DNS and its bootstrap clients.
@@ -106,8 +151,8 @@ new = """\t\tswitch rs := r.(type) {
 \t\t}"""
 if text.count(old) != 1:
     raise SystemExit("Mihomo DNS clear source changed")
-clear.write_text(text.replace(old, new, 1))
-shutil.copyfile(here / "flclash_system_dns_test.go", root / "dns/flclash_system_dns_test.go")
+put_text(clear, text.replace(old, new, 1))
+copy_file(here / "flclash_system_dns_test.go", root / "dns/flclash_system_dns_test.go")
 # A concurrent sender could enqueue after cancellation and after the final
 # drain, retaining packet buffers that never reach UDPPacket.Drop.
 udp = root / "tunnel/connection.go"
@@ -160,9 +205,17 @@ field = "\tch     chan C.PacketAdapter\n"
 if text.count(old) != 1 or text.count(field) != 1:
     raise SystemExit("Mihomo UDP sender source changed")
 text = text.replace(field, field + "\tsendMu sync.Mutex\n", 1)
-udp.write_text(text.replace(old, new, 1))
-shutil.copyfile(here / "flclash_udp_sender_test.go", root / "tunnel/flclash_udp_sender_test.go")
+put_text(udp, text.replace(old, new, 1))
+copy_file(here / "flclash_udp_sender_test.go", root / "tunnel/flclash_udp_sender_test.go")
 
-shutil.copyfile(here / "flclash_dial_failure_test.go", root / "tunnel/flclash_dial_failure_test.go")
+copy_file(here / "flclash_dial_failure_test.go", root / "tunnel/flclash_dial_failure_test.go")
+
+if set(out) != {root / name for name in managed}:
+    raise SystemExit("Mihomo recovery manifest does not cover all patched sources")
+for path, content in out.items():
+    path.write_bytes(content)
+temp_stamp = stamp.with_suffix(".tmp")
+temp_stamp.write_text(json.dumps(manifest(), sort_keys=True), encoding="utf-8")
+temp_stamp.replace(stamp)
 
 print("Applied Mihomo failure recovery, DNS, GeoIP, UDP and dial-failure extensions")

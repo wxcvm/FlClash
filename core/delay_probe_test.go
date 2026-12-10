@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -44,7 +45,10 @@ func TestManualDelayValidatesHTTPAndLeavesProviderHistoryAlone(t *testing.T) {
 				w.WriteHeader(tt.status)
 			}))
 			defer server.Close()
-			result := handleTestDelay(&TestDelayParams{ProxyName: node.Name(), TestUrl: server.URL + tt.path, Timeout: 2000})
+			result, err := testDelay(context.Background(), &TestDelayParams{ProxyName: node.Name(), TestUrl: server.URL + tt.path, Timeout: 2000})
+			if err != nil {
+				t.Fatal(err)
+			}
 			if result == nil || (tt.wantSuccess && result.Value <= 0) || (!tt.wantSuccess && result.Value != delayFailed) {
 				t.Errorf("delay = %+v, want success = %t", result, tt.wantSuccess)
 			}

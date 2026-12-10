@@ -1,4 +1,11 @@
 {
+  "downloadProbeUrl": "URL du test de débit descendant",
+  "downloadProbeUrlHint": "URL HTTPS (vide : valeur par défaut)",
+  "downloadProbeInvalidUrl": "Saisissez une URL HTTPS sans identifiants ni fragment",
+  "downloadProbeInsufficient": "Échantillon insuffisant",
+  "downloadProbeBusy": "File de tests occupée",
+  "downloadProbeIdle": "Non mesuré",
+  "downloadProbeAction": "Mesurer le débit descendant réel (consomme des données)",
   "rule": "Règle",
   "rules": "Règles",
   "global": "Global",

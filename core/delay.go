@@ -21,6 +21,7 @@ const (
 
 var (
 	delayTestSlots = make(slots, delayTestConcurrency)
+	delayTests     probeCallRegistry
 
 	testURL                 atomic.Pointer[string]
 	missingDelayTestProxyAt atomic.Int64
@@ -73,8 +74,27 @@ func reportMissingDelayTestProxy(name string) {
 	logError("delay test: %q is not part of the applied config", name)
 }
 
-// A busy or superseded test says nothing about the current proxy.
-func handleTestDelay(params *TestDelayParams) *Delay {
+func handleDelayTestCall(call *MethodCall) (any, error) {
+	params, err := decodeArguments[*TestDelayParams](call)
+	if err != nil {
+		return nil, err
+	}
+	ctx, finish := delayTests.start(call.seq)
+	defer finish()
+	return testDelay(ctx, params)
+}
+
+func handleStopDelayCall(call *MethodCall) (any, error) {
+	delayTests.stop(call.seq)
+	return nil, nil
+}
+
+func testDelay(parent context.Context, params *TestDelayParams) (*Delay, error) {
+	busy := &MethodError{Code: "probe_busy", Message: "Delay probe queue is busy"}
+	stale := &MethodError{Code: "probe_stale", Message: "Delay probe no longer belongs to the current route"}
+	if parent.Err() != nil {
+		return nil, stale
+	}
 	url := params.TestUrl
 	if url == "" {
 		url = currentTestURL()
@@ -84,24 +104,30 @@ func handleTestDelay(params *TestDelayParams) *Delay {
 	proxy := lookupProxy(params.ProxyName)
 	if proxy == nil {
 		reportMissingDelayTestProxy(params.ProxyName)
-		return result
+		return nil, &MethodError{Code: "probe_unavailable", Message: "Node is not in the active profile"}
 	}
 
+	epoch, version, generation := probePathStamp()
 	configuredTimeout, _ := configuredTestTimeout(proxy.Name(), url)
 	timeout := effectiveDelayTestTimeout(params.Timeout, configuredTimeout)
-	if !delayTestSlots.acquireWithin(context.Background(), min(timeout, delayTestAdmissionTimeout)) {
-		return nil
+	if !delayTestSlots.acquireWithin(parent, min(timeout, delayTestAdmissionTimeout)) {
+		if parent.Err() != nil {
+			return nil, stale
+		}
+		return nil, busy
 	}
 	defer delayTestSlots.release()
 
 	if lookupProxy(params.ProxyName) != proxy {
-		return nil
+		return nil, stale
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
 	delay, err := measureManualDelay(ctx, proxy, url, adapter.UnifiedDelay.Load())
-	if lookupProxy(params.ProxyName) != proxy {
-		return nil
+	afterEpoch, afterVersion, afterGeneration := probePathStamp()
+	if parent.Err() != nil || lookupProxy(params.ProxyName) != proxy ||
+		afterEpoch != epoch || afterVersion != version || afterGeneration != generation {
+		return nil, stale
 	}
 	if err != nil {
 		reportDelayTestFailure(params.ProxyName, err)
@@ -111,7 +137,7 @@ func handleTestDelay(params *TestDelayParams) *Delay {
 	} else {
 		result.Value = int32(max(1, delay.Milliseconds()))
 	}
-	return result
+	return result, nil
 }
 
 // A shared failure can turn an entire group red. Keep the underlying dial

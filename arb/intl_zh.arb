@@ -1,4 +1,11 @@
 {
+  "downloadProbeUrl": "下载测速地址",
+  "downloadProbeUrlHint": "HTTPS 地址（留空使用默认地址）",
+  "downloadProbeInvalidUrl": "请输入不含账号信息或片段的 HTTPS 地址",
+  "downloadProbeInsufficient": "样本不足",
+  "downloadProbeBusy": "测速队列繁忙",
+  "downloadProbeIdle": "待测速",
+  "downloadProbeAction": "测试实际下载速度（消耗流量）",
   "rule": "规则",
   "rules": "规则",
   "global": "全局",

@@ -118,13 +118,18 @@ final class NativeCoreHandoff {
         );
       }
       runtime.setNativeMode(true);
-      if (isMihomoRunning()) {
-        if (!await setMihomoRunning(false)) {
-          throw StateError('Could not stop Mihomo network listeners');
-        }
-        _restoreMihomo = true;
-      }
       try {
+        if (isMihomoRunning()) {
+          var stopped = false;
+          try {
+            stopped = await setMihomoRunning(false);
+            if (!stopped) {
+              throw StateError('Could not stop Mihomo network listeners');
+            }
+          } finally {
+            _restoreMihomo = stopped || !isMihomoRunning();
+          }
+        }
         await releaseMihomoProxy();
         if (endpoint != null && !await isHttpPortAvailable(endpoint)) {
           throw StateError(
@@ -157,7 +162,7 @@ final class NativeCoreHandoff {
         } else if (endpoint != null) {
           if (!await waitForHttpEndpoint(endpoint) || !runtime.isRunning) {
             throw StateError(
-              '${spec.kind.label} HTTP port ${endpoint.port} did not start',
+              '${spec.kind.label} HTTP proxy on port ${endpoint.port} did not pass a traffic check',
             );
           }
           // Mark ownership before writing OS settings so any partial platform

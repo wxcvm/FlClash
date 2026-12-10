@@ -1,9 +1,31 @@
 package core
 
 import (
+	"context"
+	"errors"
 	"testing"
 	"time"
 )
+
+func TestDelayBusyAndCancelledAreNotNodeVerdicts(t *testing.T) {
+	withProbeProxies(t, "node")
+	for range cap(delayTestSlots) {
+		delayTestSlots.acquire(context.Background())
+		defer delayTestSlots.release()
+	}
+	params := &TestDelayParams{ProxyName: "node", Timeout: 1}
+	got, err := testDelay(context.Background(), params)
+	var failure *MethodError
+	if got != nil || !errors.As(err, &failure) || failure.Code != "probe_busy" {
+		t.Fatalf("saturated probe = %+v, %v", got, err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	got, err = testDelay(ctx, params)
+	if got != nil || !errors.As(err, &failure) || failure.Code != "probe_stale" {
+		t.Fatalf("cancelled probe = %+v, %v", got, err)
+	}
+}
 
 func TestEffectiveDelayTestTimeout(t *testing.T) {
 	tests := []struct {

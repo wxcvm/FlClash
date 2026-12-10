@@ -5,13 +5,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/metacubex/http"
 	"io"
 	"net"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/metacubex/http"
+	"github.com/metacubex/http/httptrace"
 	N "github.com/metacubex/mihomo/common/net"
 	"github.com/metacubex/mihomo/component/ca"
 	"github.com/metacubex/mihomo/constant"
@@ -229,14 +231,15 @@ func probeErrorKind(err error) string {
 }
 
 type probeRequest struct {
-	method        string
-	url           string
-	proxyName     string
-	headers       map[string]string
-	body          []byte
-	timeout       time.Duration
-	maxBody       int64
-	downloadBytes int64
+	method         string
+	url            string
+	proxyName      string
+	headers        map[string]string
+	body           []byte
+	timeout        time.Duration
+	maxBody        int64
+	downloadBytes  int64
+	downloadWindow time.Duration
 
 	// A followed redirect loses the Location that Netflix names its region in.
 	noRedirect bool
@@ -248,17 +251,19 @@ type probeRequest struct {
 }
 
 type ProbeResult struct {
-	StatusCode     int
-	Delay          int64
-	Body           string
-	Url            string
-	Chains         []string
-	Error          string
-	Message        string
-	CoreEpoch      uint64
-	RouteVersion   uint64
-	DownloadBytes  int64
-	DownloadMillis int64
+	StatusCode      int
+	Delay           int64
+	Body            string
+	Url             string
+	Chains          []string
+	Error           string
+	Message         string
+	CoreEpoch       uint64
+	RouteVersion    uint64
+	DownloadBytes   int64
+	DownloadMillis  int64
+	FirstBodyMillis int64
+	Stage           string
 
 	header    http.Header
 	cause     error
@@ -274,6 +279,10 @@ func runProbe(parent context.Context, req probeRequest) *ProbeResult {
 		result.cause = err
 		result.Error = probeErrorKind(err)
 		result.Message = err.Error()
+		var dnsErr *net.DNSError
+		if errors.As(err, &dnsErr) {
+			result.Stage = "dns"
+		}
 		return result
 	}
 
@@ -299,7 +308,11 @@ func runProbe(parent context.Context, req probeRequest) *ProbeResult {
 	if timeout <= 0 {
 		timeout = defaultProbeTimeout
 	}
-	if !probeSlots.acquireWithin(parent, timeout) {
+	wait := timeout
+	if req.downloadWindow > 0 {
+		wait = min(wait, 500*time.Millisecond)
+	}
+	if !probeSlots.acquireWithin(parent, wait) {
 		return nil
 	}
 	defer probeSlots.release()
@@ -314,6 +327,16 @@ func runProbe(parent context.Context, req probeRequest) *ProbeResult {
 	method := req.method
 	if method == "" {
 		method = http.MethodGet
+	}
+	var transferCancel context.CancelCauseFunc
+	var stage atomic.Int32
+	if req.downloadWindow > 0 {
+		ctx, transferCancel = context.WithCancelCause(ctx)
+		defer transferCancel(nil)
+		ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+			TLSHandshakeStart: func() { stage.Store(1) },
+			GotConn:           func(httptrace.GotConnInfo) { stage.Store(2) },
+		})
 	}
 	request, err := http.NewRequestWithContext(ctx, method, req.url, body)
 	if err != nil {
@@ -340,6 +363,9 @@ func runProbe(parent context.Context, req probeRequest) *ProbeResult {
 	start := time.Now()
 	response, err := client.Do(request)
 	if err != nil {
+		if req.downloadWindow > 0 {
+			result.Stage = [...]string{"connect", "tls", "headers"}[stage.Load()]
+		}
 		return fail(err)
 	}
 	defer func() {
@@ -353,13 +379,30 @@ func runProbe(parent context.Context, req probeRequest) *ProbeResult {
 		result.Chains = route.chains
 	}
 	if req.downloadBytes > 0 && response.StatusCode == http.StatusOK {
-		start := time.Now()
-		n, err := io.CopyN(io.Discard, response.Body, req.downloadBytes)
-		// Retain bytes received before the deadline for time-bounded speed
-		// samples. An early EOF or other transport error is still rejected.
+		sampleStarted := time.Now()
+		var first int64
+		if transferCancel != nil {
+			result.Stage = "first-byte"
+			var initial [1]byte
+			if _, err := io.ReadFull(response.Body, initial[:]); err != nil {
+				return fail(err)
+			}
+			sampleStarted = time.Now()
+			result.FirstBodyMillis = sampleStarted.Sub(start).Milliseconds()
+			result.Stage = "body"
+			first = 1
+			timer := time.AfterFunc(req.downloadWindow, func() {
+				transferCancel(context.DeadlineExceeded)
+			})
+			defer timer.Stop()
+		}
+		n, err := io.CopyN(io.Discard, response.Body, req.downloadBytes-first)
+		if err != nil && transferCancel != nil && errors.Is(context.Cause(ctx), context.DeadlineExceeded) {
+			err = context.DeadlineExceeded
+		}
 		if err == nil || probeErrorKind(err) == probeErrorTimeout {
-			result.DownloadBytes = n
-			result.DownloadMillis = max(1, time.Since(start).Milliseconds())
+			result.DownloadBytes = n + first
+			result.DownloadMillis = max(1, time.Since(sampleStarted).Milliseconds())
 		}
 		if err != nil {
 			return fail(err)

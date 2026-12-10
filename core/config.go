@@ -29,6 +29,7 @@ var (
 	configMu            sync.Mutex
 	currentConfig       *config.Config
 	appliedConfigDigest *configDigest
+	appliedCoreOptions  CoreOptions
 
 	errConfigNotApplied = errors.New("config is not applied")
 	errNotInitialized   = errors.New("not initialized")
@@ -164,9 +165,19 @@ func applyConfig(params *SetupParams) error {
 	configMu.Lock()
 	defer configMu.Unlock()
 
+	previousOptions := appliedCoreOptions
+	previousOptions.TestURL = currentTestURL()
 	applyOptions(params.Options)
 	cfg, digest, err := loadSetupConfigSnapshot(params)
 	if err != nil {
+		if currentConfig != nil && appliedConfigDigest != nil {
+			applyOptions(previousOptions)
+			logError("config apply failed; keeping the active profile: %v", err)
+			return &MethodError{
+				Code: "config_rejected", Message: err.Error(),
+				Details: map[string]bool{"retained": true},
+			}
+		}
 		// The fallback is what keeps the listeners serving while the host
 		// reports the error, but it applies a config with no proxies in it.
 		// From the UI that is indistinguishable from a subscription that went
@@ -189,6 +200,7 @@ func applyConfig(params *SetupParams) error {
 	appliedConfigDigest = nil
 	if err == nil {
 		appliedConfigDigest = &digest
+		appliedCoreOptions = params.Options
 	}
 	hub.ApplyConfig(prepareEgress(cfg))
 	currentRuleTable.observe()

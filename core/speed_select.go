@@ -69,7 +69,7 @@ func handleSelectSpeedProxy(params *ChangeProxyParams) *ChangeProxyResult {
 	member := speedGroupMember(group, params.ProxyName)
 	before, err := speedSelectionState(groupProxy)
 	epoch, version := routeStamp()
-	pathGeneration := networkPathGeneration
+	pathGeneration := networkPathGeneration.Load()
 	revision := selectionRevision
 	selectMu.Unlock()
 	configMu.Unlock()
@@ -101,7 +101,7 @@ func handleSelectSpeedProxy(params *ChangeProxyParams) *ChangeProxyResult {
 	defer selectMu.Unlock()
 	currentEpoch, currentVersion := routeStamp()
 	if currentEpoch != epoch || currentVersion != version ||
-		selectionRevision != revision || networkPathGeneration != pathGeneration ||
+		selectionRevision != revision || networkPathGeneration.Load() != pathGeneration ||
 		lookupProxy(params.GroupName) != groupProxy ||
 		speedGroupMember(group, params.ProxyName) != member {
 		return fail(errors.New("speed selection changed during health check"))

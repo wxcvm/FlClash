@@ -1,4 +1,11 @@
 {
+  "downloadProbeUrl": "다운로드 측정 URL",
+  "downloadProbeUrlHint": "HTTPS URL (비워 두면 기본값 사용)",
+  "downloadProbeInvalidUrl": "인증 정보나 프래그먼트가 없는 HTTPS URL을 입력하세요",
+  "downloadProbeInsufficient": "샘플 부족",
+  "downloadProbeBusy": "측정 대기열이 가득 찼습니다",
+  "downloadProbeIdle": "측정 안 됨",
+  "downloadProbeAction": "실제 다운로드 속도 측정 (데이터 사용)",
   "rule": "규칙",
   "rules": "규칙",
   "global": "전역",

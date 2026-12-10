@@ -46,8 +46,40 @@ class DownloadSpeedAutoGroup extends Notifier<String?> {
   void select(String? name) => state = name;
 }
 
-/// Missing entries are untested; zero means a completed unsuccessful test.
-typedef DownloadSpeedSample = ({bool running, int bytesPerSecond});
+typedef DownloadSpeedSample = ({
+  bool running,
+  int bytesPerSecond,
+  String? issue,
+  int observedRate,
+});
+
+final downloadProbeUrlProvider = Provider<String>(
+  (ref) => ref.watch(appSettingProvider.select((value) => value.downloadProbeUrl)),
+);
+
+bool isValidDownloadProbeUrl(String input) {
+  if (input.isEmpty) return true;
+  final uri = Uri.tryParse(input);
+  return uri != null &&
+      uri.scheme == 'https' &&
+      uri.host.isNotEmpty &&
+      !uri.authority.contains('@') &&
+      !uri.hasFragment;
+}
+
+String? downloadProbeIssue(Map<String, dynamic> result) {
+  final error = result['error'];
+  final rate = result['bytes-per-second'];
+  if (error is! String || error.isEmpty) {
+    return rate is num && rate > 0 ? null : 'failed';
+  }
+  return switch ((error, result['stage'], result['http-status'])) {
+    ('http', _, final int status) when status > 0 => 'HTTP $status',
+    ('failed' || 'timeout', 'dns', _) => 'DNS',
+    ('failed' || 'timeout', 'tls', _) => 'TLS',
+    _ => error,
+  };
+}
 
 final downloadSpeedResultsProvider =
     NotifierProvider<DownloadSpeedResults, Map<String, DownloadSpeedSample>>(
@@ -60,15 +92,32 @@ class DownloadSpeedResults extends Notifier<Map<String, DownloadSpeedSample>> {
     ref.watch(currentProfileIdProvider);
     ref.watch(coreStatusProvider);
     ref.watch(routeTrackerProvider.select((route) => route.hostEpoch));
+    ref.watch(downloadProbeUrlProvider);
     return {};
   }
 
   void start(String name) {
-    state = {...state, name: (running: true, bytesPerSecond: 0)};
+    state = {
+      ...state,
+      name: (running: true, bytesPerSecond: 0, issue: null, observedRate: 0),
+    };
   }
 
-  void finish(String name, int bytesPerSecond) {
-    state = {...state, name: (running: false, bytesPerSecond: bytesPerSecond)};
+  void finish(
+    String name,
+    int bytesPerSecond, {
+    String? issue,
+    int observedRate = 0,
+  }) {
+    state = {
+      ...state,
+      name: (
+        running: false,
+        bytesPerSecond: bytesPerSecond,
+        issue: issue,
+        observedRate: observedRate,
+      ),
+    };
   }
 
   void discardRunning(String name) {
@@ -94,6 +143,7 @@ class DownloadSpeedSortSnapshot extends Notifier<Map<String, int>> {
     ref.watch(currentProfileIdProvider);
     ref.watch(coreStatusProvider);
     ref.watch(routeTrackerProvider.select((route) => route.hostEpoch));
+    ref.watch(downloadProbeUrlProvider);
     return {};
   }
 

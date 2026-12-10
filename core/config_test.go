@@ -535,15 +535,17 @@ func TestTestDelayRejectsAnUnknownProxyWithoutWaitingForASlot(t *testing.T) {
 		}
 	})
 
-	done := make(chan *Delay, 1)
+	done := make(chan error, 1)
 	go func() {
-		done <- handleTestDelay(&TestDelayParams{ProxyName: "missing", Timeout: 1})
+		_, err := testDelay(context.Background(), &TestDelayParams{ProxyName: "missing", Timeout: 1})
+		done <- err
 	}()
 
 	select {
-	case delay := <-done:
-		if delay.Value != delayFailed {
-			t.Errorf("value = %d, want %d", delay.Value, delayFailed)
+	case err := <-done:
+		var problem *MethodError
+		if !errors.As(err, &problem) || problem.Code != "probe_unavailable" {
+			t.Errorf("missing proxy = %v, want probe_unavailable", err)
 		}
 	case <-time.After(time.Second):
 		t.Fatal("an unknown proxy queued behind a saturated delay-test semaphore")
@@ -826,6 +828,39 @@ func TestApplyConfigTellsARejectedProfileFromAFailedCall(t *testing.T) {
 	}
 }
 
+func TestApplyConfigKeepsLastGoodProfileAfterParseFailure(t *testing.T) {
+	home := t.TempDir()
+	previousHome := constant.Path.HomeDir()
+	constant.SetHomeDir(home)
+	t.Cleanup(func() { constant.SetHomeDir(previousHome) })
+	cfg := &config.Config{}
+	withCurrentConfig(t, cfg)
+	oldDigest, oldOptions := appliedConfigDigest, appliedCoreOptions
+	savedOptions := oldOptions
+	savedOptions.TestURL = currentTestURL()
+	t.Cleanup(func() {
+		appliedConfigDigest, appliedCoreOptions = oldDigest, oldOptions
+		applyOptions(savedOptions)
+	})
+	digest := digestConfigBytes([]byte("last good profile"))
+	appliedConfigDigest = &digest
+	beforeEpoch, beforeVersion := routeStamp()
+	if err := os.WriteFile(filepath.Join(home, "config.yaml"), []byte("proxies: [unterminated\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err := applyConfig(&SetupParams{Options: CoreOptions{TestURL: "https://changed.invalid/generate_204"}})
+	var methodErr *MethodError
+	if !errors.As(err, &methodErr) || methodErr.Code != "config_rejected" {
+		t.Fatalf("applyConfig = %v, want config_rejected", err)
+	}
+	afterEpoch, afterVersion := routeStamp()
+	if currentConfig != cfg || appliedConfigDigest != &digest ||
+		beforeEpoch != afterEpoch || beforeVersion != afterVersion ||
+		currentTestURL() != savedOptions.TestURL {
+		t.Fatal("rejected configuration replaced the current profile or route")
+	}
+}
+
 func TestHandleSetupConfigLeavesTheListenerAloneOnSuccess(t *testing.T) {
 	withSetupConfig(t, func(*SetupParams) error { return nil })
 
@@ -891,10 +926,11 @@ func TestTestDelayQueuesWhenTheTimeoutIsUnset(t *testing.T) {
 	go func() {
 		// A refused port rather than the default URL: the probe this is proving
 		// will eventually happen should not leave the machine.
-		done <- handleTestDelay(&TestDelayParams{
+		result, _ := testDelay(context.Background(), &TestDelayParams{
 			ProxyName: "queued",
 			TestUrl:   "http://127.0.0.1:1",
 		})
+		done <- result
 	}()
 
 	select {
@@ -981,11 +1017,12 @@ func TestTestDelayDoesNotSpendTheProbeBudgetQueueing(t *testing.T) {
 	done := make(chan *Delay, 1)
 	start := time.Now()
 	go func() {
-		done <- handleTestDelay(&TestDelayParams{
+		result, _ := testDelay(context.Background(), &TestDelayParams{
 			ProxyName: "queued",
 			TestUrl:   "http://" + addr.String(),
 			Timeout:   timeout.Milliseconds(),
 		})
+		done <- result
 	}()
 
 	time.Sleep(queueFor)
@@ -1037,11 +1074,11 @@ func TestTestDelayKeepsToTheTimeoutTheGroupNames(t *testing.T) {
 	}
 
 	start := time.Now()
-	delay := handleTestDelay(&TestDelayParams{ProxyName: "node", TestUrl: testURL})
+	delay, err := testDelay(context.Background(), &TestDelayParams{ProxyName: "node", TestUrl: testURL})
 	elapsed := time.Since(start)
 
-	if delay == nil || delay.Value != delayTimedOut {
-		t.Fatalf("delay = %+v, want a timeout", delay)
+	if err != nil || delay == nil || delay.Value != delayTimedOut {
+		t.Fatalf("delay = %+v, %v; want a dial timeout result", delay, err)
 	}
 	if elapsed > time.Second {
 		t.Errorf("handleTestDelay returned after %v, want the %v the group names rather than the host's 5s", elapsed, named)
@@ -1065,7 +1102,8 @@ func TestTestDelayStopsQueueingOnceTheTimeoutIsSpent(t *testing.T) {
 
 	done := make(chan *Delay, 1)
 	go func() {
-		done <- handleTestDelay(&TestDelayParams{ProxyName: "queued", Timeout: 20})
+		result, _ := testDelay(context.Background(), &TestDelayParams{ProxyName: "queued", Timeout: 20})
+		done <- result
 	}()
 
 	select {

@@ -66,6 +66,79 @@ func TestDownloadProbeRequiresCompleteSample(t *testing.T) {
 	}
 }
 
+func TestDownloadWindowStartsAfterFirstByte(t *testing.T) {
+	withProbeProxies(t, "speed-node")
+	const firstByteWait = 100 * time.Millisecond
+	server := probeServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.(http.Flusher).Flush()
+		time.Sleep(firstByteWait)
+		_, _ = w.Write([]byte(strings.Repeat("x", 1024)))
+	})
+	result := runProbe(context.Background(), probeRequest{
+		url:            server.URL,
+		proxyName:      "speed-node",
+		timeout:        2 * time.Second,
+		downloadBytes:  1024,
+		downloadWindow: 60 * time.Millisecond,
+	})
+	if result == nil || result.Error != "" || result.DownloadBytes != 1024 ||
+		result.FirstBodyMillis < firstByteWait.Milliseconds()-5 ||
+		result.DownloadMillis >= result.FirstBodyMillis {
+		t.Fatalf("first-byte delay consumed the body window: %+v", result)
+	}
+}
+
+func TestDownloadWindowCancelsStalledBody(t *testing.T) {
+	withProbeProxies(t, "speed-node")
+	server := probeServer(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(strings.Repeat("x", 1024)))
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+	})
+	result := runProbe(context.Background(), probeRequest{
+		url:            server.URL,
+		proxyName:      "speed-node",
+		timeout:        2 * time.Second,
+		downloadBytes:  2048,
+		downloadWindow: 60 * time.Millisecond,
+	})
+	if result == nil || result.Error != probeErrorTimeout ||
+		result.Stage != "body" || result.DownloadBytes != 1024 ||
+		result.DownloadMillis > 1500 {
+		t.Fatalf("body window did not retain the partial transfer: %+v", result)
+	}
+}
+
+func TestSpeedCustomEndpointAndInsufficientSample(t *testing.T) {
+	const target = "https://test.invalid/sample.bin?size=2048"
+	result := testSpeed(context.Background(), &SpeedTestParams{ProxyName: "node", TestURL: target},
+		func(ctx context.Context, req probeRequest) *ProbeResult {
+			if req.url != target || !req.noRedirect || req.downloadWindow != downloadSpeedWindow {
+				t.Fatalf("unexpected explicit endpoint request: %+v", req)
+			}
+			if _, ok := ctx.Deadline(); !ok {
+				t.Fatal("missing whole RPC deadline")
+			}
+			return &ProbeResult{StatusCode: http.StatusOK, Error: probeErrorTimeout,
+				Stage: "body", DownloadBytes: 64 * 1024, DownloadMillis: 2000}
+		})
+	if result.Error != "insufficient-sample" || result.ObservedBytesPerSecond != 32*1024 ||
+		result.BytesPerSecond != 0 || result.Bytes != 64*1024 {
+		t.Fatalf("insufficient sample was either hidden or ranked: %+v", result)
+	}
+	for _, invalid := range []string{"http://test.invalid/file", "https://a@host/file", "https://host/file#part", "https:///file"} {
+		result := testSpeed(context.Background(), &SpeedTestParams{ProxyName: "node", TestURL: invalid},
+			func(context.Context, probeRequest) *ProbeResult {
+				t.Fatal("invalid URL reached the dialer")
+				return nil
+			})
+		if result.Error != "invalid-endpoint" {
+			t.Fatalf("invalid endpoint = %+v", result)
+		}
+	}
+}
+
 func TestSpeedUsesLargerSampleOnlyForSustainedTest(t *testing.T) {
 	for _, sustained := range []bool{false, true} {
 		want := int64(downloadSpeedBytes)
@@ -154,7 +227,7 @@ func TestSpeedRejectsCompletedSampleAfterCancellation(t *testing.T) {
 }
 
 func TestSpeedCancellationRespectsDispatchOrder(t *testing.T) {
-	var registry speedTestRegistry
+	var registry probeCallRegistry
 	old, finishOld := registry.start(1)
 	defer finishOld()
 	newer, finishNew := registry.start(3)

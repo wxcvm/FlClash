@@ -1,7 +1,10 @@
 name: FlClash v0.9.5 Windows x64 speed and multi-core test artifact
 on:
   push:
-    branches: [codex/windows-flclash-v095-speed-multicore-20261210]
+    branches:
+      - codex/windows-flclash-v095-speed-multicore-20261210
+      - codex/flclash-stability-v095
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -61,6 +64,37 @@ jobs:
           echo "a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505  $bundle" | sha256sum -c -
       - name: Install dependencies
         run: flutter pub get
+      - name: Generate models and check the Flutter app
+        shell: pwsh
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: '2'
+        run: |
+          $manifest = [IO.File]::ReadAllText('pubspec.yaml')
+          try {
+            [IO.File]::WriteAllText('pubspec.yaml', $manifest.Replace('build_assets: true', 'build_assets: false'))
+            dart run build_runner build --delete-conflicting-outputs
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            [IO.File]::WriteAllText('pubspec.yaml', $manifest)
+          }
+          flutter analyze --no-fatal-infos
+      - name: Record generated source diff
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          git diff --binary -- lib/l10n lib/models/generated lib/providers/generated > "$RUNNER_TEMP/flclash-codegen.patch"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: FlClash-codegen-${{ github.sha }}
+          path: ${{ runner.temp }}/flclash-codegen.patch
+          retention-days: 3
+      - name: Verify core regressions
+        shell: bash
+        working-directory: core
+        env:
+          CGO_ENABLED: '0'
+        run: go test -mod=readonly -timeout 3m ./...
       - name: Register Windows packaging tool paths
         shell: pwsh
         run: |
@@ -87,6 +121,9 @@ jobs:
           test/core/desktop/native_clash_controller_test.dart
           test/core/desktop/native_core_test.dart
           test/core/desktop/native_handoff_test.dart
+          test/core/desktop/native_proxy_test.dart
+          test/core/protocol_contract_test.dart
+          test/providers/download_speed_format_test.dart
           test/providers/proxies_action_test.dart
       - name: Build Windows preview packages
         env:
@@ -110,7 +147,15 @@ jobs:
               authenticode = if ($file.Extension -eq '.exe') { (Get-AuthenticodeSignature $file.FullName).Status.ToString() } else { 'Not applicable to ZIP container' }
             }
           })
-          [ordered]@{ sourceSha = $env:GITHUB_SHA; architecture = 'x64'; assets = $items } |
+          $innerSha = git -C core/Clash.Meta rev-parse HEAD
+          $overlayStamp = Join-Path (git -C core/Clash.Meta rev-parse --absolute-git-dir) 'flclash-mihomo-recovery.json'
+          [ordered]@{
+            sourceSha = $env:GITHUB_SHA
+            mihomoSha = $innerSha
+            overlaySha256 = (Get-FileHash $overlayStamp -Algorithm SHA256).Hash
+            architecture = 'x64'
+            assets = $items
+          } |
             ConvertTo-Json -Depth 4 | Set-Content candidate-assets/manifest.json
       - name: Smoke test installer on the disposable GitHub runner
         shell: powershell

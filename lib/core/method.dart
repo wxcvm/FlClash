@@ -23,6 +23,7 @@ enum CoreMethod {
   proxySelectSpeed('proxy.selectSpeed'),
   proxyDefinition('proxy.definition'),
   proxyTestDelay('proxy.testDelay'),
+  proxyStopDelay('proxy.stopDelay'),
   proxyTestSpeed('proxy.testSpeed'),
   proxyStopSpeed('proxy.stopSpeed'),
   proxyValidate('proxy.validate'),

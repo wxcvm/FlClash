@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -29,9 +30,12 @@ func TestUnifiedDelayPreservesFirstSuccessfulMeasurement(t *testing.T) {
 	t.Cleanup(func() { tunnel.UpdateProxies(nil, nil) })
 
 	started := time.Now()
-	result := handleTestDelay(&TestDelayParams{
+	result, err := testDelay(context.Background(), &TestDelayParams{
 		ProxyName: "node", TestUrl: server.URL, Timeout: 5000,
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if elapsed := time.Since(started); elapsed > manualDelayWarmBudget+2*time.Second {
 		t.Errorf("warm request stretched a successful sample to %v", elapsed)
 	}

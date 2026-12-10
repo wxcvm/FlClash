@@ -15,8 +15,11 @@ This pin already implements the Windows NCSI exclusions and the final-dial-failu
 hook for TCP and UDP. The source extension verifies both and tests host callback
 delivery, without changing how the tunnel routes or retries dial attempts.
 
-Windows, Android and desktop CI apply the source extension before building the core.
-To reproduce locally, run
+Desktop build hooks and Android's Go binding task run the same verifier as CI.
+The verifier refuses to overwrite modified upstream sources and records the
+verified input and output digests in the submodule's Git directory. The first
+build in a clean checkout applies the extension; later builds verify it. Use
+Python 3 on PATH. For direct Go builds, run
 python tool/mihomo-recovery/apply.py core/Clash.Meta in a clean checkout
 then build normally. The Windows artifact is a core executable, not a full
 installer. Real traffic, protocol handshakes and failure/recovery under load
@@ -34,6 +37,5 @@ protobuf filename, while `Path.MMDB()` still returns the metadata DB path.
 
 `flclash_geo_path_test.go` reproduces both packaged files being present and
 ensures MMDB discovery cannot change the protobuf filename. This is applied
-by the existing source-extension step for GitHub Windows, Android and desktop
-builds; ordinary local builds must run `apply.py` before compiling the core.
+by the common source-extension step for local builds and CI.
 No user subscription, GEOIP rules or GeoIP resource files are rewritten.

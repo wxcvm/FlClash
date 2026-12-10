@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
 import 'build_cache.dart';
+import 'error.dart';
 import 'fingerprint.dart';
 import 'go_builder.dart';
 import 'options.dart';
@@ -49,10 +52,24 @@ Future<BuildReport> buildPlatform(BuildRequest request) async {
   final config = BuildConfig.load(rootDir: rootDir);
   final cache = BuildCache(rootDir: rootDir);
   final notice = BuildNotice();
-  final harnessInputs = switch (request.harnessDir) {
-    null => const <String>[],
-    final dir => collectPackageInputs(dir),
-  };
+  final overlay = p.join(rootDir, 'tool', 'mihomo-recovery');
+  final verification = await Process.run(
+    Platform.isWindows ? 'python.exe' : 'python3',
+    [p.join(overlay, 'apply.py'), p.join(rootDir, 'core', 'Clash.Meta')],
+    workingDirectory: rootDir,
+  );
+  if (verification.exitCode != 0) {
+    throw BuildException(
+      'Mihomo source preparation failed: ${verification.stderr}',
+    );
+  }
+  final harness = request.harnessDir;
+  final harnessInputs = [
+    if (harness != null) ...collectPackageInputs(harness),
+    for (final file in Directory(overlay).listSync().whereType<File>())
+      if (const {'.py', '.json', '.go'}.contains(p.extension(file.path)))
+        file.path,
+  ];
 
   final core = await GoBuilder(
     rootDir: rootDir,

@@ -68,7 +68,7 @@ func handleClearDnsCache() {
 var resetNetworkResolver = dns.ClearAll
 
 // Guarded by configMu; a passive change invalidates pending selection checks.
-var networkPathGeneration uint64
+var networkPathGeneration atomic.Uint64
 
 // handleNetworkChanged is how the desktop host reports a new network, which
 // Android's NetworkObserver reports through handleResetNetwork. The epoch
@@ -87,7 +87,7 @@ func resetNetworkPath() {
 	cancelRecoveryHealth()
 	configMu.Lock()
 	defer configMu.Unlock()
-	networkPathGeneration++
+	networkPathGeneration.Add(1)
 	resetNetworkResolver()
 }
 

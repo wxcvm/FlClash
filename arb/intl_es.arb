@@ -1,4 +1,11 @@
 {
+  "downloadProbeUrl": "URL de la prueba de descarga",
+  "downloadProbeUrlHint": "URL HTTPS (vacía para usar la predeterminada)",
+  "downloadProbeInvalidUrl": "Introduce una URL HTTPS sin credenciales ni fragmento",
+  "downloadProbeInsufficient": "Muestra insuficiente",
+  "downloadProbeBusy": "Cola de pruebas ocupada",
+  "downloadProbeIdle": "Sin medir",
+  "downloadProbeAction": "Medir la velocidad real de descarga (consume datos)",
   "rule": "Regla",
   "rules": "Reglas",
   "global": "Global",

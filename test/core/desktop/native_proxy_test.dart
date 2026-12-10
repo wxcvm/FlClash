@@ -263,15 +263,29 @@ void main() {
     expect(await isNativeHttpPortAvailable(endpoint), isTrue);
   });
 
-  test('readiness check connects to an actual loopback listener', () async {
-    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-    addTearDown(server.close);
+  test('readiness requires a response from the proxy, not only its port', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final requests = <Uri>[];
+    final target = Uri.parse('http://probe.invalid/generate_204');
+    var status = HttpStatus.badGateway;
+    server.listen((request) async {
+      requests.add(request.uri);
+      request.response.statusCode = status;
+      await request.response.close();
+    });
+    final endpoint = NativeHttpEndpoint(server.port);
+    Future<bool> ready() => waitForNativeHttpEndpoint(
+      endpoint,
+      timeout: const Duration(seconds: 1),
+      probeUrl: target,
+    );
+    expect(await ready(), isFalse);
+    status = HttpStatus.noContent;
     expect(
-      await waitForNativeHttpEndpoint(
-        NativeHttpEndpoint(server.port),
-        timeout: const Duration(seconds: 1),
-      ),
+      await ready(),
       isTrue,
     );
+    expect(requests, [target, target]);
   });
 }

@@ -3,6 +3,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/download_speed.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/views/config/on_demand.dart';
@@ -46,6 +47,36 @@ class DelayTestTimeoutItem extends ConsumerWidget {
       onChanged: (ref, value) => ref
           .read(appSettingProvider.notifier)
           .update((state) => state.copyWith(delayTestTimeout: value)),
+    );
+  }
+}
+
+class _DownloadProbeUrlItem extends ConsumerWidget {
+  const _DownloadProbeUrlItem();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.appLocalizations;
+    final url = ref.watch(downloadProbeUrlProvider);
+    return ListItem(
+      title: Text(l.downloadProbeUrl),
+      subtitle: Text(url.isEmpty ? l.defaultText : url),
+      onTap: () async {
+        final value = await dialogs.showCommonDialog<String>(
+          child: InputDialog(
+            title: l.downloadProbeUrl,
+            value: url,
+            labelText: l.downloadProbeUrlHint,
+            validator: (value) => isValidDownloadProbeUrl(value?.trim() ?? '')
+                ? null
+                : l.downloadProbeInvalidUrl,
+          ),
+        );
+        if (!context.mounted || value == null) return;
+        ref
+            .read(appSettingProvider.notifier)
+            .update((state) => state.copyWith(downloadProbeUrl: value.trim()));
+      },
     );
   }
 }
@@ -313,6 +344,7 @@ class GeneralView extends ConsumerWidget {
   List<Widget> _connectionItems() {
     return [
       const DelayTestTimeoutItem(),
+      const _DownloadProbeUrlItem(),
       _clashToggle(
         title: (l) => l.alwaysFindProcess,
         select: (state) => state.findProcessMode == FindProcessMode.always,

@@ -1,4 +1,11 @@
 {
+  "downloadProbeUrl": "Download test URL",
+  "downloadProbeUrlHint": "HTTPS URL (blank uses the default)",
+  "downloadProbeInvalidUrl": "Enter an HTTPS URL without credentials or a fragment",
+  "downloadProbeInsufficient": "Insufficient sample",
+  "downloadProbeBusy": "Test queue busy",
+  "downloadProbeIdle": "Untested",
+  "downloadProbeAction": "Test actual download speed (uses data)",
   "rule": "Rule",
   "rules": "Rules",
   "global": "Global",

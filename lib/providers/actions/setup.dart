@@ -958,8 +958,9 @@ class SetupAction extends _$SetupAction {
       await preloadInvoke?.call();
       return _SetupTaskResult.completed;
     }
-    // Go answers a config it rejects by running its built-in default, which
-    // has no proxies, so until this push succeeds no applied config is known.
+    final previousInputs = _appliedInputs;
+    final previousMd5 = globalState.lastConfigMd5;
+    final previousCounts = globalState.lastConfigCounts;
     _appliedInputs = null;
     globalState.lastConfigMd5 = null;
     globalState.lastConfigCounts = null;
@@ -973,10 +974,16 @@ class SetupAction extends _$SetupAction {
     var setupFailed = false;
     await globalState.loadingRun(
       () async {
+        File? configFile;
+        String? previousYaml;
         try {
           if (setupParams.base == null) {
             final configFilePath = await appPath.configFilePath;
-            await File(configFilePath).writeAsStringAtomically(yamlString);
+            configFile = File(configFilePath);
+            if (previousMd5 != null && await configFile.exists()) {
+              previousYaml = await configFile.readAsString();
+            }
+            await configFile.writeAsStringAtomically(yamlString);
           }
           final profileId = profile?.id;
           if (profileId != null) {
@@ -1000,8 +1007,23 @@ class SetupAction extends _$SetupAction {
             if (error.code != 'config_rejected') {
               rethrow;
             }
-            globalState.lastConfigCounts = configCountsOf(const {});
-            await globalState.safeRun(() => onUpdated?.call());
+            final details = error.details;
+            if (details is Map && details['retained'] == true) {
+              _appliedInputs = previousInputs;
+              globalState.lastConfigMd5 = previousMd5;
+              globalState.lastConfigCounts = previousCounts;
+              if (configFile != null &&
+                  previousYaml != null &&
+                  await configFile.readAsString() == yamlString) {
+                await configFile.writeAsStringAtomically(previousYaml);
+              }
+              if (system.isAndroid) {
+                await preferences.saveAppliedConfigMd5(previousMd5);
+              }
+            } else {
+              globalState.lastConfigCounts = configCountsOf(const {});
+              await globalState.safeRun(() => onUpdated?.call());
+            }
             throw MessageException(error.message);
           }
         } catch (e, s) {

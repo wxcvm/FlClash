@@ -1,4 +1,11 @@
 {
+  "downloadProbeUrl": "URL замера загрузки",
+  "downloadProbeUrlHint": "URL HTTPS (пустое поле — по умолчанию)",
+  "downloadProbeInvalidUrl": "Введите URL HTTPS без учётных данных и фрагмента",
+  "downloadProbeInsufficient": "Недостаточно данных",
+  "downloadProbeBusy": "Очередь замеров занята",
+  "downloadProbeIdle": "Не измерено",
+  "downloadProbeAction": "Измерить реальную скорость загрузки (расходует трафик)",
   "rule": "Правило",
   "rules": "Правила",
   "global": "Глобальный",

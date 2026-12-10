@@ -134,6 +134,7 @@ void main() {
       final release = Completer<Map<String, dynamic>>();
       when(() => core.testSpeed('HK-01')).thenAnswer((_) => release.future);
       when(core.stopSpeedTests).thenAnswer((_) async {});
+      when(core.stopDelayTests).thenAnswer((_) async {});
       final container = buildContainer();
       container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
       final action = actionOf(container);

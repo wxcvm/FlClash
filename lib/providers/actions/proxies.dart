@@ -101,8 +101,6 @@ class _DelayTestTarget {
 
 typedef _DelayTestBatch = ({List<Proxy> proxies, String? testUrl});
 
-const _manualDelayTimedOut = -1;
-
 class _DelayTestJob {
   _DelayTestJob(Iterable<String> keys, this.timeout, this.generation)
     : held = keys.toSet();
@@ -110,6 +108,7 @@ class _DelayTestJob {
   final Set<String> held;
   final Duration timeout;
   final int generation;
+  final Set<String> busy = {};
   final Set<String> startedOnDispatch = {};
   final Map<String, int?> results = {};
   bool cancelled = false;
@@ -122,7 +121,7 @@ class ProxiesAction extends _$ProxiesAction {
   final TaskPool _delayTestPool = TaskPool(maxConcurrentDelayTests);
   final _delayProbes =
       InFlightProbe<
-        ({CoreController core, String target, Duration timeout}),
+        ({CoreController core, int epoch, String target, Duration timeout}),
         Delay
       >();
 
@@ -179,6 +178,19 @@ class ProxiesAction extends _$ProxiesAction {
       _scheduleAutoSpeed();
     });
     ref.listen(isStartProvider, (_, _) => _scheduleAutoSpeed());
+    ref.listen(routeTrackerProvider.select((route) => route.hostEpoch), (_, _) {
+      cancelDelayTests();
+    });
+    ref.listen(downloadProbeUrlProvider, (_, _) {
+      _speedTestGeneration++;
+      _autoSpeedCursor = 0;
+      _nodeHealth.reset();
+      if (_speedTestPool.activeCount > 0 &&
+          ref.read(coreStatusProvider) == CoreStatus.connected) {
+        unawaited(_core.stopSpeedTests());
+      }
+      _scheduleAutoSpeed();
+    });
     ref.listen(appVisibleProvider, (_, visible) {
       if (system.isAndroid && !visible) {
         _speedTestGeneration++;
@@ -462,6 +474,11 @@ class ProxiesAction extends _$ProxiesAction {
   }
 
   void cancelDelayTests() {
+    if (_delayTestJobs.any((job) => !job.cancelled) &&
+        ref.read(coreStatusProvider) == CoreStatus.connected &&
+        service?.nativeOwnsRuntime != true) {
+      unawaited(_core.stopDelayTests());
+    }
     for (final job in _delayTestJobs) {
       job.cancelled = true;
       job.held.clear();
@@ -997,27 +1014,43 @@ class ProxiesAction extends _$ProxiesAction {
       return 0;
     }
     final results = ref.read(downloadSpeedResultsProvider.notifier);
+    final endpoint = ref.read(downloadProbeUrlProvider);
     results.start(name);
     var speed = 0;
+    var observedRate = 0;
+    String? issue;
     try {
-      final result = await _core.testSpeed(name, sustained: sustained);
+      final result = endpoint.isEmpty
+          ? await _core.testSpeed(name, sustained: sustained)
+          : await _core.testSpeed(name, sustained: sustained, testUrl: endpoint);
+      issue = downloadProbeIssue(result);
       final value = result['bytes-per-second'];
-      if (value is num) {
+      final observed = result['observed-bytes-per-second'];
+      if (issue == null && value is num) {
         speed = value.toInt();
       }
+      if (observed is num) observedRate = observed.toInt();
     } catch (error) {
+      issue = error is CoreMethodException && error.isCoreUnavailable
+          ? 'unavailable'
+          : 'failed';
       commonPrint.log(
         'Download speed test failed for $name: $error',
         logLevel: coreFailureLogLevel(error),
       );
     }
-    if (!isCurrent()) {
+    if (!isCurrent() || issue == 'cancelled' || issue == 'stale') {
       if (ref.mounted) {
         ref.read(downloadSpeedResultsProvider.notifier).discardRunning(name);
       }
       return 0;
     }
-    ref.read(downloadSpeedResultsProvider.notifier).finish(name, speed);
+    ref.read(downloadSpeedResultsProvider.notifier).finish(
+      name,
+      speed,
+      issue: issue,
+      observedRate: observedRate,
+    );
     return speed;
   }
 
@@ -1212,15 +1245,17 @@ class ProxiesAction extends _$ProxiesAction {
         !job.cancelled &&
         _autoSpeedOnline &&
         _latestDelayTestGeneration[target.key] == job.generation;
-    if (targets.length < 2 ||
-        !ref.mounted ||
+    if (!ref.mounted ||
         job.cancelled ||
         !_autoSpeedOnline) {
       return;
     }
     final failed = targets
         .where(
-          (target) => current(target) && (job.results[target.key] ?? 0) < 0,
+          (target) =>
+              current(target) &&
+              (job.busy.contains(target.key) ||
+                  (targets.length > 1 && (job.results[target.key] ?? 0) < 0)),
         )
         .toList();
     if (failed.isEmpty) return;
@@ -1242,29 +1277,19 @@ class ProxiesAction extends _$ProxiesAction {
 
     bool recovered(_DelayTestTarget target) =>
         current(target) && (job.results[target.key] ?? 0) > 0;
-    final sampled = <_DelayTestTarget>{};
     if (targets.any(recovered)) {
-      // One slow transport must not suppress confirmation on another.
-      final types = <String>{};
-      sampled.addAll(
-        failed.where((target) => types.add(target.proxyType)).take(3),
-      );
-      sampled.addAll(
-        failed
-            .where((target) => !sampled.contains(target))
-            .take(3 - sampled.length),
-      );
-      await retry(sampled.toList());
-    } else {
-      for (final target in failed.take(3)) {
-        if (!current(target)) return;
-        sampled.add(target);
-        await retry([target]);
-        if (!current(target)) return;
-        if (recovered(target)) break;
-        if (job.results[target.key] == _manualDelayTimedOut) return;
-      }
+      await retry(failed);
+      return;
     }
+    final types = <String>{};
+    final sampled = failed
+        .where((target) => types.add(target.proxyType))
+        .take(3)
+        .toSet();
+    sampled.addAll(
+      failed.where((target) => !sampled.contains(target)).take(3 - sampled.length),
+    );
+    await retry(sampled.toList());
     if (!sampled.any(recovered)) return;
     final remaining = failed
         .where((target) => !sampled.contains(target))
@@ -1286,8 +1311,10 @@ class ProxiesAction extends _$ProxiesAction {
     }
     try {
       final core = _core;
+      final epoch = ref.read(routeTrackerProvider).hostEpoch;
+      job.busy.remove(target.key);
       final delay = await _delayProbes.run(
-        (core: core, target: target.key, timeout: job.timeout),
+        (core: core, epoch: epoch, target: target.key, timeout: job.timeout),
         () => core.testDelay(
           TestDelayParams(
             proxyName: target.proxyName,
@@ -1298,11 +1325,17 @@ class ProxiesAction extends _$ProxiesAction {
       );
       // An older request must not replace a fresher measurement.
       if (!job.cancelled &&
+          ref.read(routeTrackerProvider).hostEpoch == epoch &&
           _latestDelayTestGeneration[target.key] == job.generation) {
         job.results[target.key] = delay.value;
         setDelay(delay);
       }
     } catch (error) {
+      if (error is CoreMethodException && error.code == 'probe_busy') {
+        job.busy.add(target.key);
+        return;
+      }
+      if (error is CoreMethodException && error.code == 'probe_stale') return;
       if (error is CoreMethodException && error.isCoreUnavailable) {
         job.cancelled = true;
       }

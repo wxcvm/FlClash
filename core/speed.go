@@ -3,7 +3,9 @@ package core
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -12,19 +14,26 @@ const (
 	downloadSpeedBytes   = 2 * 1024 * 1024
 	sustainedSpeedBytes  = 8 * 1024 * 1024
 	minSpeedSampleBytes  = 256 * 1024
-	downloadSpeedTimeout = 12 * time.Second
+	downloadSpeedWindow  = 12 * time.Second
+	downloadSpeedTimeout = 28 * time.Second
 )
 
 type SpeedTestParams struct {
 	ProxyName string `json:"proxy-name"`
 	Sustained bool   `json:"sustained,omitempty"`
+	TestURL   string `json:"test-url,omitempty"`
 }
 
 type SpeedTestResult struct {
-	Name           string `json:"name"`
-	Bytes          int64  `json:"bytes"`
-	BytesPerSecond int64  `json:"bytes-per-second"`
-	Error          string `json:"error,omitempty"`
+	Name                   string `json:"name"`
+	Bytes                  int64  `json:"bytes"`
+	BytesPerSecond         int64  `json:"bytes-per-second"`
+	Error                  string `json:"error,omitempty"`
+	Stage                  string `json:"stage,omitempty"`
+	HTTPStatus             int    `json:"http-status,omitempty"`
+	FirstBodyMillis        int64  `json:"first-body-ms,omitempty"`
+	SampleMillis           int64  `json:"sample-ms,omitempty"`
+	ObservedBytesPerSecond int64  `json:"observed-bytes-per-second,omitempty"`
 }
 
 func downloadBytesPerSecond(bytes, millis int64) int64 {
@@ -40,13 +49,13 @@ func downloadBytesPerSecond(bytes, millis int64) int64 {
 // Calls run on separate goroutines. The dispatch sequence prevents a late
 // cancel handler from stopping a newer test or an older test from starting
 // after the host has cancelled it.
-type speedTestRegistry struct {
+type probeCallRegistry struct {
 	mu      sync.Mutex
 	stopped uint64
 	active  map[uint64]context.CancelFunc
 }
 
-func (r *speedTestRegistry) start(seq uint64) (context.Context, func()) {
+func (r *probeCallRegistry) start(seq uint64) (context.Context, func()) {
 	ctx, cancel := context.WithCancel(context.Background())
 	r.mu.Lock()
 	if seq <= r.stopped {
@@ -66,7 +75,7 @@ func (r *speedTestRegistry) start(seq uint64) (context.Context, func()) {
 	}
 }
 
-func (r *speedTestRegistry) stop(seq uint64) {
+func (r *probeCallRegistry) stop(seq uint64) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if seq > r.stopped {
@@ -80,7 +89,7 @@ func (r *speedTestRegistry) stop(seq uint64) {
 	}
 }
 
-var speedTests speedTestRegistry
+var speedTests probeCallRegistry
 
 func handleSpeedTestCall(call *MethodCall) (any, error) {
 	params, err := decodeArguments[*SpeedTestParams](call)
@@ -102,17 +111,20 @@ func handleTestSpeed(ctx context.Context, params *SpeedTestParams) *SpeedTestRes
 }
 
 // A passive network reset invalidates samples without advancing the route epoch.
-func speedPathStamp() (epoch, version, generation uint64) {
-	configMu.Lock()
-	defer configMu.Unlock()
+func probePathStamp() (epoch, version, generation uint64) {
+	generation = networkPathGeneration.Load()
 	epoch, version = routeStamp()
-	return epoch, version, networkPathGeneration
+	return epoch, version, generation
 }
 
 func testSpeed(ctx context.Context, params *SpeedTestParams, run func(context.Context, probeRequest) *ProbeResult) *SpeedTestResult {
 	result := &SpeedTestResult{Name: params.ProxyName}
-	if params.ProxyName == "" || ctx.Err() != nil {
-		result.Error = probeErrorFailed
+	if ctx.Err() != nil {
+		result.Error = "cancelled"
+		return result
+	}
+	if params.ProxyName == "" {
+		result.Error = "unavailable"
 		return result
 	}
 
@@ -120,27 +132,60 @@ func testSpeed(ctx context.Context, params *SpeedTestParams, run func(context.Co
 	if params.Sustained {
 		sampleBytes = sustainedSpeedBytes
 	}
-	epoch, version, generation := speedPathStamp()
-	probe := run(ctx, probeRequest{
-		method:        http.MethodGet,
-		url:           "https://speed.cloudflare.com/__down?bytes=" + strconv.FormatInt(sampleBytes, 10),
-		proxyName:     params.ProxyName,
-		timeout:       downloadSpeedTimeout,
-		downloadBytes: sampleBytes,
-		noRedirect:    true,
+	endpoint := strings.TrimSpace(params.TestURL)
+	if endpoint == "" {
+		endpoint = "https://speed.cloudflare.com/__down?bytes=" + strconv.FormatInt(sampleBytes, 10)
+	} else {
+		parsed, err := url.Parse(endpoint)
+		if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" ||
+			parsed.User != nil || parsed.Fragment != "" {
+			result.Error = "invalid-endpoint"
+			return result
+		}
+	}
+	epoch, version, generation := probePathStamp()
+	budget, cancel := context.WithTimeout(ctx, downloadSpeedTimeout)
+	defer cancel()
+	probe := run(budget, probeRequest{
+		method:         http.MethodGet,
+		url:            endpoint,
+		proxyName:      params.ProxyName,
+		timeout:        downloadSpeedTimeout,
+		downloadWindow: downloadSpeedWindow,
+		downloadBytes:  sampleBytes,
+		noRedirect:     true,
 		headers: map[string]string{
 			"Accept-Encoding": "identity",
 			"Cache-Control":   "no-cache",
 		},
 	})
-	if probe == nil {
-		result.Error = probeErrorTimeout
+	if ctx.Err() != nil {
+		result.Error = "cancelled"
 		return result
 	}
-	afterEpoch, afterVersion, afterGeneration := speedPathStamp()
-	if ctx.Err() != nil || afterEpoch != epoch || afterVersion != version ||
-		afterGeneration != generation || probe.StatusCode != http.StatusOK {
-		result.Error = probeErrorFailed
+	afterEpoch, afterVersion, afterGeneration := probePathStamp()
+	if afterEpoch != epoch || afterVersion != version || afterGeneration != generation {
+		result.Error = "stale"
+		return result
+	}
+	if probe == nil {
+		result.Error = "busy"
+		if budget.Err() != nil {
+			result.Error = probeErrorTimeout
+		}
+		return result
+	}
+	result.HTTPStatus = probe.StatusCode
+	result.Stage = probe.Stage
+	result.FirstBodyMillis = probe.FirstBodyMillis
+	if probe.StatusCode != http.StatusOK {
+		result.Error = probe.Error
+		switch {
+		case probe.StatusCode != 0:
+			result.Error = "http"
+		case result.Error == "":
+			result.Error = probeErrorFailed
+		}
 		return result
 	}
 	// A slow node can transfer real data without finishing 2 MiB in 12s.
@@ -153,13 +198,20 @@ func testSpeed(ctx context.Context, params *SpeedTestParams, run func(context.Co
 		probe.DownloadMillis > 0
 	if !complete && !partial {
 		result.Error = probe.Error
-		if result.Error == "" {
-			result.Error = probeErrorFailed
+		if result.Error == probeErrorTimeout && probe.DownloadBytes > 0 && probe.DownloadMillis > 0 {
+			result.Error = "insufficient-sample"
+			result.Bytes = probe.DownloadBytes
+			result.SampleMillis = probe.DownloadMillis
+			result.ObservedBytesPerSecond = downloadBytesPerSecond(result.Bytes, result.SampleMillis)
+		} else if result.Error == "" {
+			result.Error = "insufficient-sample"
 		}
 		return result
 	}
 
+	result.Stage = ""
 	result.Bytes = probe.DownloadBytes
+	result.SampleMillis = probe.DownloadMillis
 	result.BytesPerSecond = downloadBytesPerSecond(result.Bytes, probe.DownloadMillis)
 	return result
 }

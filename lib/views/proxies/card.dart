@@ -421,15 +421,31 @@ class _DownloadSpeedText extends ConsumerWidget {
     final sample = ref.watch(
       downloadSpeedResultsProvider.select((results) => results[proxy.name]),
     );
-    final label = switch (sample) {
-      null => '↓ 待测速',
-      (running: true, bytesPerSecond: _) => '↓ 测速中',
-      (running: false, bytesPerSecond: 0) => '↓ 失败',
-      (running: false, :final bytesPerSecond) =>
-        '↓ ${formatDownloadSpeed(bytesPerSecond)}',
-    };
+    final l = context.appLocalizations;
+    final issue = sample?.issue;
+    final String status;
+    if (sample == null) {
+      status = l.downloadProbeIdle;
+    } else if (sample.running) {
+      status = l.running;
+    } else if (issue == null && sample.bytesPerSecond > 0) {
+      status = formatDownloadSpeed(sample.bytesPerSecond);
+    } else {
+      status = switch (issue) {
+        'insufficient-sample' when sample.observedRate > 0 =>
+          '${formatDownloadSpeed(sample.observedRate)} · ${l.downloadProbeInsufficient}',
+        'insufficient-sample' => l.downloadProbeInsufficient,
+        'invalid-endpoint' => l.downloadProbeInvalidUrl,
+        'busy' => l.downloadProbeBusy,
+        'timeout' => l.timeout,
+        'unavailable' || 'unsupported' => l.serviceUnavailable,
+        'DNS' || 'TLS' => '$issue · ${l.delayFailed}',
+        final String code when code.startsWith('HTTP ') => code,
+        _ => l.delayFailed,
+      };
+    }
     return HoverTooltip(
-      message: '点击测试真实下载速度（消耗测试流量）',
+      message: issue == null ? l.downloadProbeAction : status,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: sample?.running == true
@@ -438,7 +454,7 @@ class _DownloadSpeedText extends ConsumerWidget {
                   .read(proxiesActionProvider.notifier)
                   .testProxyDownloadSpeed(proxy),
         child: Text(
-          label,
+          '↓ $status',
           textAlign: TextAlign.end,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,

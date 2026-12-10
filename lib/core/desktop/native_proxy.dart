@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -164,24 +165,73 @@ Future<bool> isNativeHttpPortAvailable(NativeHttpEndpoint endpoint) async {
   }
 }
 
-/// Wait until the native process actually exposes its HTTP port. A successful
-/// Process.start only means spawn succeeded, not that listeners are ready.
 Future<bool> waitForNativeHttpEndpoint(
   NativeHttpEndpoint endpoint, {
-  Duration timeout = const Duration(seconds: 4),
+  Duration timeout = const Duration(seconds: 8),
+  Uri? probeUrl,
 }) async {
-  final deadline = DateTime.now().add(timeout);
-  while (DateTime.now().isBefore(deadline)) {
+  final watch = Stopwatch()..start();
+  while (watch.elapsed < timeout) {
+    final remaining = timeout - watch.elapsed;
     try {
       final socket = await Socket.connect(
         InternetAddress.loopbackIPv4,
         endpoint.port,
-        timeout: const Duration(milliseconds: 250),
+        timeout: remaining < const Duration(milliseconds: 250)
+            ? remaining
+            : const Duration(milliseconds: 250),
       );
       socket.destroy();
-      return true;
     } on Exception {
-      await Future.delayed(const Duration(milliseconds: 120));
+      final left = timeout - watch.elapsed;
+      if (left > Duration.zero) {
+        await Future<void>.delayed(
+          left < const Duration(milliseconds: 120)
+              ? left
+              : const Duration(milliseconds: 120),
+        );
+      }
+      continue;
+    }
+    final budget = timeout - watch.elapsed;
+    if (budget <= Duration.zero) return false;
+    final targets = probeUrl == null
+        ? [
+            (Uri.https('www.gstatic.com', '/generate_204'), HttpStatus.noContent),
+            (Uri.https('www.cloudflare.com', '/cdn-cgi/trace'), HttpStatus.ok),
+          ]
+        : [(probeUrl, HttpStatus.noContent)];
+    final clients = <HttpClient>[];
+    final ready = Completer<bool>();
+    var pending = targets.length;
+    Future<void> check(Uri target, int status) async {
+      final client = HttpClient()
+        ..connectionTimeout = budget
+        ..findProxy = (_) => 'PROXY 127.0.0.1:${endpoint.port}';
+      clients.add(client);
+      var passed = false;
+      try {
+        final request = await client.getUrl(target);
+        request.followRedirects = false;
+        passed = (await request.close()).statusCode == status;
+      } on Exception {
+        passed = false;
+      } finally {
+        pending--;
+        if (!ready.isCompleted && (passed || pending == 0)) {
+          ready.complete(passed);
+        }
+      }
+    }
+    try {
+      for (final (target, status) in targets) {
+        unawaited(check(target, status));
+      }
+      return await ready.future.timeout(budget, onTimeout: () => false);
+    } finally {
+      for (final client in clients) {
+        client.close(force: true);
+      }
     }
   }
   return false;

@@ -38,6 +38,7 @@ const (
 	proxySelectSpeedMethod CoreMethod = "proxy.selectSpeed"
 	proxyDefinitionMethod  CoreMethod = "proxy.definition"
 	proxyTestDelayMethod   CoreMethod = "proxy.testDelay"
+	proxyStopDelayMethod   CoreMethod = "proxy.stopDelay"
 	proxyTestSpeedMethod   CoreMethod = "proxy.testSpeed"
 	proxyStopSpeedMethod   CoreMethod = "proxy.stopSpeed"
 	proxyValidateMethod    CoreMethod = "proxy.validate"

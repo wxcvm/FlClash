@@ -215,14 +215,22 @@ abstract class CoreHandlerInterface {
   Future<Map<String, dynamic>> testSpeed(
     String proxyName, {
     bool sustained = false,
+    String? testUrl,
   }) {
     return _query(
       CoreMethod.proxyTestSpeed,
       _json,
-      arguments: {'proxy-name': proxyName, if (sustained) 'sustained': true},
+      arguments: {
+        'proxy-name': proxyName,
+        if (sustained) 'sustained': true,
+        if (testUrl != null && testUrl.isNotEmpty) 'test-url': testUrl,
+      },
       timeout: const Duration(seconds: 30),
     );
   }
+
+  Future<void> stopDelayTests() =>
+      _commandUnobserved(CoreMethod.proxyStopDelay);
 
   Future<void> stopSpeedTests() =>
       _commandUnobserved(CoreMethod.proxyStopSpeed);

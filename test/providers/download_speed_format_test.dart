@@ -4,6 +4,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('a probe reason is not a ranked zero or a successful throughput', () {
+    expect(downloadProbeIssue({'bytes-per-second': 100000}), isNull);
+    expect(downloadProbeIssue({'error': 'timeout', 'stage': 'dns'}), 'DNS');
+    expect(downloadProbeIssue({'error': 'failed', 'stage': 'tls'}), 'TLS');
+    expect(downloadProbeIssue({'error': 'http', 'http-status': 403}), 'HTTP 403');
+    expect(
+      downloadProbeIssue({
+        'error': 'insufficient-sample',
+        'bytes-per-second': 0,
+        'observed-bytes-per-second': 32768,
+      }),
+      'insufficient-sample',
+    );
+    expect(isValidDownloadProbeUrl(''), isTrue);
+    expect(isValidDownloadProbeUrl('https://example.test/sample'), isTrue);
+    expect(isValidDownloadProbeUrl('http://example.test/sample'), isFalse);
+    expect(isValidDownloadProbeUrl('https://user@example.test/sample'), isFalse);
+  });
+
   test('DNS failure pauses automatic selection until rechecked', () {
     final now = DateTime(2026);
     final health = {
