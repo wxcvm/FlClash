@@ -1,5 +1,7 @@
 import http.server
 import os
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -28,6 +30,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 class BenchmarkTest(unittest.TestCase):
+    def test_empty_explicit_proxy_never_falls_back_to_os_route(self):
+        for mode in ('download', 'upload'):
+            result = subprocess.run([
+                sys.executable, os.path.join(os.path.dirname(__file__), 'download_benchmark.py'),
+                '--mode', mode, '--url', 'http://127.0.0.1:1', '--proxy', '',
+                '--label', 'test', '--bytes', '16', '--runs', '1',
+            ], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn('proxy must not be empty', result.stderr)
+            self.assertEqual(result.stdout, '')
+
     def test_full_file_and_invalid_samples(self):
         with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
             thread = threading.Thread(target=server.serve_forever, daemon=True)

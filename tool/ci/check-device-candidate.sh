@@ -15,6 +15,7 @@ jq -e --arg sha "$sha" --arg repo "$repo" '
 jobs=$(gh api "repos/$repo/actions/runs/$run/jobs?filter=latest&per_page=100")
 jq -e '
   .jobs as $jobs |
+  .total_count == ($jobs | length) and
   (["CI scope","Dart","Plugins","Desktop linux","Desktop windows","Desktop macos","Go core","Android unit tests","Windows helper test","Rust"] |
     all(.[]; . as $name | any($jobs[]; .name == $name and .status == "completed" and .conclusion == "success"))) and
   all($jobs[]; .status == "completed" and (.conclusion == "success" or .conclusion == "skipped"))

@@ -34,6 +34,33 @@ TEST(ProxyOwnership, RepeatedStartPreservesOriginalProxyAndPac) {
   EXPECT_TRUE(owner.stillOwns(second));
 }
 
+TEST(ProxyOwnership, FailedPortChangeKeepsPreviouslyAppliedProxyRestorable) {
+  const ProxySnapshot original{5, L"", L"", L"https://example.test/original.pac"};
+  const ProxySnapshot first{3, L"127.0.0.1:7890", L"<local>", original.auto_config};
+  const ProxySnapshot next{3, L"127.0.0.1:8090", L"<local>", original.auto_config};
+  for (bool writeResult : {false, true}) {
+    ProxyOwnership owner{original, first};
+    EXPECT_FALSE(owner.recordStart(first, next, &first, 2, writeResult));
+    EXPECT_TRUE(owner.stillOwns(first));
+    EXPECT_TRUE(owner.original == original);
+    EXPECT_TRUE(owner.recordStart(first, next, &next, 2, true));
+    EXPECT_TRUE(owner.stillOwns(next));
+    EXPECT_TRUE(owner.original == original);
+  }
+}
+
+TEST(ProxyOwnership, MissingReadbackKeepsRollbackForLastSuccessfulWrite) {
+  const ProxySnapshot original{5, L"", L"", L"https://example.test/original.pac"};
+  const ProxySnapshot first{3, L"127.0.0.1:7890", L"<local>", original.auto_config};
+  const ProxySnapshot next{3, L"127.0.0.1:8090", L"<local>", original.auto_config};
+  ProxyOwnership owner{original, first};
+  EXPECT_FALSE(owner.recordStart(first, next, nullptr, 2, false));
+  EXPECT_TRUE(owner.stillOwns(first));
+  EXPECT_FALSE(owner.recordStart(first, next, nullptr, 2, true));
+  EXPECT_TRUE(owner.stillOwns(next));
+  EXPECT_TRUE(owner.original == original);
+}
+
 TEST(ProxyOwnership, DoesNotRestoreOverExternalChanges) {
   const ProxySnapshot original{1, L"", L"", L""};
   const ProxySnapshot ours{3, L"127.0.0.1:7890", L"<local>", L""};

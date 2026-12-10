@@ -87,6 +87,8 @@ def main():
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--timeout", type=int, default=90)
     args = parser.parse_args()
+    if args.proxy is not None and not args.proxy.strip():
+        parser.error("explicit proxy must not be empty; use --os-route for the OS route")
     if args.bytes <= 0 or args.runs <= 0 or args.timeout <= 0:
         parser.error("bytes, runs and timeout must be positive")
     def run_samples(payload=None):

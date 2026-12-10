@@ -37,6 +37,16 @@ struct ProxyOwnership {
     return true;
   }
 
+  bool recordStart(const ProxySnapshot& current, const ProxySnapshot& next,
+                   const ProxySnapshot* actual, unsigned long proxy_flag,
+                   bool wrote) {
+    auto candidate = *this;
+    candidate.rememberStart(current, next);
+    const bool confirmed = actual && candidate.confirmStart(*actual, proxy_flag);
+    if (confirmed || (wrote && !actual)) *this = candidate;
+    return confirmed;
+  }
+
   void rememberStart(const ProxySnapshot& current,
                      const ProxySnapshot& next) {
     if (!stillOwns(current)) original = current;

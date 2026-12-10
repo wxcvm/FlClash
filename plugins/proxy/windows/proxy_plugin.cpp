@@ -204,13 +204,12 @@ bool startProxy(const int port, const flutter::EncodableList& bypassDomain)
     next.flags = PROXY_TYPE_DIRECT | PROXY_TYPE_PROXY;
     next.server = url;
     next.bypass = bypass;
-    it->second.rememberStart(*current, next);
     const bool ok = WriteProxySnapshot(connection, next);
     // WinINet may normalize its stored values. Only accept a snapshot that
     // still points at the requested proxy, never claim an unrelated server.
     const auto actual = ReadProxySnapshot(connection);
-    const bool confirmed = actual &&
-        it->second.confirmStart(*actual, PROXY_TYPE_PROXY);
+    const bool confirmed = it->second.recordStart(
+        *current, next, actual ? &*actual : nullptr, PROXY_TYPE_PROXY, ok);
     return ok && confirmed;
   });
   const bool settingsNotified = NotifySettingsChanged();
