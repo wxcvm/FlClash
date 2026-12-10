@@ -4,6 +4,7 @@ part of '../action.dart';
 class ProfilesAction extends _$ProfilesAction {
   CoreController get _core => ref.read(coreHandlerProvider);
   final _profileUpdates = <int, Object>{};
+  bool _connectingSubscription = false;
 
   @override
   void build() {}
@@ -407,6 +408,69 @@ class ProfilesAction extends _$ProfilesAction {
     }
   }
 
+  Future<void> addSubscriptionAndConnect(String input) async {
+    if (_connectingSubscription) return;
+    _connectingSubscription = true;
+    try {
+      await globalState.loadingRun(
+        () async {
+          final link = input.trim();
+          if (!isSubscriptionLink(link)) {
+            throw MessageException(
+              currentAppLocalizations.profileUrlInvalidValidationDesc,
+            );
+          }
+          final previousId = ref.read(currentProfileIdProvider);
+          final existing = ref
+              .read(profilesProvider)
+              .where((profile) => profile.url == link)
+              .firstOrNull;
+          final profile =
+              existing ??
+              await _withAgeSecretKey(Profile.normal(url: link), _download);
+          if (!ref.mounted) return;
+          if (existing == null) {
+            ref.read(profilesProvider.notifier).put(profile);
+          }
+          if (ref.read(currentProfileIdProvider) != previousId) return;
+          final setup = ref.read(setupActionProvider.notifier);
+          final selection = ref.read(currentProfileIdProvider.notifier);
+          final wasRunning = ref.read(isStartProvider);
+          final previousDigest = globalState.lastConfigMd5;
+          selection.value = profile.id;
+          try {
+            final accepted = wasRunning
+                ? await setup.applyProfile(force: true)
+                : await setup.setRunning(true, initialize: true);
+            if (!accepted) {
+              throw MessageException(
+                currentAppLocalizations.subscriptionConnectFailed,
+              );
+            }
+          } catch (_) {
+            if (ref.mounted &&
+                ref.read(currentProfileIdProvider) == profile.id &&
+                previousId != profile.id) {
+              selection.value = previousId;
+              if (wasRunning &&
+                  previousId != null &&
+                  globalState.lastConfigMd5 != previousDigest) {
+                await globalState.safeRun(
+                  () => setup.applyProfile(force: true, silence: true),
+                );
+              }
+            }
+            rethrow;
+          }
+        },
+        title: currentAppLocalizations.subscriptionConnect,
+        tag: LoadingTag.profiles,
+      );
+    } finally {
+      _connectingSubscription = false;
+    }
+  }
+
   /// Ids are taken up front so the list keeps the order of [links]; the share
   /// links among them make up one profile, in the place of the first.
   Future<void> addProfilesFromLinks(List<String> links) async {
@@ -509,4 +573,11 @@ class ProfilesAction extends _$ProfilesAction {
       );
     }
   }
+}
+
+bool isSubscriptionLink(String input) {
+  final uri = Uri.tryParse(input.trim());
+  return uri != null &&
+      (uri.scheme == 'https' || uri.scheme == 'http') &&
+      uri.host.isNotEmpty;
 }

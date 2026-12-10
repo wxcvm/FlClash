@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -7,6 +8,36 @@ import 'l10n.dart';
 /// The translations for Russian (`ru`).
 class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
+
+  @override
+  String get subscriptionConnect => 'Добавить и подключиться';
+
+  @override
+  String get subscriptionConnectFailed =>
+      'Подписка сохранена, но подключение не запустилось';
+
+  @override
+  String get downloadProbeUrl => 'URL замера загрузки';
+
+  @override
+  String get downloadProbeUrlHint => 'URL HTTPS (пустое поле — по умолчанию)';
+
+  @override
+  String get downloadProbeInvalidUrl =>
+      'Введите URL HTTPS без учётных данных и фрагмента';
+
+  @override
+  String get downloadProbeInsufficient => 'Недостаточно данных';
+
+  @override
+  String get downloadProbeBusy => 'Очередь замеров занята';
+
+  @override
+  String get downloadProbeIdle => 'Не измерено';
+
+  @override
+  String get downloadProbeAction =>
+      'Измерить реальную скорость загрузки (расходует трафик)';
 
   @override
   String get rule => 'Правило';

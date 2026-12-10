@@ -125,6 +125,7 @@ jobs:
           test/core/protocol_contract_test.dart
           test/providers/download_speed_format_test.dart
           test/providers/proxies_action_test.dart
+          test/views/add_profile_view_test.dart
       - name: Build Windows preview packages
         env:
           CMAKE_BUILD_PARALLEL_LEVEL: '2'

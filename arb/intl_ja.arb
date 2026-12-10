@@ -1,4 +1,6 @@
 {
+  "subscriptionConnect": "追加して接続",
+  "subscriptionConnectFailed": "サブスクリプションは保存されましたが、接続を開始できませんでした",
   "downloadProbeUrl": "ダウンロード測定 URL",
   "downloadProbeUrlHint": "HTTPS URL（空欄で既定値）",
   "downloadProbeInvalidUrl": "認証情報やフラグメントのない HTTPS URL を入力してください",

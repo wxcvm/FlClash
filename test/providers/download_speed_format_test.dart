@@ -8,7 +8,10 @@ void main() {
     expect(downloadProbeIssue({'bytes-per-second': 100000}), isNull);
     expect(downloadProbeIssue({'error': 'timeout', 'stage': 'dns'}), 'DNS');
     expect(downloadProbeIssue({'error': 'failed', 'stage': 'tls'}), 'TLS');
-    expect(downloadProbeIssue({'error': 'http', 'http-status': 403}), 'HTTP 403');
+    expect(
+      downloadProbeIssue({'error': 'http', 'http-status': 403}),
+      'HTTP 403',
+    );
     expect(
       downloadProbeIssue({
         'error': 'insufficient-sample',
@@ -20,7 +23,10 @@ void main() {
     expect(isValidDownloadProbeUrl(''), isTrue);
     expect(isValidDownloadProbeUrl('https://example.test/sample'), isTrue);
     expect(isValidDownloadProbeUrl('http://example.test/sample'), isFalse);
-    expect(isValidDownloadProbeUrl('https://user@example.test/sample'), isFalse);
+    expect(
+      isValidDownloadProbeUrl('https://user@example.test/sample'),
+      isFalse,
+    );
   });
 
   test('DNS failure pauses automatic selection until rechecked', () {

@@ -1,4 +1,6 @@
 {
+  "subscriptionConnect": "添加并连接",
+  "subscriptionConnectFailed": "订阅已保存，但连接未启动",
   "downloadProbeUrl": "下载测速地址",
   "downloadProbeUrlHint": "HTTPS 地址（留空使用默认地址）",
   "downloadProbeInvalidUrl": "请输入不含账号信息或片段的 HTTPS 地址",

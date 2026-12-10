@@ -108,6 +108,60 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @subscriptionConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Add and connect'**
+  String get subscriptionConnect;
+
+  /// No description provided for @subscriptionConnectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription saved, but the connection did not start'**
+  String get subscriptionConnectFailed;
+
+  /// No description provided for @downloadProbeUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Download test URL'**
+  String get downloadProbeUrl;
+
+  /// No description provided for @downloadProbeUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTPS URL (blank uses the default)'**
+  String get downloadProbeUrlHint;
+
+  /// No description provided for @downloadProbeInvalidUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an HTTPS URL without credentials or a fragment'**
+  String get downloadProbeInvalidUrl;
+
+  /// No description provided for @downloadProbeInsufficient.
+  ///
+  /// In en, this message translates to:
+  /// **'Insufficient sample'**
+  String get downloadProbeInsufficient;
+
+  /// No description provided for @downloadProbeBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Test queue busy'**
+  String get downloadProbeBusy;
+
+  /// No description provided for @downloadProbeIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'Untested'**
+  String get downloadProbeIdle;
+
+  /// No description provided for @downloadProbeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Test actual download speed (uses data)'**
+  String get downloadProbeAction;
+
   /// No description provided for @rule.
   ///
   /// In en, this message translates to:

@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -7,6 +8,35 @@ import 'l10n.dart';
 /// The translations for English (`en`).
 class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get subscriptionConnect => 'Add and connect';
+
+  @override
+  String get subscriptionConnectFailed =>
+      'Subscription saved, but the connection did not start';
+
+  @override
+  String get downloadProbeUrl => 'Download test URL';
+
+  @override
+  String get downloadProbeUrlHint => 'HTTPS URL (blank uses the default)';
+
+  @override
+  String get downloadProbeInvalidUrl =>
+      'Enter an HTTPS URL without credentials or a fragment';
+
+  @override
+  String get downloadProbeInsufficient => 'Insufficient sample';
+
+  @override
+  String get downloadProbeBusy => 'Test queue busy';
+
+  @override
+  String get downloadProbeIdle => 'Untested';
+
+  @override
+  String get downloadProbeAction => 'Test actual download speed (uses data)';
 
   @override
   String get rule => 'Rule';
@@ -3447,8 +3477,7 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other:
           '$label SUB-RULE rules were dropped, since custom profiles do not support sub-rules',
-      one:
-          '1 SUB-RULE rule was dropped, since custom profiles do not support sub-rules',
+      one: '1 SUB-RULE rule was dropped, since custom profiles do not support sub-rules',
     );
     return '$_temp0';
   }

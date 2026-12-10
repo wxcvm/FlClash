@@ -1,4 +1,6 @@
 {
+  "subscriptionConnect": "추가하고 연결",
+  "subscriptionConnectFailed": "구독은 저장되었지만 연결을 시작하지 못했습니다",
   "downloadProbeUrl": "다운로드 측정 URL",
   "downloadProbeUrlHint": "HTTPS URL (비워 두면 기본값 사용)",
   "downloadProbeInvalidUrl": "인증 정보나 프래그먼트가 없는 HTTPS URL을 입력하세요",

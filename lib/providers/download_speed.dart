@@ -54,7 +54,8 @@ typedef DownloadSpeedSample = ({
 });
 
 final downloadProbeUrlProvider = Provider<String>(
-  (ref) => ref.watch(appSettingProvider.select((value) => value.downloadProbeUrl)),
+  (ref) =>
+      ref.watch(appSettingProvider.select((value) => value.downloadProbeUrl)),
 );
 
 bool isValidDownloadProbeUrl(String input) {

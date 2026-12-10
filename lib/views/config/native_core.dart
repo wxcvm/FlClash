@@ -5,7 +5,6 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/clash_native_file.dart';
 import 'package:fl_clash/core/connection_topology.dart';
 import 'package:fl_clash/core/desktop/native_clash_controller.dart';
-import 'package:fl_clash/core/desktop/native_config_kind.dart';
 import 'package:fl_clash/core/desktop/native_core.dart';
 import 'package:fl_clash/core/desktop/native_installer.dart';
 import 'package:fl_clash/core/desktop/network_diagnostics.dart';
@@ -29,20 +28,12 @@ class NativeCoreView extends ConsumerStatefulWidget {
 }
 
 class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
-  NativeCoreKind _kind = nativeCoreRuntime.activeKind ?? NativeCoreKind.singBox;
-  String _executable =
-      nativeCoreRuntime.activeSpec?.executable ??
-      NativeCoreKind.singBox.executableName;
-  String _configPath = nativeCoreRuntime.activeSpec?.configPath ?? '';
-  final Map<NativeCoreKind, String> _configPaths = {};
-  final Map<NativeCoreKind, String> _executablePaths = {};
   String _result = '';
   final List<String> _logs = [];
   StreamSubscription<String>? _logSubscription;
   StreamSubscription<String>? _handoffSubscription;
   StreamSubscription<bool>? _handoffStateSubscription;
   bool _busy = false;
-  bool _advanced = false;
   int _nativeSnapshotRevision = 0;
   List<TrackerInfo>? _nativeConnections;
   Map<String, NativeProxyGroup> _nativeGroups = const {};
@@ -51,7 +42,6 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
   @override
   void initState() {
     super.initState();
-    unawaited(_loadInstalledExecutable(_kind));
     void addLog(String line) {
       if (!mounted) return;
       setState(() {
@@ -82,150 +72,60 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
     super.dispose();
   }
 
-  Future<void> _loadInstalledExecutable(NativeCoreKind kind) async {
-    final executable = await nativeCoreInstaller.installedExecutable(kind);
-    if (!mounted || _kind != kind || executable == null) return;
-    if (_executable == kind.executableName) {
-      setState(() => _executable = executable);
+  Future<String> _useCurrentSubscription() async {
+    final profile = ref.read(currentProfileProvider);
+    if (profile == null) return '请先在订阅页导入链接';
+    if (ref.read(networkSettingProvider).authentication.enable) {
+      return '当前代理入口需要认证，保留 Mihomo 和原连接';
     }
-  }
-
-  Future<String> _installOfficialCore() async {
-    if (nativeCoreRuntime.isRunning || nativeCoreHandoff.busy) {
-      throw StateError('请先停止独立内核再更新程序');
-    }
-    final kind = _kind;
-    final installed = await nativeCoreInstaller.installLatest(kind);
-    if (mounted && _kind == kind) {
-      setState(() => _executable = installed.executable);
-    }
-    return installed.alreadyInstalled
-        ? '${kind.label} ${installed.tag} 已安装，已选择程序路径'
-        : '${kind.label} ${installed.tag} 安装完成，SHA-256 校验通过';
-  }
-
-  Future<void> _chooseExecutable() async {
-    final file = await picker.pickerFile();
-    if (!mounted || file?.path == null) return;
-    setState(() => _executable = file!.path!);
-  }
-
-  Future<void> _chooseConfig() async {
-    final file = await picker.pickerFile();
-    if (!mounted || file?.path == null) return;
-    setState(() => _configPath = file!.path!);
-  }
-
-  Future<String> _detectConfig({bool start = false}) async {
-    final file = await picker.pickerFile();
-    final path = file?.path;
-    if (!mounted || path == null) return '未选择配置';
-    final kind = detectNativeCoreKind(await File(path).readAsString());
-    if (!mounted) return '';
-    if (kind == null) {
-      return '无法唯一识别独立内核，请手动选择；Clash 订阅仍由 Mihomo 处理';
-    }
-    _configPaths[_kind] = _configPath;
-    _executablePaths[_kind] = _executable;
-    setState(() {
-      _kind = kind;
-      _configPath = path;
-      _executable = _executablePaths[kind] ?? kind.executableName;
-    });
-    await _loadInstalledExecutable(kind);
-    if (!start) return '已识别 ${kind.label}，启动时自动准备内核';
-    if (!mounted) return '页面已关闭，未启动内核';
-    final status = await _start();
-    return '已自动选择 ${kind.label}；$status';
-  }
-
-  Future<String> _importClash({bool current = false}) async {
-    final String yaml;
-    final Map<String, String> selected;
-    if (current) {
-      final profile = ref.read(currentProfileProvider);
-      if (profile == null) return '请先选择订阅';
-      yaml = await ref
-          .read(setupActionProvider.notifier)
-          .getProfileWithId(profile.id);
-      selected = Map<String, String>.from(profile.selectedMap);
-      if (yaml.isEmpty) return '无法读取当前有效配置';
-    } else {
-      final file = await picker.pickerFile();
-      final path = file?.path;
-      if (!mounted || path == null) return '未选择配置';
-      yaml = await File(path).readAsString();
-      selected = const {};
-    }
-    if (!mounted) return '未选择配置';
-    final directory = await Directory(
-      await appPath.homeDirPath,
-    ).createTemp('singbox-clash-');
+    final settings = ref.read(patchClashConfigProvider);
+    final yaml = await ref
+        .read(setupActionProvider.notifier)
+        .getProfileWithId(profile.id);
+    if (!mounted || yaml.isEmpty) return '未读取到当前订阅，原连接保持不变';
+    final directory = await Directory(await appPath.homeDirPath)
+        .createTemp('singbox-clash-');
+    String? preparedPath;
     try {
       final candidate = await createClashNativeCandidateFromYaml(
         yaml,
         directory,
-        selected: selected,
-        inbounds: [
-          {
-            'type': 'mixed',
-            'tag': 'mixed-in',
-            'listen': '127.0.0.1',
-            'listen_port': 17890,
-          },
-        ],
+        selected: profile.selectedMap,
+        inbounds: nativeSubscriptionInbounds(
+          tun: settings.tun.enable,
+          ipv6: settings.ipv6,
+          mixedPort: settings.mixedPort > 0 ? settings.mixedPort : 17890,
+        ),
       );
+      preparedPath = candidate.path;
       const kind = NativeCoreKind.singBox;
       final executable =
           await nativeCoreInstaller.installedExecutable(kind) ??
           (await nativeCoreInstaller.installLatest(kind)).executable;
-      final result = await nativeCoreRuntime.validate(
+      if (!mounted ||
+          ref.read(currentProfileProvider) != profile ||
+          ref.read(patchClashConfigProvider) != settings) {
+        await directory.delete(recursive: true);
+        return '订阅或网络设置已变化，原连接保持不变';
+      }
+      await nativeCoreHandoff.activate(
         NativeCoreSpec(
           kind: kind,
           executable: executable,
           configPath: candidate.path,
         ),
       );
-      if (!result.valid) {
-        throw StateError('转换后的配置未通过内核预检');
-      }
-      if (!mounted) {
-        await directory.delete(recursive: true);
-        return '未选择配置';
-      }
-      _configPaths[_kind] = _configPath;
-      _executablePaths[_kind] = _executable;
-      setState(() {
-        _kind = kind;
-        _executable = executable;
-        _configPath = candidate.path;
-      });
-      return 'Clash 配置已转换并通过预检；原配置未修改';
+      return settings.tun.enable
+          ? '已使用当前订阅启动 sing-box TUN，外网连通性待验证'
+          : '已使用当前订阅启动 sing-box';
     } catch (_) {
-      await directory.delete(recursive: true);
+      if (preparedPath == null ||
+          nativeCoreRuntime.activeSpec?.configPath != preparedPath) {
+        await directory.delete(recursive: true);
+      }
       rethrow;
     }
   }
-
-  Future<void> _editExecutable() async {
-    final value = await dialogs.showCommonDialog<String>(
-      child: InputDialog(
-        title: '内核程序路径',
-        value: _executable,
-        hintText: '绝对路径，或 PATH 中的命令名',
-      ),
-    );
-    if (value == null || !mounted) return;
-    setState(() => _executable = value.trim());
-  }
-
-  NativeCoreSpec get _spec => NativeCoreSpec(
-    kind: _kind,
-    executable: _executable.trim().isEmpty
-        ? _kind.executableName
-        : _executable.trim(),
-    configPath: _configPath.trim(),
-  );
 
   Future<void> _perform(Future<String> Function() task) async {
     if (_busy) return;
@@ -240,41 +140,17 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
     }
   }
 
-  Future<void> _performPicker(Future<void> Function() picker) =>
-      _perform(() async {
-        await picker();
-        return '';
-      });
-
-  Future<String> _validate() async {
-    if (_configPath.trim().isEmpty) return '请先选择配置文件';
-    final result = await nativeCoreRuntime.validate(_spec);
-    if (result.valid) {
-      return result.details.isEmpty ? '配置验证通过' : result.details;
-    }
-    return result.details.isEmpty ? '配置验证失败' : result.details;
-  }
-
-  Future<String> _start() async {
-    if (_configPath.trim().isEmpty) return '请先选择配置文件';
-    if (_executable == _kind.executableName && nativeCoreInstaller.supported) {
-      final installed = await nativeCoreInstaller.installedExecutable(_kind);
-      _executable =
-          installed ??
-          (await nativeCoreInstaller.installLatest(_kind)).executable;
-      if (mounted) setState(() {});
-    }
-    await nativeCoreHandoff.activate(_spec);
-    return nativeCoreHandoff.nativeTunConfigured
-        ? '${_kind.label} 已启动；原生 JSON 已配置自动路由 TUN，实际路由状态未独立验证'
-        : nativeCoreHandoff.ownsNativeSystemProxy
-        ? '${_kind.label} 已启动，并已接管系统代理'
-        : '${_kind.label} 已启动，当前仅使用原生 ${_kind.configFormatLabel} 网络配置';
-  }
-
   Future<String> _stop() async {
     await nativeCoreHandoff.deactivate();
-    return '独立内核已停止；已按先前状态恢复 Mihomo';
+    if (!mounted) return '独立内核已停止';
+    if (!ref.read(isStartProvider) &&
+        ref.read(currentProfileProvider) != null) {
+      final started = await ref
+          .read(setupActionProvider.notifier)
+          .setRunning(true, initialize: true);
+      if (!started) return '独立内核已停止，Mihomo 未启动';
+    }
+    return '已切回 Mihomo';
   }
 
   Future<String> _readNativeSnapshot() async {
@@ -430,9 +306,7 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
   Widget build(BuildContext context) {
     final active = nativeCoreRuntime.activeKind;
     final recoveryPending = nativeCoreHandoff.recoveryPending;
-    final requiresTun =
-        ref.watch(isStartProvider) &&
-        ref.watch(patchClashConfigProvider).tun.enable;
+    final hasSubscription = ref.watch(currentProfileProvider) != null;
     return BaseScaffold(
       title: '内核切换',
       body: ListView(
@@ -466,7 +340,7 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
                   nativeCoreHandoff.hasMihomoToRestore ||
                   nativeCoreHandoff.ownsNativeSystemProxy)
                 ListItem(
-                  title: const Text('恢复 Mihomo'),
+                  title: const Text('切回 Mihomo'),
                   onTap: _busy || nativeCoreHandoff.busy
                       ? null
                       : () => _perform(_stop),
@@ -477,112 +351,23 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
             title: '切换内核',
             items: [
               ListItem(
-                title: const Text('使用当前订阅准备 sing-box'),
+                title: const Text('使用当前订阅切换到 sing-box'),
                 subtitle: Text(
-                  requiresTun
-                      ? '当前使用 TUN；转换仅准备本地代理，切换需要原生 TUN 配置'
-                      : '自动转换并预检，不立即切换当前连接',
+                  !nativeCoreInstaller.supported
+                      ? '当前安装包不支持'
+                      : !hasSubscription
+                      ? '请先在订阅页导入链接'
+                      : '自动转换、预检；启动失败时尝试恢复 Mihomo',
                 ),
-                onTap: _busy || active != null || !nativeCoreInstaller.supported
-                    ? null
-                    : () => _perform(() => _importClash(current: true)),
-              ),
-              ListItem(
-                title: Text('切换到 ${_kind.label}'),
                 onTap:
                     _busy ||
-                        _configPath.trim().isEmpty ||
-                        nativeCoreHandoff.busy ||
+                        !hasSubscription ||
+                        !nativeCoreInstaller.supported ||
                         active != null ||
-                        nativeCoreHandoff.ownsNativeSystemProxy ||
-                        nativeCoreHandoff.hasMihomoToRestore
+                        nativeCoreHandoff.blocksMihomoStart
                     ? null
-                    : () => _perform(_start),
+                    : () => _perform(_useCurrentSubscription),
               ),
-              ListItem(
-                title: const Text('导入 Clash 配置'),
-                subtitle: const Text('自动转换、准备 sing-box 并预检'),
-                onTap: _busy || active != null || !nativeCoreInstaller.supported
-                    ? null
-                    : () => _perform(_importClash),
-              ),
-              ListItem(
-                title: const Text('自动识别并启动内核'),
-                subtitle: const Text('按原生配置选择内核、安装预检并安全接管；无法识别则不切换'),
-                onTap:
-                    _busy ||
-                        active != null ||
-                        nativeCoreHandoff.busy ||
-                        nativeCoreHandoff.ownsNativeSystemProxy ||
-                        nativeCoreHandoff.hasMihomoToRestore
-                    ? null
-                    : () => _perform(() => _detectConfig(start: true)),
-              ),
-              ListItem(
-                title: const Text('自动识别内核配置'),
-                subtitle: const Text('导入原生配置，启动时自动准备对应内核'),
-                onTap: _busy || active != null
-                    ? null
-                    : () => _perform(_detectConfig),
-              ),
-              ListItem(
-                title: Text(_advanced ? '收起高级设置' : '展开高级设置'),
-                onTap: _busy
-                    ? null
-                    : () => setState(() => _advanced = !_advanced),
-              ),
-              if (_advanced) ...[
-                ListItem<NativeCoreKind>.options(
-                  title: const Text('内核'),
-                  options: NativeCoreKind.values,
-                  value: _kind,
-                  textBuilder: (kind) => kind.label,
-                  onChanged: (kind) {
-                    if (_busy || active != null) return;
-                    _configPaths[_kind] = _configPath;
-                    _executablePaths[_kind] = _executable;
-                    setState(() {
-                      _kind = kind;
-                      _executable =
-                          _executablePaths[kind] ?? kind.executableName;
-                      _configPath = _configPaths[kind] ?? '';
-                    });
-                    unawaited(_loadInstalledExecutable(kind));
-                  },
-                ),
-                ListItem(
-                  title: const Text('下载 / 更新官方稳定版'),
-                  subtitle: Text(
-                    nativeCoreInstaller.supported
-                        ? 'Windows / Linux / macOS，自动校验 SHA-256'
-                        : '当前平台请手动选择内核程序',
-                  ),
-                  onTap:
-                      _busy ||
-                          nativeCoreRuntime.isRunning ||
-                          !nativeCoreInstaller.supported
-                      ? null
-                      : () => _perform(_installOfficialCore),
-                ),
-                ListItem(
-                  title: const Text('选择内核程序'),
-                  subtitle: Text(_executable),
-                  onTap: _busy ? null : () => _performPicker(_chooseExecutable),
-                ),
-                ListItem(
-                  title: const Text('手动填写程序路径'),
-                  onTap: _busy ? null : () => _performPicker(_editExecutable),
-                ),
-                ListItem(
-                  title: Text('选择原生 ${_kind.configFormatLabel} 配置'),
-                  subtitle: Text(
-                    _configPath.isEmpty ? '尚未选择' : _configPath,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  onTap: _busy ? null : () => _performPicker(_chooseConfig),
-                ),
-              ],
             ],
           ),
           generateSection(
@@ -628,13 +413,8 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
                       ? null
                       : () => _perform(_diagnose),
                 ),
-              ListItem(
-                title: const Text('检查配置'),
-                onTap: _busy ? null : () => _perform(_validate),
-              ),
             ],
-            footer:
-                '默认使用 Mihomo；独立内核配置可自动识别并一键启动，也可仅识别后手动启动；不会根据测速或当前节点自动切换。启动时先停止 Mihomo 网络监听。sing-box / Xray 使用 JSON，Hysteria 2 使用 YAML。若 sing-box 配有 auto_route TUN，由 sing-box 管理路由与 DNS；否则使用本机 HTTP 入口接管系统代理。已验证本机 HTTP 代理入口的独立内核异常退出时自动重启一次，仍失败则恢复 Mihomo；TUN 异常直接恢复 Mihomo，路由状态未独立验证。',
+            footer: '默认使用 Mihomo。支持转换的订阅才切换内核，不修改原订阅。',
           ),
           if (active == NativeCoreKind.singBox)
             generateSection(

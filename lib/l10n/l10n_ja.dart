@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -7,6 +8,33 @@ import 'l10n.dart';
 /// The translations for Japanese (`ja`).
 class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
+
+  @override
+  String get subscriptionConnect => '追加して接続';
+
+  @override
+  String get subscriptionConnectFailed => 'サブスクリプションは保存されましたが、接続を開始できませんでした';
+
+  @override
+  String get downloadProbeUrl => 'ダウンロード測定 URL';
+
+  @override
+  String get downloadProbeUrlHint => 'HTTPS URL（空欄で既定値）';
+
+  @override
+  String get downloadProbeInvalidUrl => '認証情報やフラグメントのない HTTPS URL を入力してください';
+
+  @override
+  String get downloadProbeInsufficient => 'サンプル不足';
+
+  @override
+  String get downloadProbeBusy => '測定キューが混雑しています';
+
+  @override
+  String get downloadProbeIdle => '未測定';
+
+  @override
+  String get downloadProbeAction => '実際のダウンロード速度を測定（通信量を消費）';
 
   @override
   String get rule => 'ルール';

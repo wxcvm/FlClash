@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -7,6 +8,33 @@ import 'l10n.dart';
 /// The translations for Korean (`ko`).
 class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
+
+  @override
+  String get subscriptionConnect => '추가하고 연결';
+
+  @override
+  String get subscriptionConnectFailed => '구독은 저장되었지만 연결을 시작하지 못했습니다';
+
+  @override
+  String get downloadProbeUrl => '다운로드 측정 URL';
+
+  @override
+  String get downloadProbeUrlHint => 'HTTPS URL (비워 두면 기본값 사용)';
+
+  @override
+  String get downloadProbeInvalidUrl => '인증 정보나 프래그먼트가 없는 HTTPS URL을 입력하세요';
+
+  @override
+  String get downloadProbeInsufficient => '샘플 부족';
+
+  @override
+  String get downloadProbeBusy => '측정 대기열이 가득 찼습니다';
+
+  @override
+  String get downloadProbeIdle => '측정 안 됨';
+
+  @override
+  String get downloadProbeAction => '실제 다운로드 속도 측정 (데이터 사용)';
 
   @override
   String get rule => '규칙';

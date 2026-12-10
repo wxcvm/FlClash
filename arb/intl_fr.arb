@@ -1,4 +1,6 @@
 {
+  "subscriptionConnect": "Ajouter et connecter",
+  "subscriptionConnectFailed": "L’abonnement a été enregistré, mais la connexion n’a pas démarré",
   "downloadProbeUrl": "URL du test de débit descendant",
   "downloadProbeUrlHint": "URL HTTPS (vide : valeur par défaut)",
   "downloadProbeInvalidUrl": "Saisissez une URL HTTPS sans identifiants ni fragment",

@@ -1,4 +1,6 @@
 {
+  "subscriptionConnect": "Add and connect",
+  "subscriptionConnectFailed": "Subscription saved, but the connection did not start",
   "downloadProbeUrl": "Download test URL",
   "downloadProbeUrlHint": "HTTPS URL (blank uses the default)",
   "downloadProbeInvalidUrl": "Enter an HTTPS URL without credentials or a fragment",

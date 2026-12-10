@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -7,6 +8,36 @@ import 'l10n.dart';
 /// The translations for French (`fr`).
 class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
+
+  @override
+  String get subscriptionConnect => 'Ajouter et connecter';
+
+  @override
+  String get subscriptionConnectFailed =>
+      'L’abonnement a été enregistré, mais la connexion n’a pas démarré';
+
+  @override
+  String get downloadProbeUrl => 'URL du test de débit descendant';
+
+  @override
+  String get downloadProbeUrlHint => 'URL HTTPS (vide : valeur par défaut)';
+
+  @override
+  String get downloadProbeInvalidUrl =>
+      'Saisissez une URL HTTPS sans identifiants ni fragment';
+
+  @override
+  String get downloadProbeInsufficient => 'Échantillon insuffisant';
+
+  @override
+  String get downloadProbeBusy => 'File de tests occupée';
+
+  @override
+  String get downloadProbeIdle => 'Non mesuré';
+
+  @override
+  String get downloadProbeAction =>
+      'Mesurer le débit descendant réel (consomme des données)';
 
   @override
   String get rule => 'Règle';
@@ -588,8 +619,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other:
           'Fermer les $count connexions actives ? Les applications qui les utilisent se reconnectent d\'elles-mêmes, mais les téléchargements et appels en cours peuvent être coupés.',
-      one:
-          'Fermer la connexion active ? L\'application qui l\'utilise se reconnecte d\'elle-même, mais un téléchargement ou un appel en cours peut être coupé.',
+      one: 'Fermer la connexion active ? L\'application qui l\'utilise se reconnecte d\'elle-même, mais un téléchargement ou un appel en cours peut être coupé.',
     );
     return '$_temp0';
   }
@@ -3484,8 +3514,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other:
           '$label règles SUB-RULE ont été abandonnées, car les profils personnalisés ne prennent pas en charge les sous-règles',
-      one:
-          '1 règle SUB-RULE a été abandonnée, car les profils personnalisés ne prennent pas en charge les sous-règles',
+      one: '1 règle SUB-RULE a été abandonnée, car les profils personnalisés ne prennent pas en charge les sous-règles',
     );
     return '$_temp0';
   }

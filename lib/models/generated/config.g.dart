@@ -31,6 +31,7 @@ _AppSettingProps _$AppSettingPropsFromJson(
   closeConnections: json['closeConnections'] as bool? ?? true,
   delayTestTimeout:
       (json['delayTestTimeout'] as num?)?.toInt() ?? defaultDelayTestTimeout,
+  downloadProbeUrl: json['downloadProbeUrl'] as String? ?? '',
   tabAnimation:
       $enumDecodeNullable(
         _$TabAnimationEnumMap,
@@ -106,6 +107,7 @@ Map<String, dynamic> _$AppSettingPropsToJson(_AppSettingProps instance) =>
       'openLogs': instance.openLogs,
       'closeConnections': instance.closeConnections,
       'delayTestTimeout': instance.delayTestTimeout,
+      'downloadProbeUrl': instance.downloadProbeUrl,
       'tabAnimation': _$TabAnimationEnumMap[instance.tabAnimation]!,
       'floatingNavigationBar': instance.floatingNavigationBar,
       'autoCheckUpdate': instance.autoCheckUpdate,

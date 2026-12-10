@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -7,6 +8,33 @@ import 'l10n.dart';
 /// The translations for Chinese (`zh`).
 class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
+
+  @override
+  String get subscriptionConnect => '添加并连接';
+
+  @override
+  String get subscriptionConnectFailed => '订阅已保存，但连接未启动';
+
+  @override
+  String get downloadProbeUrl => '下载测速地址';
+
+  @override
+  String get downloadProbeUrlHint => 'HTTPS 地址（留空使用默认地址）';
+
+  @override
+  String get downloadProbeInvalidUrl => '请输入不含账号信息或片段的 HTTPS 地址';
+
+  @override
+  String get downloadProbeInsufficient => '样本不足';
+
+  @override
+  String get downloadProbeBusy => '测速队列繁忙';
+
+  @override
+  String get downloadProbeIdle => '待测速';
+
+  @override
+  String get downloadProbeAction => '测试实际下载速度（消耗流量）';
 
   @override
   String get rule => '规则';

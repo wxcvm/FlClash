@@ -8,8 +8,31 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/profiles/custom/custom.dart';
 import 'package:fl_clash/widgets/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+Future<void> showSubscriptionConnectDialog(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final action = ref.read(profilesActionProvider.notifier);
+  final l = context.appLocalizations;
+  final link = await dialogs.showCommonDialog<String>(
+    child: InputDialog(
+      title: l.subscriptionConnect,
+      value: '',
+      labelText: l.link,
+      keyboardType: TextInputType.url,
+      validator: (value) => isSubscriptionLink(value ?? '')
+          ? null
+          : l.profileUrlInvalidValidationDesc,
+    ),
+  );
+  if (context.mounted && link != null) {
+    await action.addSubscriptionAndConnect(link);
+  }
+}
 
 /// The ways to add a profile, in a menu out of the control [builder] makes.
 class AddProfileMenu extends ConsumerWidget {
@@ -131,6 +154,11 @@ class AddProfileMenu extends ConsumerWidget {
       targetBuilder: builder,
       popupBuilder: (_) => PopupMenu(
         items: [
+          PopupMenuItem(
+            glyph: AppGlyphs.cloudDownload,
+            label: appLocalizations.subscriptionConnect,
+            onPressed: () => showSubscriptionConnectDialog(context, ref),
+          ),
           PopupMenuItem(
             glyph: AppGlyphs.qrCode,
             label: appLocalizations.qrcode,

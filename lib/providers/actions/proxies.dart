@@ -1022,7 +1022,11 @@ class ProxiesAction extends _$ProxiesAction {
     try {
       final result = endpoint.isEmpty
           ? await _core.testSpeed(name, sustained: sustained)
-          : await _core.testSpeed(name, sustained: sustained, testUrl: endpoint);
+          : await _core.testSpeed(
+              name,
+              sustained: sustained,
+              testUrl: endpoint,
+            );
       issue = downloadProbeIssue(result);
       final value = result['bytes-per-second'];
       final observed = result['observed-bytes-per-second'];
@@ -1045,12 +1049,9 @@ class ProxiesAction extends _$ProxiesAction {
       }
       return 0;
     }
-    ref.read(downloadSpeedResultsProvider.notifier).finish(
-      name,
-      speed,
-      issue: issue,
-      observedRate: observedRate,
-    );
+    ref
+        .read(downloadSpeedResultsProvider.notifier)
+        .finish(name, speed, issue: issue, observedRate: observedRate);
     return speed;
   }
 
@@ -1245,9 +1246,7 @@ class ProxiesAction extends _$ProxiesAction {
         !job.cancelled &&
         _autoSpeedOnline &&
         _latestDelayTestGeneration[target.key] == job.generation;
-    if (!ref.mounted ||
-        job.cancelled ||
-        !_autoSpeedOnline) {
+    if (!ref.mounted || job.cancelled || !_autoSpeedOnline) {
       return;
     }
     final failed = targets
@@ -1277,19 +1276,35 @@ class ProxiesAction extends _$ProxiesAction {
 
     bool recovered(_DelayTestTarget target) =>
         current(target) && (job.results[target.key] ?? 0) > 0;
-    if (targets.any(recovered)) {
-      await retry(failed);
-      return;
-    }
     final types = <String>{};
-    final sampled = failed
+    final representatives = failed
         .where((target) => types.add(target.proxyType))
         .take(3)
         .toSet();
-    sampled.addAll(
-      failed.where((target) => !sampled.contains(target)).take(3 - sampled.length),
-    );
-    await retry(sampled.toList());
+    final sampled = <_DelayTestTarget>{};
+    if (targets.any(recovered)) {
+      sampled
+        ..addAll(representatives)
+        ..addAll(
+          failed
+              .where((target) => !representatives.contains(target))
+              .take(3 - representatives.length),
+        );
+      await retry(sampled.toList());
+    } else {
+      final timedOutTypes = <String>{};
+      for (final target in {...representatives, ...failed}) {
+        if (!current(target) || sampled.length == 3) break;
+        if (timedOutTypes.contains(target.proxyType)) continue;
+        sampled.add(target);
+        await retry([target]);
+        if (!current(target)) return;
+        if (recovered(target)) break;
+        if (job.results[target.key] == delayTimedOutValue) {
+          timedOutTypes.add(target.proxyType);
+        }
+      }
+    }
     if (!sampled.any(recovered)) return;
     final remaining = failed
         .where((target) => !sampled.contains(target))

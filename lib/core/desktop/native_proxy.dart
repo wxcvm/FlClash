@@ -197,7 +197,10 @@ Future<bool> waitForNativeHttpEndpoint(
     if (budget <= Duration.zero) return false;
     final targets = probeUrl == null
         ? [
-            (Uri.https('www.gstatic.com', '/generate_204'), HttpStatus.noContent),
+            (
+              Uri.https('www.gstatic.com', '/generate_204'),
+              HttpStatus.noContent,
+            ),
             (Uri.https('www.cloudflare.com', '/cdn-cgi/trace'), HttpStatus.ok),
           ]
         : [(probeUrl, HttpStatus.noContent)];
@@ -223,6 +226,7 @@ Future<bool> waitForNativeHttpEndpoint(
         }
       }
     }
+
     try {
       for (final (target, status) in targets) {
         unawaited(check(target, status));

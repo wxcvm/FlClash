@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/android_core_insight.dart';
 import 'package:fl_clash/core/clash_native_file.dart';
-import 'package:fl_clash/core/native_auto_recovery.dart';
 import 'package:fl_clash/plugins/service.dart';
+import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/views/config/android_native_dashboard.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -14,7 +14,6 @@ import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/state.dart';
 
 class AndroidCoreView extends ConsumerStatefulWidget {
-  /// A read-only status page. Configuration is available from Advanced.
   const AndroidCoreView({super.key, this.readOnly = true});
 
   final bool readOnly;
@@ -26,10 +25,8 @@ class AndroidCoreView extends ConsumerStatefulWidget {
 class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
     with WidgetsBindingObserver {
   final Service _service = Service();
-  String _configPath = '';
   String _result = '';
   bool _busy = false;
-  bool _advanced = false;
   bool _refreshFailed = false;
   bool _refreshing = false;
   String _progress = '';
@@ -88,53 +85,23 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
     }
   }
 
-  Future<String> _choose() async {
-    final file = await picker.pickerFile();
-    if (!mounted || file?.path == null) return '未选择配置';
-    setState(() => _configPath = file!.path!);
-    return '已选择原生配置，启动前将进行完整预检';
-  }
-
-  Future<String> _importClash({
-    bool current = false,
-    bool startAfterImport = false,
-  }) async {
-    final String yaml;
-    final Map<String, String> selected;
-    final originalProfile = current ? ref.read(currentProfileProvider) : null;
-    if (current) {
-      final profile = originalProfile;
-      if (profile == null) return '请先选择订阅';
-      yaml = await ref
-          .read(setupActionProvider.notifier)
-          .getProfileWithId(profile.id);
-      selected = Map<String, String>.from(profile.selectedMap);
-      if (yaml.isEmpty) return '无法读取当前有效配置';
-    } else {
-      final file = await picker.pickerFile();
-      final path = file?.path;
-      if (!mounted || path == null) return '未选择配置';
-      yaml = await File(path).readAsString();
-      selected = const {};
-    }
-    if (!mounted) return '未选择配置';
-    final directory = await Directory(
-      await appPath.homeDirPath,
-    ).createTemp('singbox-clash-');
+  Future<String> _useCurrentSubscription() async {
+    final originalProfile = ref.read(currentProfileProvider);
+    if (originalProfile == null) return '请先在订阅页导入链接';
+    final ipv6 = ref.read(patchClashConfigProvider).ipv6;
+    final yaml = await ref
+        .read(setupActionProvider.notifier)
+        .getProfileWithId(originalProfile.id);
+    if (!mounted || yaml.isEmpty) return '未读取到当前订阅，原连接保持不变';
+    final directory = await Directory(await appPath.homeDirPath)
+        .createTemp('singbox-clash-');
+    final String configPath;
     try {
       final candidate = await createClashNativeCandidateFromYaml(
         yaml,
         directory,
-        selected: selected,
-        inbounds: [
-          {
-            'type': 'tun',
-            'tag': 'tun-in',
-            'address': ['172.19.0.1/30'],
-            'auto_route': true,
-            'strict_route': true,
-          },
-        ],
+        selected: originalProfile.selectedMap,
+        inbounds: nativeSubscriptionInbounds(tun: true, ipv6: ipv6),
       );
       if (mounted) setState(() => _progress = '正在验证配置…');
       await _service.validateNativeCore(candidate.path);
@@ -142,61 +109,21 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
         await directory.delete(recursive: true);
         return '未选择配置';
       }
-      if (startAfterImport &&
-          ref.read(currentProfileProvider) != originalProfile) {
+      if (ref.read(currentProfileProvider) != originalProfile) {
         await directory.delete(recursive: true);
         return '订阅已变化，请重新切换';
       }
-      setState(() => _configPath = candidate.path);
+      configPath = candidate.path;
     } catch (_) {
       await directory.delete(recursive: true);
       rethrow;
     }
-    if (startAfterImport) {
-      return _start(
-        requireCurrentProfile: true,
-        originalProfile: originalProfile,
-      );
-    }
-    return 'Clash 配置已转换并通过预检；原配置未修改';
+    return _start(configPath, originalProfile: originalProfile);
   }
 
-  Future<String> _createAutoProfile() async {
-    final source = File(_configPath);
-    if (await source.length() > 16 * 1024 * 1024) {
-      throw const FormatException('原生配置超过 16 MiB');
-    }
-    final NativeAutoRecoveryConfig generated = buildNativeAutoRecovery(
-      await source.readAsString(),
-    );
-    final directory = await Directory(
-      await appPath.homeDirPath,
-    ).createTemp('singbox-auto-');
-    final copy = File('${directory.path}/config.json');
-    try {
-      await copy.writeAsString(generated.json, flush: true);
-      await _service.validateNativeCore(copy.path);
-      if (!mounted) {
-        await directory.delete(recursive: true);
-        return '未选择自动恢复配置';
-      }
-      setState(() => _configPath = copy.path);
-      return '已生成并验证配置副本：${generated.addedGroups.join('、')}。'
-          '启动后在策略组中选择新增自动组，原配置未修改。';
-    } catch (_) {
-      await directory.delete(recursive: true);
-      rethrow;
-    }
-  }
-
-  Future<String> _validate() async {
-    final version = await _service.validateNativeCore(_configPath);
-    return 'sing-box $version 配置验证通过；未改变当前 VPN';
-  }
-
-  Future<String> _start({
-    bool requireCurrentProfile = false,
-    Object? originalProfile,
+  Future<String> _start(
+    String configPath, {
+    required Object originalProfile,
   }) async {
     if (!mounted) return '已取消切换';
     setState(() => _progress = '正在确认内核状态…');
@@ -205,12 +132,11 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
     if (!AndroidCoreActions(latest, refreshFailed: false).canPrepareNative) {
       return '内核状态已变化，请重新选择操作';
     }
-    if (requireCurrentProfile &&
-        ref.read(currentProfileProvider) != originalProfile) {
+    if (ref.read(currentProfileProvider) != originalProfile) {
       return '订阅已变化，请重新切换';
     }
     setState(() => _progress = '正在切换内核…');
-    final outcome = await _service.startNativeCore(_configPath);
+    final outcome = await _service.startNativeCore(configPath);
     if (outcome.started) return 'sing-box VPN 已启动；请验证实际联网';
     return outcome.restoredMihomo
         ? '启动失败，已恢复 Mihomo：${outcome.error}'
@@ -307,16 +233,11 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
                           !available
                               ? '当前安装包不支持'
                               : !hasProfile
-                              ? '请先选择订阅'
+                              ? '请先在订阅页导入链接'
                               : '自动转换、预检；启动失败时尝试恢复 Mihomo',
                         ),
                         onTap: canConfigure && hasProfile
-                            ? () => _perform(
-                                () => _importClash(
-                                  current: true,
-                                  startAfterImport: true,
-                                ),
-                              )
+                            ? () => _perform(_useCurrentSubscription)
                             : null,
                       ),
                     if (native)
@@ -334,54 +255,6 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
                             ? () => _perform(_stop)
                             : null,
                       ),
-                    ListItem(
-                      title: Text(_advanced ? '收起高级配置' : '高级配置'),
-                      onTap: busy
-                          ? null
-                          : () => setState(() => _advanced = !_advanced),
-                    ),
-                    if (_advanced) ...[
-                      ListItem(
-                        title: const Text('使用当前订阅生成配置'),
-                        onTap: canConfigure && hasProfile
-                            ? () => _perform(() => _importClash(current: true))
-                            : null,
-                      ),
-                      ListItem(
-                        title: const Text('导入 Clash 配置'),
-                        onTap: canConfigure
-                            ? () => _perform(_importClash)
-                            : null,
-                      ),
-                      ListItem(
-                        title: const Text('导入 sing-box 配置'),
-                        subtitle: Text(
-                          _configPath.isEmpty ? '尚未选择' : _configPath,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        onTap: canConfigure ? () => _perform(_choose) : null,
-                      ),
-                      ListItem(
-                        title: const Text('检查配置'),
-                        onTap: canConfigure && _configPath.isNotEmpty
-                            ? () => _perform(_validate)
-                            : null,
-                      ),
-                      ListItem(
-                        title: const Text('生成自动恢复配置副本'),
-                        subtitle: const Text('最多 5 个原有代理；不改原配置'),
-                        onTap: canConfigure && _configPath.isNotEmpty
-                            ? () => _perform(_createAutoProfile)
-                            : null,
-                      ),
-                      ListItem(
-                        title: const Text('启动所选 sing-box 配置'),
-                        onTap: canConfigure && _configPath.isNotEmpty
-                            ? () => _perform(_start)
-                            : null,
-                      ),
-                    ],
                   ],
                 ),
               if (!widget.readOnly && _busy)

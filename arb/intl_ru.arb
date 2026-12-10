@@ -1,4 +1,6 @@
 {
+  "subscriptionConnect": "Добавить и подключиться",
+  "subscriptionConnectFailed": "Подписка сохранена, но подключение не запустилось",
   "downloadProbeUrl": "URL замера загрузки",
   "downloadProbeUrlHint": "URL HTTPS (пустое поле — по умолчанию)",
   "downloadProbeInvalidUrl": "Введите URL HTTPS без учётных данных и фрагмента",

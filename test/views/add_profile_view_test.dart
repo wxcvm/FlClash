@@ -13,12 +13,18 @@ import 'package:flutter_test/flutter_test.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 import '../helpers/host_scaffold.dart';
+
 import 'package:prism_ui/prism_ui.dart';
 
 class _RecordingProfilesAction extends ProfilesAction {
   final batches = <List<String>>[];
   final singles = <String>[];
   final ageSecretKeys = <String>[];
+  final connected = <String>[];
+
+  @override
+  Future<void> addSubscriptionAndConnect(String input) async =>
+      connected.add(input);
 
   @override
   Future<void> addProfileFromLink(
@@ -85,6 +91,28 @@ Future<void> _openMenu(WidgetTester tester, ProviderContainer container) async {
 }
 
 void main() {
+  testWidgets('one subscription field submits directly to connect', (
+    tester,
+  ) async {
+    final action = _RecordingProfilesAction();
+    await _openMenu(tester, _containerFor(tester, profilesAction: action));
+    final l10n = currentAppLocalizations;
+    await tester.tap(find.text(l10n.subscriptionConnect));
+    await tester.pumpAndSettle();
+    final input = find.byType(TextField);
+    expect(input, findsOne);
+    await tester.enterText(input, 'not a subscription');
+    await tester.tap(find.text(l10n.submit));
+    await tester.pumpAndSettle();
+    expect(action.connected, isEmpty);
+    await tester.enterText(input, 'https://example.test/profile');
+    await tester.tap(find.text(l10n.submit));
+    await tester.pumpAndSettle();
+    expect(action.connected, ['https://example.test/profile']);
+    expect(action.singles, isEmpty);
+    expect(action.batches, isEmpty);
+  });
+
   testWidgets('offers the QR code, file, link, and custom entries', (
     tester,
   ) async {
