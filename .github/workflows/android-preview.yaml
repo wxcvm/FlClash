@@ -230,6 +230,7 @@ jobs:
           printf 'Application ID: com.follow.clash; versionCode: %s; shared release signing key; certificate SHA-256: %s.\n' "$ANDROID_PREVIEW_CODE" "$fingerprint" > preview-assets/signing.txt
           jq -n --arg app com.follow.clash --arg cert "${fingerprint,,}" --arg tag "$RELEASE_TAG" --arg sha "$SOURCE_SHA" --argjson code "$ANDROID_PREVIEW_CODE" '{applicationId:$app,certificateSha256:$cert,tag:$tag,sourceSha:$sha,versionCode:$code}' > preview-assets/android-build.json
           (cd preview-assets && sha256sum "$name" android-build.json signing.txt > SHA256SUMS)
+          cat preview-assets/android-build.json preview-assets/SHA256SUMS
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
