@@ -1,4 +1,5 @@
 name: Android release signing check
+run-name: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/stability-v095-android' && 'FlClash Android ARM64 candidate' || 'Android release signing check' }}
 
 on:
   workflow_call:
@@ -51,3 +52,14 @@ jobs:
             exit 1
           fi
           echo 'Shared Android release signing key is usable.'
+
+  apk:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/stability-v095-android'
+    needs: signing
+    uses: ./.github/workflows/android-preview.yaml
+    with:
+      # Version code 2026122515 is above the published v0.9.5 ARM64 APK.
+      release_tag: v0.9.5-preview.121.14
+      source_sha: ${{ github.sha }}
+      artifact_only: true
+    secrets: inherit
