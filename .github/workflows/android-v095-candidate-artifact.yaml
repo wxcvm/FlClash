@@ -1,0 +1,49 @@
+name: FlClash v0.9.5 Android ARM64 test artifact
+
+on:
+  push:
+    branches: [codex/stability-v095-android]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    if: github.repository == 'wxcvm/FlClash'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Allocate version above the published v0.9.5 ARM64 APK
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=$(sed -n 's/^version: 0\.9\.5+\([0-9]*\)$/\1/p' pubspec.yaml)
+          [[ "$base" =~ ^[0-9]+$ ]]
+          floor=2026122414
+          attempt=$((10#$GITHUB_RUN_ATTEMPT))
+          (( attempt > 0 && attempt < 100 ))
+          code=$((floor + 10#$GITHUB_RUN_NUMBER * 100 + attempt))
+          offset=$((code - 10#$base))
+          (( offset > 0 && code <= 2100000000 ))
+          printf 'tag=v0.9.5-preview.%s.%s\n' "$((offset / 100))" "$((offset % 100))" >> "$GITHUB_OUTPUT"
+          printf 'Android ARM64 source %s, versionCode %s\n' "$GITHUB_SHA" "$code"
+
+  signing:
+    needs: source
+    uses: ./.github/workflows/android-signing-check.yaml
+    secrets: inherit
+
+  apk:
+    needs: [source, signing]
+    uses: ./.github/workflows/android-preview.yaml
+    with:
+      release_tag: ${{ needs.source.outputs.tag }}
+      source_sha: ${{ github.sha }}
+      artifact_only: true
+    secrets: inherit
