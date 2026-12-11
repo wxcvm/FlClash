@@ -22,6 +22,12 @@ internal data class NetworkPath(
     val mtu: Int = 0,
 )
 
+internal enum class NetworkChange {
+    NONE,
+    REFRESH,
+    RESET,
+}
+
 // Runs on the NetworkObserver handler. Do not reset the core on initial
 // availability or repeatedly while offline; reset once when service returns.
 internal class NetworkHandoverTracker<T : Any> {
@@ -30,19 +36,6 @@ internal class NetworkHandoverTracker<T : Any> {
     private var seenNetwork = false
     private var currentPath: NetworkPath? = null
 
-    // DNS policy/server changes on an unchanged data path must not close
-    // established TCP transfers. A returning or different network still needs
-    // full recovery, even if its interface name and addresses are identical.
-    fun isDnsOnlyChange(next: T?, path: NetworkPath?): Boolean {
-        val previous = currentPath ?: return false
-        if (next == null || current != next || path == null || path == previous) return false
-        return path.copy(
-            dns = previous.dns,
-            privateDnsActive = previous.privateDnsActive,
-            privateDnsName = previous.privateDnsName,
-        ) == previous
-    }
-
     fun markLost(network: T) {
         if (current == network) {
             current = null
@@ -50,19 +43,28 @@ internal class NetworkHandoverTracker<T : Any> {
         }
     }
 
-    fun update(next: T?, dnsReady: Boolean = true, path: NetworkPath? = null): Boolean {
-        // Do not commit to a network before its link properties are known.
-        // In particular, a later DNS callback must still trigger recovery.
-        if (next != null && !dnsReady) return false
+    fun update(next: T?, dnsReady: Boolean = true, path: NetworkPath? = null): NetworkChange {
+        if (next != null && !dnsReady) return NetworkChange.NONE
         if (next == null) {
             current = null
             currentPath = null
-            return false
+            return NetworkChange.NONE
         }
-        val reset = seenNetwork && (current != next || currentPath != path)
+        val previous = currentPath
+        val change = when {
+            !seenNetwork || (current == next && previous == path) -> NetworkChange.NONE
+            current == next && previous != null && path != null &&
+                path.preservesEstablishedPath(previous) -> NetworkChange.REFRESH
+            else -> NetworkChange.RESET
+        }
         current = next
         currentPath = path
         seenNetwork = true
-        return reset
+        return change
     }
 }
+
+private fun NetworkPath.preservesEstablishedPath(previous: NetworkPath): Boolean =
+    interfaceName == previous.interfaceName && mtu == previous.mtu && routes == previous.routes &&
+        (addresses == previous.addresses ||
+            (previous.addresses.isNotEmpty() && addresses.containsAll(previous.addresses)))
