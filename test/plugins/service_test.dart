@@ -346,6 +346,53 @@ void main() {
       expect(await service.getNativeSnapshot(), isEmpty);
     });
 
+    test(
+      'a failed status read does not report native start as failed',
+      () async {
+        mockChannel((call) async {
+          if (call.method == 'startNativeCore') return {'started': true};
+          throw PlatformException(code: 'status_unavailable');
+        });
+
+        final result = await Service().startNativeCore('/profile.json');
+        expect(result.started, isTrue);
+        expect(calls.map((call) => call.method), [
+          'startNativeCore',
+          'nativeCoreStatus',
+        ]);
+      },
+    );
+
+    test('an independent status error does not mask a switch error', () async {
+      mockChannel((call) async {
+        throw PlatformException(
+          code: call.method == 'startMihomoCore'
+              ? 'mihomo_start_failed'
+              : 'status_unavailable',
+        );
+      });
+
+      await expectLater(
+        Service().startMihomoCore(),
+        throwsA(
+          isA<PlatformException>().having(
+            (error) => error.code,
+            'code',
+            'mihomo_start_failed',
+          ),
+        ),
+      );
+    });
+
+    test('a failed status read preserves the native stop result', () async {
+      mockChannel((call) async {
+        if (call.method == 'stopNativeCore') return true;
+        throw PlatformException(code: 'status_unavailable');
+      });
+
+      expect(await Service().stopNativeCore(), isTrue);
+    });
+
     test('a late native start cannot replace a newer stop intent', () async {
       final start = Completer<Object?>();
       mockChannel((call) {
