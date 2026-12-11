@@ -11,11 +11,12 @@ import (
 )
 
 const (
-	downloadSpeedBytes   = 2 * 1024 * 1024
-	sustainedSpeedBytes  = 8 * 1024 * 1024
-	minSpeedSampleBytes  = 256 * 1024
-	downloadSpeedWindow  = 12 * time.Second
-	downloadSpeedTimeout = 28 * time.Second
+	downloadSpeedBytes    = 2 * 1024 * 1024
+	sustainedSpeedBytes   = 8 * 1024 * 1024
+	sustainedSpeedStreams = 4
+	minSpeedSampleBytes   = 256 * 1024
+	downloadSpeedWindow   = 12 * time.Second
+	downloadSpeedTimeout  = 28 * time.Second
 )
 
 type SpeedTestParams struct {
@@ -128,14 +129,8 @@ func testSpeed(ctx context.Context, params *SpeedTestParams, run func(context.Co
 		return result
 	}
 
-	sampleBytes := int64(downloadSpeedBytes)
-	if params.Sustained {
-		sampleBytes = sustainedSpeedBytes
-	}
 	endpoint := strings.TrimSpace(params.TestURL)
-	if endpoint == "" {
-		endpoint = "https://speed.cloudflare.com/__down?bytes=" + strconv.FormatInt(sampleBytes, 10)
-	} else {
+	if endpoint != "" {
 		parsed, err := url.Parse(endpoint)
 		if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" ||
 			parsed.User != nil || parsed.Fragment != "" {
@@ -146,19 +141,16 @@ func testSpeed(ctx context.Context, params *SpeedTestParams, run func(context.Co
 	epoch, version, generation := probePathStamp()
 	budget, cancel := context.WithTimeout(ctx, downloadSpeedTimeout)
 	defer cancel()
-	probe := run(budget, probeRequest{
-		method:         http.MethodGet,
-		url:            endpoint,
-		proxyName:      params.ProxyName,
-		timeout:        downloadSpeedTimeout,
-		downloadWindow: downloadSpeedWindow,
-		downloadBytes:  sampleBytes,
-		noRedirect:     true,
-		headers: map[string]string{
-			"Accept-Encoding": "identity",
-			"Cache-Control":   "no-cache",
-		},
-	})
+	var measured *SpeedTestResult
+	if params.Sustained && endpoint == "" {
+		measured = measureSustainedSpeed(budget, params.ProxyName, run)
+	} else {
+		sampleBytes := int64(downloadSpeedBytes)
+		if params.Sustained {
+			sampleBytes = sustainedSpeedBytes
+		}
+		measured = measureSpeedSample(budget, params.ProxyName, endpoint, sampleBytes, run).result
+	}
 	if ctx.Err() != nil {
 		result.Error = "cancelled"
 		return result
@@ -168,13 +160,98 @@ func testSpeed(ctx context.Context, params *SpeedTestParams, run func(context.Co
 		result.Error = "stale"
 		return result
 	}
+	return measured
+}
+
+type timedSpeedSample struct {
+	result *SpeedTestResult
+	start  time.Time
+	end    time.Time
+}
+
+func measureSustainedSpeed(ctx context.Context, name string, run func(context.Context, probeRequest) *ProbeResult) *SpeedTestResult {
+	var samples [sustainedSpeedStreams]timedSpeedSample
+	var workers sync.WaitGroup
+	for i := range samples {
+		workers.Go(func() {
+			samples[i] = measureSpeedSample(ctx, name, "", sustainedSpeedBytes/sustainedSpeedStreams, run)
+		})
+	}
+	workers.Wait()
+
+	var first, failure, timed *SpeedTestResult
+	var start, end time.Time
+	var measuredBytes int64
+	var count int
+	for _, sample := range samples {
+		result := sample.result
+		if result.BytesPerSecond <= 0 {
+			if failure == nil || result.ObservedBytesPerSecond > failure.ObservedBytesPerSecond {
+				failure = result
+			}
+			continue
+		}
+		if first == nil {
+			first = result
+		}
+		if sample.start.IsZero() || !sample.end.After(sample.start) {
+			continue
+		}
+		if timed == nil || sample.start.Before(start) {
+			timed = result
+			start = sample.start
+		}
+		if sample.end.After(end) {
+			end = sample.end
+		}
+		measuredBytes += result.Bytes
+		count++
+	}
+	if count < 2 {
+		if timed != nil {
+			return timed
+		}
+		if first != nil {
+			return first
+		}
+		return failure
+	}
+	// The streams overlap: divide bytes by their shared wall-clock span.
+	total := *timed
+	total.Bytes = measuredBytes
+	total.SampleMillis = max(1, end.Sub(start).Milliseconds())
+	total.BytesPerSecond = downloadBytesPerSecond(total.Bytes, total.SampleMillis)
+	return &total
+}
+
+func measureSpeedSample(ctx context.Context, name, endpoint string, sampleBytes int64, run func(context.Context, probeRequest) *ProbeResult) timedSpeedSample {
+	result := &SpeedTestResult{Name: name}
+	sample := timedSpeedSample{result: result}
+	if endpoint == "" {
+		endpoint = "https://speed.cloudflare.com/__down?bytes=" + strconv.FormatInt(sampleBytes, 10)
+	}
+	probe := run(ctx, probeRequest{
+		method:         http.MethodGet,
+		url:            endpoint,
+		proxyName:      name,
+		timeout:        downloadSpeedTimeout,
+		downloadWindow: downloadSpeedWindow,
+		downloadBytes:  sampleBytes,
+		noRedirect:     true,
+		headers: map[string]string{
+			"Accept-Encoding": "identity",
+			"Cache-Control":   "no-cache",
+		},
+	})
 	if probe == nil {
 		result.Error = "busy"
-		if budget.Err() != nil {
+		if ctx.Err() != nil {
 			result.Error = probeErrorTimeout
 		}
-		return result
+		return sample
 	}
+	sample.start = probe.downloadStarted
+	sample.end = probe.downloadFinished
 	result.HTTPStatus = probe.StatusCode
 	result.Stage = probe.Stage
 	result.FirstBodyMillis = probe.FirstBodyMillis
@@ -186,7 +263,7 @@ func testSpeed(ctx context.Context, params *SpeedTestParams, run func(context.Co
 		case result.Error == "":
 			result.Error = probeErrorFailed
 		}
-		return result
+		return sample
 	}
 	// A slow node can transfer real data without finishing 2 MiB in 12s.
 	// Keep a sufficiently large deadline-limited sample, but never count
@@ -206,12 +283,12 @@ func testSpeed(ctx context.Context, params *SpeedTestParams, run func(context.Co
 		} else if result.Error == "" {
 			result.Error = "insufficient-sample"
 		}
-		return result
+		return sample
 	}
 
 	result.Stage = ""
 	result.Bytes = probe.DownloadBytes
 	result.SampleMillis = probe.DownloadMillis
 	result.BytesPerSecond = downloadBytesPerSecond(result.Bytes, probe.DownloadMillis)
-	return result
+	return sample
 }

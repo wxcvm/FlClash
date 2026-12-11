@@ -848,10 +848,6 @@ class ProxiesAction extends _$ProxiesAction {
         }
       }
 
-      if (!selectWinner) {
-        return;
-      }
-
       final ranked = first.entries.toList()
         ..sort((a, b) => b.value.compareTo(a.value));
       if (!isCurrent()) {
@@ -859,7 +855,7 @@ class ProxiesAction extends _$ProxiesAction {
       }
       final finalists = {
         for (final candidate in ranked.take(3)) candidate.key,
-        if (first.containsKey(incumbent)) incumbent,
+        if (selectWinner && first.containsKey(incumbent)) incumbent,
       };
       final stable = <String, int>{};
       for (final name in finalists) {
@@ -870,16 +866,12 @@ class ProxiesAction extends _$ProxiesAction {
           () => measure(name, sustained: true),
         );
         if (!isCurrent()) return;
-        final initial = first[name]!;
         if (second > 0) {
-          stable[name] = second < initial ? second : initial;
-          ref
-              .read(downloadSpeedResultsProvider.notifier)
-              .finish(name, stable[name]!);
+          stable[name] = second;
         }
       }
 
-      if (!isCurrent()) {
+      if (!isCurrent() || !selectWinner) {
         return;
       }
       if (stable.isEmpty) {
@@ -1081,7 +1073,7 @@ class ProxiesAction extends _$ProxiesAction {
       return;
     }
     await _speedTestPool.run(
-      () => _measureDownloadSpeed(proxy.name, isCurrent),
+      () => _measureDownloadSpeed(proxy.name, isCurrent, sustained: true),
     );
     if (isCurrent()) {
       _publishDownloadSpeedSort();

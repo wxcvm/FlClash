@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -139,29 +140,87 @@ func TestSpeedCustomEndpointAndInsufficientSample(t *testing.T) {
 	}
 }
 
-func TestSpeedUsesLargerSampleOnlyForSustainedTest(t *testing.T) {
+func TestQuickSpeedAndExplicitEndpointUseOneRequest(t *testing.T) {
 	for _, sustained := range []bool{false, true} {
 		want := int64(downloadSpeedBytes)
+		endpoint := ""
 		if sustained {
 			want = sustainedSpeedBytes
+			endpoint = "https://test.invalid/8m.bin"
 		}
-		result := testSpeed(context.Background(), &SpeedTestParams{ProxyName: "node", Sustained: sustained},
+		var calls int
+		result := testSpeed(context.Background(), &SpeedTestParams{ProxyName: "node", Sustained: sustained, TestURL: endpoint},
 			func(_ context.Context, req probeRequest) *ProbeResult {
+				calls++
+				wantURL := endpoint
+				if wantURL == "" {
+					wantURL = "https://speed.cloudflare.com/__down?bytes=" + strconv.FormatInt(want, 10)
+				}
 				if req.downloadBytes != want || req.timeout != downloadSpeedTimeout ||
-					!strings.HasSuffix(req.url, strconv.FormatInt(want, 10)) {
+					req.url != wantURL {
 					t.Fatalf("unexpected speed request: %+v", req)
 				}
 				return &ProbeResult{StatusCode: http.StatusOK, DownloadBytes: want, DownloadMillis: 1000}
 			})
-		if result.Error != "" || result.BytesPerSecond != want {
-			t.Fatalf("unexpected speed result: %+v", result)
+		if calls != 1 || result.Error != "" || result.BytesPerSecond != want {
+			t.Fatalf("%d requests; unexpected speed result: %+v", calls, result)
 		}
+	}
+}
+
+func TestSustainedSpeedUsesSharedWindowAndFixedBudget(t *testing.T) {
+	begin := time.Unix(1, 0)
+	end := begin.Add(2 * time.Second)
+	var calls atomic.Int32
+	var requested atomic.Int64
+	const part = sustainedSpeedBytes / sustainedSpeedStreams
+	result := testSpeed(context.Background(), &SpeedTestParams{ProxyName: "node", Sustained: true},
+		func(_ context.Context, req probeRequest) *ProbeResult {
+			index := calls.Add(1) - 1
+			requested.Add(req.downloadBytes)
+			if req.proxyName != "node" || req.downloadBytes != part ||
+				!strings.HasSuffix(req.url, strconv.Itoa(part)) || !req.noRedirect {
+				t.Errorf("unexpected stream request: %+v", req)
+			}
+			start := begin.Add(time.Duration(index) * 250 * time.Millisecond)
+			return &ProbeResult{StatusCode: http.StatusOK, DownloadBytes: part,
+				DownloadMillis: end.Sub(start).Milliseconds(), downloadStarted: start, downloadFinished: end}
+		})
+	if calls.Load() != sustainedSpeedStreams || requested.Load() != sustainedSpeedBytes {
+		t.Fatalf("stream budget = %d calls, %d bytes", calls.Load(), requested.Load())
+	}
+	if result.Error != "" || result.Bytes != sustainedSpeedBytes || result.SampleMillis != 2000 ||
+		result.BytesPerSecond != sustainedSpeedBytes/2 {
+		t.Fatalf("unexpected aggregate: %+v", result)
+	}
+}
+
+func TestSustainedSpeedExcludesFailedStreams(t *testing.T) {
+	start := time.Unix(1, 0)
+	var calls atomic.Int32
+	const part = sustainedSpeedBytes / sustainedSpeedStreams
+	result := testSpeed(context.Background(), &SpeedTestParams{ProxyName: "node", Sustained: true},
+		func(context.Context, probeRequest) *ProbeResult {
+			first := calls.Add(1) == 1
+			sample := &ProbeResult{StatusCode: http.StatusOK, DownloadBytes: part,
+				DownloadMillis: 1000, downloadStarted: start, downloadFinished: start.Add(time.Second)}
+			if first {
+				sample.StatusCode = http.StatusServiceUnavailable
+				sample.Error = probeErrorFailed
+			}
+			return sample
+		})
+	want := int64(part * (sustainedSpeedStreams - 1))
+	if result.Error != "" || result.Bytes != want || result.BytesPerSecond != want {
+		t.Fatalf("a failed stream changed the rate or byte count: %+v", result)
 	}
 }
 
 func TestSustainedSpeedAcceptsPartialDeadlineButNotShortEOF(t *testing.T) {
 	for _, err := range []string{probeErrorTimeout, probeErrorFailed, ""} {
-		result := testSpeed(context.Background(), &SpeedTestParams{ProxyName: "node", Sustained: true},
+		result := testSpeed(context.Background(), &SpeedTestParams{
+			ProxyName: "node", Sustained: true, TestURL: "https://test.invalid/8m.bin",
+		},
 			func(context.Context, probeRequest) *ProbeResult {
 				return &ProbeResult{StatusCode: http.StatusOK, Error: err,
 					DownloadBytes: downloadSpeedBytes, DownloadMillis: 10000}
@@ -216,7 +275,7 @@ func TestSpeedRejectsCompletedSampleAfterPassiveNetworkChange(t *testing.T) {
 func TestSpeedRejectsCompletedSampleAfterCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	result := testSpeed(ctx, &SpeedTestParams{ProxyName: "node"},
+	result := testSpeed(ctx, &SpeedTestParams{ProxyName: "node", Sustained: true},
 		func(context.Context, probeRequest) *ProbeResult {
 			cancel()
 			return &ProbeResult{StatusCode: http.StatusOK, DownloadBytes: downloadSpeedBytes, DownloadMillis: 1000}

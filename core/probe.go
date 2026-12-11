@@ -269,6 +269,9 @@ type ProbeResult struct {
 	cause     error
 	lowerBody string
 	hits      []RouteHit
+
+	downloadStarted  time.Time
+	downloadFinished time.Time
 }
 
 // runProbe returns nil when the request never got a slot before its deadline.
@@ -401,8 +404,10 @@ func runProbe(parent context.Context, req probeRequest) *ProbeResult {
 			err = context.DeadlineExceeded
 		}
 		if err == nil || probeErrorKind(err) == probeErrorTimeout {
+			result.downloadStarted = sampleStarted
+			result.downloadFinished = time.Now()
 			result.DownloadBytes = n + first
-			result.DownloadMillis = max(1, time.Since(sampleStarted).Milliseconds())
+			result.DownloadMillis = max(1, result.downloadFinished.Sub(sampleStarted).Milliseconds())
 		}
 		if err != nil {
 			return fail(err)

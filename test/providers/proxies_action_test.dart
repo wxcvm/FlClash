@@ -13,6 +13,7 @@ import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/core.dart';
 import 'package:fl_clash/providers/database.dart';
+import 'package:fl_clash/providers/download_speed.dart';
 import 'package:fl_clash/providers/route_state.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:flutter/widgets.dart';
@@ -131,7 +132,9 @@ void main() {
 
     test('stops active download testing when the path changes', () async {
       final release = Completer<Map<String, dynamic>>();
-      when(() => core.testSpeed('HK-01')).thenAnswer((_) => release.future);
+      when(
+        () => core.testSpeed('HK-01', sustained: true),
+      ).thenAnswer((_) => release.future);
       when(core.stopSpeedTests).thenAnswer((_) async {});
       when(core.stopDelayTests).thenAnswer((_) async {});
       final container = buildContainer();
@@ -139,7 +142,7 @@ void main() {
       final action = actionOf(container);
       final run = action.testProxyDownloadSpeed(_proxy);
       await Future<void>.delayed(Duration.zero);
-      verify(() => core.testSpeed('HK-01')).called(1);
+      verify(() => core.testSpeed('HK-01', sustained: true)).called(1);
 
       action.onAutoSpeedNetworkChange(false);
       verify(core.stopSpeedTests).called(1);
@@ -153,6 +156,66 @@ void main() {
       actionOf(container).onAutoSpeedNetworkChange(true);
       verifyNever(core.stopSpeedTests);
     });
+  });
+
+  group('download throughput', () {
+    test('a manual node test shows the sustained sample', () async {
+      when(
+        () => core.testSpeed('HK-01', sustained: true),
+      ).thenAnswer((_) async => {'bytes-per-second': 6500000});
+      final container = buildContainer();
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+
+      await actionOf(container).testProxyDownloadSpeed(_proxy);
+
+      verify(() => core.testSpeed('HK-01', sustained: true)).called(1);
+      expect(
+        container.read(downloadSpeedSortSnapshotProvider)['HK-01'],
+        6500000,
+      );
+    });
+
+    test(
+      'a group retest keeps the measured rate without switching nodes',
+      () async {
+        const found = {
+          'HK-01': 1300000,
+          'HK-02': 1200000,
+          'HK-03': 1100000,
+          'HK-04': 1000000,
+        };
+        for (final entry in found.entries) {
+          when(
+            () => core.testSpeed(entry.key),
+          ).thenAnswer((_) async => {'bytes-per-second': entry.value});
+        }
+        for (final name in found.keys.take(3)) {
+          when(
+            () => core.testSpeed(name, sustained: true),
+          ).thenAnswer((_) async => {'bytes-per-second': 6000000});
+        }
+        final container = buildContainer();
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connected;
+        container.read(groupsProvider.notifier).value = [
+          _group('Proxy', [
+            for (final name in found.keys) Proxy(name: name, type: 'ss'),
+          ]),
+        ];
+
+        await actionOf(
+          container,
+        ).selectByDownloadSpeed('Proxy', selectWinner: false);
+
+        final rates = container.read(downloadSpeedSortSnapshotProvider);
+        expect(rates['HK-01'], 6000000);
+        expect(rates['HK-02'], 6000000);
+        expect(rates['HK-03'], 6000000);
+        expect(rates['HK-04'], 1000000);
+        verifyNever(() => core.testSpeed('HK-04', sustained: true));
+        verifyNever(() => core.selectSpeedProxy(any()));
+      },
+    );
   });
 
   group('updateGroups', () {
