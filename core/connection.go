@@ -6,6 +6,7 @@ import (
 
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/dns"
+	"github.com/metacubex/mihomo/log"
 	"github.com/metacubex/mihomo/tunnel"
 	"github.com/metacubex/mihomo/tunnel/statistic"
 )
@@ -77,7 +78,12 @@ var networkPathGeneration atomic.Uint64
 func handleNetworkChanged() {
 	networkResetMu.Lock()
 	defer networkResetMu.Unlock()
+	refreshDesktopNetwork(observeDesktopUplink())
+}
+
+func refreshDesktopNetwork(path uplinkObservation) {
 	resetNetworkPath()
+	applyDesktopUplink(path)
 	bumpRouteEpoch()
 }
 
@@ -108,7 +114,28 @@ func runNetworkReset(sequence uint64, reset func()) {
 }
 
 func handleResetNetwork() {
-	runNetworkReset(0, resetNetworkAndOutbounds)
+	runNetworkReset(0, func() {
+		var path uplinkObservation
+		if isRunning.Load() {
+			path = observeDesktopUplink()
+		}
+		recoverOnCurrentUplink(path)
+	})
+}
+
+func recoverOnCurrentUplink(path uplinkObservation) {
+	if path.offline {
+		log.Infoln("[Network recovery] uplink disappeared before recovery; preserving connections")
+		return
+	}
+	if desktopUplinkMoved(path) {
+		refreshDesktopNetwork(path)
+		if isRunning.Load() {
+			scheduleRecoveryHealth(false)
+		}
+		return
+	}
+	resetNetworkAndOutbounds()
 }
 
 func resetNetworkAndOutbounds() {
@@ -130,8 +157,15 @@ type networkResetter interface{ ResetNetwork() }
 func resetOutbounds() int {
 	configMu.Lock()
 	defer configMu.Unlock()
+	return resetMatchingOutbounds(nil)
+}
+
+func resetMatchingOutbounds(eligible func(constant.Proxy) bool) int {
 	reset := make(map[networkResetter]struct{})
 	visit := func(proxy constant.Proxy) {
+		if proxy == nil || (eligible != nil && !eligible(proxy)) {
+			return
+		}
 		outbound, ok := proxy.Adapter().(networkResetter)
 		if !ok {
 			return

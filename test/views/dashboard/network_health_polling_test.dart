@@ -12,6 +12,32 @@ import '../../helpers/test_app.dart';
 class _MockCore extends Mock implements CoreHandlerInterface {}
 
 void main() {
+  testWidgets('a missing uplink is not a failed proxy node', (tester) async {
+    final core = _MockCore();
+    when(core.getNetworkHealth).thenAnswer(
+      (_) async => <String, dynamic>{
+        'state': 'inconclusive',
+        'reason': 'no-uplink',
+        'dns': 'untested',
+      },
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(
+      TestApp(
+        locale: const Locale('en'),
+        overrides: [
+          coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+          coreStatusProvider.overrideWithBuild((_, _) => CoreStatus.connected),
+          isStartProvider.overrideWithValue(true),
+        ],
+        child: const NetworkHealthSheet(),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('No network'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('network diagnostics stop reading in the background', (
     tester,
   ) async {

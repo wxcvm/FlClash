@@ -44,8 +44,12 @@ func setRunning(running bool) {
 }
 
 func handleStartListener() {
+	path := observeDesktopUplink()
 	configMu.Lock()
 	defer configMu.Unlock()
+	if !isRunning.Load() {
+		desktopUplink = path
+	}
 	setRunning(true)
 	updateListeners(currentConfig)
 	resetNetworkResolver()
@@ -57,6 +61,7 @@ func handleStartListener() {
 func handleStopListener() {
 	configMu.Lock()
 	defer configMu.Unlock()
+	desktopUplink = uplinkObservation{}
 	setRunning(false)
 	cancelRecoveryHealth()
 	listener.StopListener()

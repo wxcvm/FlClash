@@ -365,7 +365,7 @@ class ProxiesAction extends _$ProxiesAction {
         DateTime.now(),
         requireRecent: requireRecent,
       );
-      if (health['dns'] == 'failed') {
+      if (hasSharedNetworkFailure(health)) {
         _nodeHealth.reset(keepOptimizationBudget: true);
       }
       if (gate == NetworkHealthGate.refresh) {

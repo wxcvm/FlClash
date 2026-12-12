@@ -29,6 +29,34 @@ void main() {
     );
   });
 
+  test('an absent uplink pauses sampling and failover but expires', () {
+    final now = DateTime(2026);
+    final health = {
+      'state': 'inconclusive',
+      'reason': 'no-uplink',
+      'dns': 'untested',
+      'checked-at': now.millisecondsSinceEpoch,
+    };
+    for (final recent in [false, true]) {
+      expect(
+        networkHealthGate(health, now, requireRecent: recent),
+        NetworkHealthGate.wait,
+      );
+      expect(
+        networkHealthGate(
+          health,
+          now.add(const Duration(seconds: 30)),
+          requireRecent: recent,
+        ),
+        NetworkHealthGate.refresh,
+      );
+    }
+    expect(
+      networkHealthGate({'state': 'reachable'}, now),
+      NetworkHealthGate.allow,
+    );
+  });
+
   test('DNS failure pauses automatic selection until rechecked', () {
     final now = DateTime(2026);
     final health = {

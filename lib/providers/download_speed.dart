@@ -285,6 +285,9 @@ class NodeHealthHistory {
 
 enum NetworkHealthGate { allow, wait, refresh }
 
+bool hasSharedNetworkFailure(Map<String, dynamic> health) =>
+    health['dns'] == 'failed' || health['reason'] == 'no-uplink';
+
 /// The core already discards snapshots from old routes. DNS failures pause
 /// automatic switching until a fresh diagnostic clears them; an old failure
 /// requests a new check instead of blocking permanently. Failed DNS is
@@ -303,7 +306,7 @@ NetworkHealthGate networkHealthGate(
   final checked = health['checked-at'];
   final age = checked is int ? now.millisecondsSinceEpoch - checked : -1;
   final recent = age >= 0 && age <= const Duration(minutes: 1).inMilliseconds;
-  if (health['dns'] == 'failed') {
+  if (hasSharedNetworkFailure(health)) {
     return age >= 0 && age < const Duration(seconds: 30).inMilliseconds
         ? NetworkHealthGate.wait
         : NetworkHealthGate.refresh;

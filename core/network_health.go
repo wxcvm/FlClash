@@ -248,6 +248,13 @@ func startRecoveryHealth(source string, rebuilt bool) {
 		// endpoint failure. The internal route probe cannot detect this.
 		if source == "manual" && valid() {
 			recoverWindowsMixedListener(ctx, valid)
+			if observeDesktopUplink().offline {
+				if valid() {
+					publish(0, recoveryHealthResult{state: "inconclusive", reason: "no-uplink"}, true, false)
+					log.Infoln("[Network recovery] waiting for a usable default route; preserving connections")
+				}
+				return
+			}
 			if recoverWindowsTunListener(ctx, valid) {
 				startRecoveryHealth(source, rebuilt)
 				return

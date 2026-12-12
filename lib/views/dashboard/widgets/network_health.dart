@@ -128,6 +128,8 @@ class _NetworkHealthSheetState extends ConsumerState<NetworkHealthSheet>
       'dns-failure' => _label(context, 'DNS 解析失败', 'DNS lookup failed'),
       'route-unreachable' => _label(context, '出口请求失败', 'Route request failed'),
       'invalid-test-url' => _label(context, '测试地址无效', 'Invalid test URL'),
+      'inconclusive' when snapshot?['reason'] == 'no-uplink' =>
+        context.appLocalizations.noNetwork,
       'inconclusive' => _label(context, '未能确认', 'Inconclusive'),
       'unavailable' => _label(context, '诊断暂不可用', 'Diagnostics unavailable'),
       _ => _label(context, '尚未检测', 'Not checked'),
