@@ -570,7 +570,12 @@ mod tests {
             original: original.clone(),
         };
         let first = owner.applied.clone();
-        assert!(!owner.record_write(&original, first.clone(), true, Some(manual(&original, 7891))));
+        assert!(!owner.record_write(
+            &original,
+            first.clone(),
+            true,
+            Some(manual(&original, 7891))
+        ));
         assert!(!owner.record_write(&original, first.clone(), false, Some(original.clone())));
         let pac = Target::Pac {
             url: "http://127.0.0.1:8080/flclash.pac".into(),

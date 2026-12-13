@@ -538,7 +538,12 @@ jobs:
 
       # Stable publishes no Windows or Linux arm64 archive; master makes the action
       # clone the SDK at the pinned tag and let it fetch the host's own Dart SDK.
+      - name: Install pinned Flutter SDK for Windows
+        if: matrix.platform == 'windows' && matrix.arch == 'amd64'
+        shell: pwsh
+        run: ./tool/ci/install-flutter-windows.ps1
       - name: Setup Flutter
+        if: matrix.platform != 'windows' || matrix.arch != 'amd64'
         uses: subosito/flutter-action@v2
         with:
           channel: ${{ matrix.flutter-channel || 'stable' }}
