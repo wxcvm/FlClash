@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import 'sources.dart';
@@ -28,6 +27,7 @@ const _allowed = {
   // The process-wide Service singleton owns the native status channel for
   // the whole run, independently of any mounted screen or active VPN.
   'lib/plugins/service.dart#nativeStatus',
+  'lib/plugins/service.dart#nativeStatusUnavailable',
   'lib/plugins/app.dart#_networkChanges',
   // `Window` is the process-wide desktop window singleton; the notifier tracks
   // whether it is shown for the whole run.
@@ -64,7 +64,7 @@ void main() {
       if (entity is! File || !entity.path.endsWith('.dart')) {
         continue;
       }
-      final relative = p.relative(entity.path);
+      final relative = sourcePath(entity);
       if (_isGenerated(relative)) {
         continue;
       }

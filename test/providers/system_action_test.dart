@@ -92,6 +92,34 @@ class _GeometryWindowPort implements WindowPort {
 }
 
 void main() {
+  test(
+    'exit starts proxy restore before a blocked cleanup and waits once',
+    () async {
+      final cleanup = Completer<void>();
+      final restore = Completer<void>();
+      final calls = <String>[];
+      final coordinator = SystemExitCoordinator(
+        watchdogDuration: Duration.zero,
+        restoreSystemProxy: () {
+          calls.add('restore');
+          return restore.future;
+        },
+        closeCore: () async {},
+        closeWindow: () async {},
+        exitApplication: () async => calls.add('exit'),
+      );
+      final exit = coordinator.exit(cleanup: () => cleanup.future);
+      await Future<void>.delayed(Duration.zero);
+      expect(calls, ['restore']);
+      restore.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(calls, ['restore', 'exit']);
+      cleanup.complete();
+      await exit;
+      expect(calls, ['restore', 'exit']);
+    },
+  );
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(

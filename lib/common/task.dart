@@ -10,6 +10,8 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:freezed_annotation/freezed_annotation.dart'
+    show EqualUnmodifiableListView;
 import 'package:path/path.dart';
 
 Future<T> decodeJSONTask<T>(String data) async {
@@ -56,16 +58,29 @@ Future<List<Group>> buildGroups(ComputeGroupsState state) async {
   final proxies = proxiesData.proxies;
   if (proxies.isEmpty) return [];
   final groups = <Group>[];
+  final decoded = <String, Proxy>{};
   for (final groupName in all) {
     final raw = proxies[groupName];
     if (raw is! Map) continue;
     if (!GroupTypeExtension.valueList.contains(raw['type'])) continue;
     final memberNames = raw['all'];
-    final group = Map<String, dynamic>.from(raw);
-    group['all'] = memberNames is List
-        ? memberNames.map((name) => proxies[name]).nonNulls.toList()
-        : const [];
-    groups.add(Group.fromJson(group));
+    final metadata = Map<String, dynamic>.from(raw)..remove('all');
+    final members = <Proxy>[];
+    if (memberNames is List) {
+      for (final name in memberNames) {
+        if (name is! String) continue;
+        final entry = proxies[name];
+        if (entry == null) continue;
+        members.add(
+          decoded[name] ??= Proxy.fromJson(entry as Map<String, dynamic>),
+        );
+      }
+    }
+    groups.add(
+      Group.fromJson(
+        metadata,
+      ).copyWith(all: EqualUnmodifiableListView<Proxy>(members)),
+    );
   }
   return computeSort(
     groups: groups,

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:yaml/yaml.dart';
 
 import 'clash_native_conversion.dart';
+import 'native_auto_recovery.dart';
 
 List<Map<String, dynamic>> nativeSubscriptionInbounds({
   required bool tun,
@@ -45,6 +46,7 @@ Future<File> createClashNativeCandidateFromYaml(
   Directory directory, {
   required List<Map<String, dynamic>> inbounds,
   Map<String, String> selected = const {},
+  String? recoveryGroup,
 }) async {
   final decoded = loadYaml(yaml);
   if (decoded is! Map) {
@@ -61,7 +63,12 @@ Future<File> createClashNativeCandidateFromYaml(
   }
   final output = File('${directory.path}/config.json');
   await output.writeAsString(
-    const JsonEncoder.withIndent('  ').convert(config),
+    recoveryGroup == null
+        ? const JsonEncoder.withIndent('  ').convert(config)
+        : buildNativeAutoRecovery(
+            jsonEncode(config),
+            selectorTag: recoveryGroup,
+          ).json,
     flush: true,
   );
   return output;

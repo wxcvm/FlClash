@@ -581,13 +581,40 @@ class ProxiesAction extends _$ProxiesAction {
     return ref.read(currentProfileProvider)?.selectedMap[groupName] ?? '';
   }
 
-  Future<void> updateGroups() async {
-    if (service?.nativeOwnsRuntime == true) return;
+  int _groupRevision = 0;
+  Future<void>? _groupRefresh;
+
+  Future<void> updateGroups() {
+    if (!ref.mounted || service?.nativeOwnsRuntime == true) {
+      return Future.value();
+    }
+    _groupRevision++;
+    return _groupRefresh ??= _drainGroupRefreshes();
+  }
+
+  Future<void> _drainGroupRefreshes() async {
+    try {
+      while (ref.mounted && service?.nativeOwnsRuntime != true) {
+        final revision = _groupRevision;
+        await _refreshGroups(revision);
+        if (_groupRevision == revision) return;
+      }
+    } finally {
+      _groupRefresh = null;
+    }
+  }
+
+  Future<void> _refreshGroups(int revision) async {
     final generation = _speedTestGeneration;
+    bool current() =>
+        ref.mounted &&
+        revision == _groupRevision &&
+        generation == _speedTestGeneration &&
+        service?.nativeOwnsRuntime != true;
     try {
       final groups = await retry<List<Group>>(
         task: () async {
-          if (service?.nativeOwnsRuntime == true) return [];
+          if (!current()) return [];
           final sortType = ref.read(
             proxiesStyleSettingProvider.select((state) => state.sortType),
           );
@@ -613,13 +640,9 @@ class ProxiesAction extends _$ProxiesAction {
             return [];
           }
         },
-        retryIf: (res) =>
-            service?.nativeOwnsRuntime != true &&
-            generation == _speedTestGeneration &&
-            res.isEmpty,
+        retryIf: (res) => current() && res.isEmpty,
       );
-      if (service?.nativeOwnsRuntime != true &&
-          generation == _speedTestGeneration) {
+      if (current()) {
         ref.read(groupsProvider.notifier).value = groups;
       }
     } catch (e) {

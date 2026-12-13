@@ -32,6 +32,7 @@ class SystemAction extends _$SystemAction {
   SystemExitCoordinator get _coordinator =>
       _exitCoordinator ??= SystemExitCoordinator(
         watchdogDuration: exitWatchdogDuration,
+        restoreSystemProxy: () async => systemProxyQueue?.close(),
         closeWindow: closeWindow,
         closeCore: closeCore,
         exitApplication: exitApplication,
@@ -62,11 +63,7 @@ class SystemAction extends _$SystemAction {
         );
       });
     }
-    await Future.wait([
-      ?saveOperation,
-      bootGuard.markClosed(),
-      ?systemProxyQueue?.close(),
-    ]);
+    await Future.wait([?saveOperation, bootGuard.markClosed()]);
   }
 
   Future<void> _savePreferencesSafely() async {

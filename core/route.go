@@ -109,6 +109,7 @@ func refreshRouteLocked(change routeChange) {
 	currentRoute.picks = picks
 	if change == routeReset {
 		currentRoute.epoch++
+		delayMembers.reset()
 		currentRoute.running = isRunning.Load()
 	}
 	if change == routeUnchanged {

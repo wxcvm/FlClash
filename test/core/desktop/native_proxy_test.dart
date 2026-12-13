@@ -265,7 +265,7 @@ void main() {
 
   test(
     'readiness requires a response from the proxy, not only its port',
-    () async {
+    () => HttpOverrides.runWithHttpOverrides(() async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => server.close(force: true));
       final requests = <Uri>[];
@@ -286,6 +286,8 @@ void main() {
       status = HttpStatus.noContent;
       expect(await ready(), isTrue);
       expect(requests, [target, target]);
-    },
+    }, _LoopbackHttpOverrides()),
   );
 }
+
+class _LoopbackHttpOverrides extends HttpOverrides {}

@@ -131,6 +131,43 @@ void main() {
     expect(proxies['Selector']['all'], ['Beta']);
   });
 
+  test(
+    'group decoding shares immutable members within one snapshot only',
+    () async {
+      const state = ComputeGroupsState(
+        proxiesData: ProxiesData(
+          all: ['A', 'B'],
+          proxies: {
+            'A': {
+              'name': 'A',
+              'type': 'Selector',
+              'all': ['x', 'missing'],
+            },
+            'B': {
+              'name': 'B',
+              'type': 'Selector',
+              'all': ['x'],
+            },
+            'x': {'name': 'x', 'type': 'Direct'},
+          },
+        ),
+        sortType: ProxiesSortType.none,
+        delayMap: {},
+        selectedMap: {},
+        defaultTestUrl: '',
+      );
+      final groups = await buildGroups(state);
+      final first = groups.first.all;
+      expect(first, same(groups.first.all));
+      expect(first.single, same(groups.last.all.single));
+      expect(first.clear, throwsUnsupportedError);
+      expect(
+        (await buildGroups(state)).first.all.single,
+        isNot(same(first.single)),
+      );
+    },
+  );
+
   test('toGroupsTask returns empty data without proxies', () async {
     final groups = await toGroupsTask(
       const ComputeGroupsState(
@@ -215,11 +252,11 @@ void main() {
       expect(config['sniffer']['sniff']['HTTP']['ports'], ['80', '443']);
       expect(
         config['proxy-providers']['remote']['path'],
-        startsWith('/profiles/providers/7/proxies/'),
+        startsWith(join('/profiles', 'providers', '7', 'proxies') + separator),
       );
       expect(
         config['rule-providers']['remote']['path'],
-        startsWith('/profiles/providers/7/rules/'),
+        startsWith(join('/profiles', 'providers', '7', 'rules') + separator),
       );
       expect(config['rules'], [
         'DOMAIN-SUFFIX,added.example,Original',

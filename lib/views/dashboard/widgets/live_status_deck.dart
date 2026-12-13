@@ -840,7 +840,7 @@ class _StatusCard extends ConsumerWidget {
         _readyTip(appLocalizations),
         appLocalizations.installUpdate,
         effects.install,
-        (colorScheme.success, colorScheme.onSuccess),
+        (colorScheme.successFill, colorScheme.onSuccessFill),
       ),
       MitmConsentStatus(:final names) => (
         colorScheme.warningContainer,
@@ -851,7 +851,7 @@ class _StatusCard extends ConsumerWidget {
             : appLocalizations.mitmModulesTurnedOffDesc(names.length),
         appLocalizations.view,
         effects.reviewModules,
-        (colorScheme.warning, colorScheme.onWarning),
+        (colorScheme.warningFill, colorScheme.onWarningFill),
       ),
     };
     final ask = switch (_confirmOf(status)) {
@@ -1038,9 +1038,9 @@ class _CoreHero extends StatelessWidget {
       ),
       CoreStatus.connected => (
         colorScheme.onSurfaceVariant,
-        colorScheme.success,
-        colorScheme.onSuccess,
-        colorScheme.success,
+        colorScheme.successFill,
+        colorScheme.onSuccessFill,
+        colorScheme.successFill,
       ),
     };
     final link = switch (phase) {
@@ -1056,7 +1056,7 @@ class _CoreHero extends StatelessWidget {
       CoreStatus.connected => SizedBox(
         width: _linkWidth,
         height: 2,
-        child: ColoredBox(color: colorScheme.success),
+        child: ColoredBox(color: colorScheme.successFill),
       ),
     };
     return Center(
@@ -1348,9 +1348,9 @@ class _ReadyHero extends StatelessWidget {
     return Stack(
       children: [
         _BadgeHero(
-          color: colorScheme.success,
+          color: colorScheme.successFill,
           glyph: AppGlyphs.check,
-          glyphColor: colorScheme.onSuccess,
+          glyphColor: colorScheme.onSuccessFill,
           chips: [
             _HeroChip(
               installedVersionName(globalState.packageInfo.version),
@@ -1363,7 +1363,7 @@ class _ReadyHero extends StatelessWidget {
             ),
             _HeroChip(
               tag.replaceFirst(RegExp('^v'), ''),
-              color: colorScheme.success,
+              color: colorScheme.successFill,
               emphasized: true,
             ),
           ],
@@ -1394,9 +1394,9 @@ class _ConsentHero extends StatelessWidget {
     final colorScheme = context.colorScheme;
     final rest = names.length - _shownNames;
     return _BadgeHero(
-      color: colorScheme.warning,
+      color: colorScheme.warningFill,
       glyph: AppGlyphs.puzzle,
-      glyphColor: colorScheme.onWarning,
+      glyphColor: colorScheme.onWarningFill,
       fill: 1,
       chips: [
         for (final text in [...names.take(_shownNames), if (rest > 0) '+$rest'])

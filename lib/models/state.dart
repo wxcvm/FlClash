@@ -180,10 +180,6 @@ abstract class SharedState with _$SharedState {
       _$SharedStateFromJson(json);
 }
 
-extension SharedStateExt on SharedState {
-  SharedState get needSyncSharedState => copyWith(setupParams: null);
-}
-
 @freezed
 abstract class ComputeGroupsState with _$ComputeGroupsState {
   const factory ComputeGroupsState({

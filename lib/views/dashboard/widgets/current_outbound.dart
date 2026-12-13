@@ -734,7 +734,6 @@ class _StartToggleState extends ConsumerState<_StartToggle>
     reverseCurve: Curves.easeInCubic,
   );
   var _hovered = false;
-  var _pressed = false;
   var _focused = false;
 
   /// The M3 state layer, painted inside the shape: the card's decoration
@@ -770,7 +769,6 @@ class _StartToggleState extends ConsumerState<_StartToggle>
   Widget build(BuildContext context) {
     final colorScheme = context.colorScheme;
     final appLocalizations = context.appLocalizations;
-    final glass = LiquidGlassScope.of(context);
     final size = widget.size;
     final enabled = widget.enabled;
     final fill = enabled
@@ -792,7 +790,6 @@ class _StartToggleState extends ConsumerState<_StartToggle>
         child: PressRegion(
           onTap: enabled ? _toggle : null,
           onHover: (value) => setState(() => _hovered = value),
-          onPressedChanged: (value) => setState(() => _pressed = value),
           onFocusChange: (value) => setState(() => _focused = value),
           child: ElasticPress(
             enabled: enabled,
@@ -810,7 +807,7 @@ class _StartToggleState extends ConsumerState<_StartToggle>
                   return CustomPaint(
                     painter: _MorphPainter(
                       progress: progress,
-                      color: glass ? null : color,
+                      color: color,
                       shadow: enabled
                           ? colorScheme.primary.withValues(alpha: 0.3)
                           : Colors.transparent,
@@ -818,14 +815,7 @@ class _StartToggleState extends ConsumerState<_StartToggle>
                           ? focusRingSide(colorScheme, standsOff: true)
                           : null,
                     ),
-                    child: glass
-                        ? LiquidGlass(
-                            style: LiquidGlassStyle.tinted(colorScheme, color),
-                            clipper: _MorphClipper(progress),
-                            pressed: _pressed,
-                            child: child,
-                          )
-                        : child,
+                    child: child,
                   );
                 },
                 child: child,
@@ -861,8 +851,6 @@ class _StartToggleState extends ConsumerState<_StartToggle>
   }
 }
 
-/// Fills the morph, or with no [color] leaves its inside to glass and casts
-/// [shadow] only outside it, as one under glass would show through.
 class _MorphPainter extends CustomPainter {
   const _MorphPainter({
     required this.progress,
@@ -875,14 +863,13 @@ class _MorphPainter extends CustomPainter {
   static const _shadowBlur = 14.0;
 
   final double progress;
-  final Color? color;
+  final Color color;
   final Color shadow;
   final BorderSide? ring;
 
   @override
   void paint(Canvas canvas, Size size) {
     final path = _morphPath(progress);
-    final color = this.color;
     canvas
       ..save()
       ..translate(size.width / 2, size.height / 2)
@@ -890,16 +877,8 @@ class _MorphPainter extends CustomPainter {
       ..scale(size.width, size.height)
       ..translate(-0.5, -0.5);
     if (shadow.a > 0) {
-      canvas.save();
-      if (color == null) {
-        canvas.clipPath(
-          Path()
-            ..fillType = PathFillType.evenOdd
-            ..addRect(const Rect.fromLTRB(-1, -1, 2, 2))
-            ..addPath(path, Offset.zero),
-        );
-      }
       canvas
+        ..save()
         ..translate(
           _shadowOffset.dx / size.width,
           _shadowOffset.dy / size.height,
@@ -915,9 +894,7 @@ class _MorphPainter extends CustomPainter {
         )
         ..restore();
     }
-    if (color != null) {
-      canvas.drawPath(path, Paint()..color = color);
-    }
+    canvas.drawPath(path, Paint()..color = color);
     if (ring case final ring?) {
       strokeUnitShape(canvas, path, size.width, ring);
     }
@@ -930,24 +907,4 @@ class _MorphPainter extends CustomPainter {
       oldDelegate.color != color ||
       oldDelegate.shadow != shadow ||
       oldDelegate.ring != ring;
-}
-
-class _MorphClipper extends CustomClipper<Path> {
-  const _MorphClipper(this.progress);
-
-  final double progress;
-
-  @override
-  Path getClip(Size size) {
-    final transform =
-        Matrix4.translationValues(size.width / 2, size.height / 2, 0)
-          ..rotateZ(_morphTurn(progress))
-          ..scaleByDouble(size.width, size.height, 1, 1)
-          ..translateByDouble(-0.5, -0.5, 0, 1);
-    return _morphPath(progress).transform(transform.storage);
-  }
-
-  @override
-  bool shouldReclip(_MorphClipper oldClipper) =>
-      oldClipper.progress != progress;
 }

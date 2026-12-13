@@ -48,6 +48,8 @@ class Service {
   // app lifetime, including when no Android dashboard is mounted.
   final nativeStatus = ValueNotifier<AndroidNativeStatus?>(null);
 
+  final nativeStatusUnavailable = ValueNotifier(false);
+
   int _commandRevision = 0;
   int _nativeStatusRevision = 0;
 
@@ -78,6 +80,7 @@ class Service {
           break;
         case 'nativeCoreStatusChanged':
           _nativeStatusRevision++;
+          nativeStatusUnavailable.value = false;
           nativeStatus.value = AndroidNativeStatus.fromMap(
             Map<Object?, Object?>.from(call.arguments as Map),
           );
@@ -144,15 +147,21 @@ class Service {
   Future<AndroidNativeStatus> getNativeStatus() async {
     final revision = ++_nativeStatusRevision;
     final command = _commandRevision;
-    final data = await methodChannel
-        .invokeMapMethod<Object?, Object?>('nativeCoreStatus')
-        .timeout(const Duration(seconds: 3));
-    final status = AndroidNativeStatus.fromMap(data ?? const {});
-    if (revision != _nativeStatusRevision || command != _commandRevision) {
-      return nativeStatus.value ?? status;
+    bool current() =>
+        revision == _nativeStatusRevision && command == _commandRevision;
+    try {
+      final data = await methodChannel
+          .invokeMapMethod<Object?, Object?>('nativeCoreStatus')
+          .timeout(const Duration(seconds: 3));
+      final status = AndroidNativeStatus.fromMap(data ?? const {});
+      if (!current()) return nativeStatus.value ?? status;
+      nativeStatusUnavailable.value = false;
+      nativeStatus.value = status;
+      return status;
+    } catch (_) {
+      if (current()) nativeStatusUnavailable.value = true;
+      rethrow;
     }
-    nativeStatus.value = status;
-    return status;
   }
 
   Future<void> _refreshNativeStatusAfterCommand(int revision) async {

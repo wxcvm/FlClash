@@ -212,6 +212,21 @@ void main() {
     });
   });
 
+  test('cyclic selections never become probe targets', () {
+    const groups = [
+      Group(name: 'A', type: GroupType.Selector, now: 'B'),
+      Group(name: 'B', type: GroupType.Selector, now: 'A'),
+    ];
+    expect(
+      computeRealSelectedProxyState(
+        'A',
+        groups: groups,
+        selectedMap: const {},
+      ).proxyName,
+      isEmpty,
+    );
+  });
+
   group('computeSort', () {
     late List<Group> groups;
     late DelayMap delayMap;

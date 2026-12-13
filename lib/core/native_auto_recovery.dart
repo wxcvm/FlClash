@@ -8,7 +8,10 @@ class NativeAutoRecoveryConfig {
   final List<String> addedGroups;
 }
 
-NativeAutoRecoveryConfig buildNativeAutoRecovery(String source) {
+NativeAutoRecoveryConfig buildNativeAutoRecovery(
+  String source, {
+  String? selectorTag,
+}) {
   final decoded = jsonDecode(source);
   if (decoded is! Map<String, dynamic>) {
     throw const FormatException('Native config must be a JSON object');
@@ -23,8 +26,9 @@ NativeAutoRecoveryConfig buildNativeAutoRecovery(String source) {
     if (item is! Map<String, dynamic>) continue;
     final tag = item['tag'];
     if (tag is String && tag.isNotEmpty) {
-      if (!occupied.add(tag))
+      if (!occupied.add(tag)) {
         throw const FormatException('Duplicate outbound tag');
+      }
       byTag[tag] = item;
     }
   }
@@ -58,6 +62,7 @@ NativeAutoRecoveryConfig buildNativeAutoRecovery(String source) {
   final additions = <Map<String, dynamic>>[];
   for (final selector in byTag.values) {
     if (selector['type'] != 'selector') continue;
+    if (selectorTag != null && selector['tag'] != selectorTag) continue;
     final members = selector['outbounds'];
     if (members is! List) continue;
     if (members.any((tag) => byTag[tag]?['type'] == 'urltest')) continue;
@@ -91,6 +96,9 @@ NativeAutoRecoveryConfig buildNativeAutoRecovery(String source) {
     });
     // Append only; preserve original first member, default and route rules.
     selector['outbounds'] = [...members, tag];
+  }
+  if (additions.isEmpty && selectorTag != null) {
+    return NativeAutoRecoveryConfig(source, const []);
   }
   if (additions.isEmpty) {
     throw const FormatException(

@@ -184,6 +184,37 @@ void main() {
   });
 
   group('updateGroups', () {
+    test(
+      'refresh bursts keep one read in flight and publish only the latest',
+      () async {
+        final first = Completer<ProxiesData>();
+        var reads = 0;
+        ProxiesData data(String name) => ProxiesData(
+          all: [name],
+          proxies: {
+            name: {'type': 'Selector', 'name': name, 'all': <String>[]},
+          },
+        );
+        when(core.getProxies).thenAnswer((_) async {
+          if (++reads == 1) return first.future;
+          return data('new');
+        });
+        final container = buildContainer();
+        final action = actionOf(container);
+        final published = <String>[];
+        container.listen(
+          groupsProvider,
+          (_, next) => published.addAll(next.map((g) => g.name)),
+        );
+        final requests = List.generate(30, (_) => action.updateGroups());
+        expect(reads, 1);
+        first.complete(data('old'));
+        await Future.wait(requests);
+        expect(reads, 2);
+        expect(published, ['new']);
+      },
+    );
+
     test('publishes the groups derived from core proxy data', () async {
       when(core.getProxies).thenAnswer(
         (_) async => ProxiesData(

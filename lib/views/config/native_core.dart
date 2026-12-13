@@ -91,6 +91,7 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
       final candidate = await createClashNativeCandidateFromYaml(
         yaml,
         directory,
+        recoveryGroup: ref.read(downloadSpeedAutoGroupProvider),
         selected: profile.selectedMap,
         inbounds: nativeSubscriptionInbounds(
           tun: settings.tun.enable,

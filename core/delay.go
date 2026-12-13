@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"slices"
 	"sync/atomic"
 	"time"
 
@@ -182,7 +181,7 @@ func configuredTestTimeout(name, url string) (time.Duration, bool) {
 		if !ok || timeout <= longest {
 			continue
 		}
-		if slices.ContainsFunc(pd.Proxies(), func(p constant.Proxy) bool { return p.Name() == name }) {
+		if delayMembers.contains(pd, name) {
 			longest = timeout
 		}
 	}

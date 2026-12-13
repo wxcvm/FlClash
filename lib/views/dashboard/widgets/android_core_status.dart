@@ -11,57 +11,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'card.dart';
 
-/// Opens the same guarded core-management view as Advanced.
-class AndroidCoreStatusCard extends ConsumerStatefulWidget {
+class AndroidCoreStatusCard extends ConsumerWidget {
   const AndroidCoreStatusCard({super.key});
 
   @override
-  ConsumerState<AndroidCoreStatusCard> createState() =>
-      _AndroidCoreStatusCardState();
-}
-
-class _AndroidCoreStatusCardState extends ConsumerState<AndroidCoreStatusCard>
-    with WidgetsBindingObserver {
-  final _service = Service();
-  bool _refreshFailed = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    unawaited(_refresh());
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_refresh());
-  }
-
-  Future<void> _refresh() async {
-    try {
-      await _service.getNativeStatus();
-      if (mounted) setState(() => _refreshFailed = false);
-    } catch (_) {
-      if (mounted) setState(() => _refreshFailed = true);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final runtime = Service();
     final hasProfile = ref.watch(currentProfileProvider) != null;
-    return ValueListenableBuilder<AndroidNativeStatus?>(
-      valueListenable: _service.nativeStatus,
-      builder: (context, status, _) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        runtime.nativeStatus,
+        runtime.nativeStatusUnavailable,
+      ]),
+      builder: (context, _) {
+        final status = runtime.nativeStatus.value;
         final insight = AndroidCoreInsight.fromStatus(
           status,
           hasProfile: hasProfile,
-          refreshFailed: _refreshFailed,
+          refreshFailed: runtime.nativeStatusUnavailable.value,
         );
         return DashboardCard(
           semanticLabel: '内核状态：${insight.engine} · ${insight.status}',

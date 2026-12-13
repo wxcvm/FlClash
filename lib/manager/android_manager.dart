@@ -42,9 +42,7 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
         debouncer.call(FunctionTag.saveSharedFile, () async {
           await preferences.saveShareState(next);
         }, duration: const Duration(seconds: 1));
-        if (prev?.needSyncSharedState != next.needSyncSharedState) {
-          service?.syncState(next.needSyncSharedState);
-        }
+        unawaited(_syncSharedState(next));
       }
     });
     service?.addListener(this);
@@ -52,6 +50,18 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
     // Initial status is delivered asynchronously; do not modify providers during mount.
     unawaited(_refreshNativeStatus());
     app?.onPackagesChanged = _reloadPackages;
+  }
+
+  Future<void> _syncSharedState(SharedState state) async {
+    try {
+      final error = await service?.syncState(state);
+      if (error != null && error.isNotEmpty) throw StateError(error);
+    } catch (error) {
+      commonPrint.log(
+        'Android state sync failed: $error',
+        logLevel: LogLevel.warning,
+      );
+    }
   }
 
   bool _wasNative = false;

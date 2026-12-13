@@ -18,6 +18,16 @@ Map<String, dynamic> config() => {
 };
 
 void main() {
+  test('only an opted-in selector gets an extra recovery member', () {
+    final source = jsonEncode(config());
+    final skipped = buildNativeAutoRecovery(source, selectorTag: 'other');
+    expect(skipped.json, source);
+    expect(skipped.addedGroups, isEmpty);
+    final result = buildNativeAutoRecovery(source, selectorTag: 'main');
+    expect(result.addedGroups, ['FlClash Auto · main']);
+    expect((jsonDecode(result.json) as Map)['route'], config()['route']);
+  });
+
   test(
     'adds native auto group without changing original routing or default',
     () {

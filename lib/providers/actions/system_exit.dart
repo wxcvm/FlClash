@@ -5,6 +5,8 @@ typedef ExitHandoff = ({ExitStep begin, ExitStep commit});
 
 final class SystemExitCoordinator {
   final Duration watchdogDuration;
+  final ExitStep? restoreSystemProxy;
+  final Duration restoreDeadline;
   final ExitStep closeWindow;
   final ExitStep closeCore;
   final ExitStep exitApplication;
@@ -14,6 +16,8 @@ final class SystemExitCoordinator {
 
   SystemExitCoordinator({
     required this.watchdogDuration,
+    this.restoreSystemProxy,
+    this.restoreDeadline = const Duration(seconds: 2),
     required this.closeWindow,
     required this.closeCore,
     required this.exitApplication,
@@ -63,14 +67,20 @@ final class SystemExitCoordinator {
       }
     }
 
+    final restore = restoreSystemProxy;
+    final restored = restore == null
+        ? Future<void>.value()
+        : runStep(() => Future<void>.sync(restore).timeout(restoreDeadline));
     final watchdog = Timer(
       handoff == null ? watchdogDuration : handoffTimeout ?? watchdogDuration,
       () {
-        unawaited(_exitApplicationOnce().catchError((_) {}));
+        unawaited(
+          restored.then((_) => _exitApplicationOnce()).catchError((_) {}),
+        );
       },
     );
     try {
-      await runStep(cleanup);
+      await Future.wait([runStep(cleanup), restored]);
       if (handoff == null) {
         await runStep(closeWindow);
         await runStep(closeCore);

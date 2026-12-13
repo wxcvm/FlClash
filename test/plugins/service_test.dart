@@ -97,6 +97,7 @@ void main() {
   setUp(() {
     calls = <MethodCall>[];
     Service().nativeStatus.value = null;
+    Service().nativeStatusUnavailable.value = false;
   });
 
   tearDown(() {
@@ -186,6 +187,28 @@ void main() {
       first.complete({'engine': 'idle', 'state': 'STOPPED'});
       expect((await a).engine, 'sing-box');
       expect(Service().nativeOwnsRuntime, isTrue);
+    });
+
+    test('an obsolete status failure never hides a newer snapshot', () async {
+      final delayed = Completer<Object?>();
+      mockChannel(
+        (_) => calls.length == 1 ? delayed.future : Future.value(native),
+      );
+      final service = Service();
+      final old = service.getNativeStatus();
+      await service.getNativeStatus();
+      final failed = expectLater(old, throwsA(isA<PlatformException>()));
+      delayed.completeError(PlatformException(code: 'stale'));
+      await failed;
+      expect(service.nativeStatusUnavailable.value, isFalse);
+      expect(service.nativeOwnsRuntime, isTrue);
+      mockChannel((_) async => throw PlatformException(code: 'offline'));
+      await expectLater(
+        service.getNativeStatus(),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(service.nativeStatusUnavailable.value, isTrue);
+      expect(service.nativeOwnsRuntime, isTrue);
     });
 
     test('cleanup and suspended state remain owned without a runtime', () {

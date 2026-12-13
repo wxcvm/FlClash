@@ -19,7 +19,6 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -621,17 +620,17 @@ void main() {
       expect(find.byGlyph(AppGlyphs.wifiOff), findsOneWidget);
     });
 
-    testWidgets('swells under a press and on glass bends within its shape', (
+    testWidgets('keeps the painted morph and press feedback in glass mode', (
       tester,
     ) async {
       container = containerWith();
       container.read(runTimeProvider.notifier).value = 1;
       await pumpCard(tester, glass: true);
       await tester.pumpAndSettle();
-      final glass = tester.widget<LiquidGlass>(
-        find.descendant(of: startButton(), matching: find.byType(LiquidGlass)),
+      expect(
+        find.descendant(of: startButton(), matching: find.byType(CustomPaint)),
+        findsWidgets,
       );
-      expect(glass.clipper, isNotNull);
 
       final press = find.descendant(
         of: startButton(),
@@ -642,7 +641,10 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(tester.renderObject(press).debugLayer, isA<TransformLayer>());
+      final shape = tester.renderObject<RenderBox>(
+        find.descendant(of: press, matching: find.byType(CustomPaint)).first,
+      );
+      expect(ElasticPress.liftOf(shape), greaterThan(0.5));
       await gesture.cancel();
       await tester.pumpAndSettle();
     });

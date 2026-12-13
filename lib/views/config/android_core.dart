@@ -6,6 +6,7 @@ import 'package:fl_clash/core/android_core_insight.dart';
 import 'package:fl_clash/core/clash_native_file.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/config.dart';
+import 'package:fl_clash/providers/download_speed.dart';
 import 'package:fl_clash/views/config/android_native_dashboard.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -101,6 +102,7 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
       final candidate = await createClashNativeCandidateFromYaml(
         yaml,
         directory,
+        recoveryGroup: ref.read(downloadSpeedAutoGroupProvider),
         selected: originalProfile.selectedMap,
         inbounds: nativeSubscriptionInbounds(tun: true, ipv6: ipv6),
       );
