@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:fl_clash/core/native_auto_recovery.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -20,10 +21,17 @@ Map<String, dynamic> config() => {
 void main() {
   test('only an opted-in selector gets an extra recovery member', () {
     final source = jsonEncode(config());
-    final skipped = buildNativeAutoRecovery(source, selectorTag: 'other');
+    // Both the unchanged and edited paths return the same public result API.
+    final NativeAutoRecoveryConfig skipped = buildNativeAutoRecovery(
+      source,
+      selectorTag: 'other',
+    );
     expect(skipped.json, source);
     expect(skipped.addedGroups, isEmpty);
-    final result = buildNativeAutoRecovery(source, selectorTag: 'main');
+    final NativeAutoRecoveryConfig result = buildNativeAutoRecovery(
+      source,
+      selectorTag: 'main',
+    );
     expect(result.addedGroups, ['FlClash Auto · main']);
     expect((jsonDecode(result.json) as Map)['route'], config()['route']);
   });

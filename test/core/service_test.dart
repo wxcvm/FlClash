@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/core/desktop/lifecycle.dart';
 import 'package:fl_clash/core/desktop/model.dart';
 import 'package:fl_clash/core/desktop/rpc_client.dart';
@@ -7,6 +8,7 @@ import 'package:fl_clash/core/event.dart';
 import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/core/service.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:mocktail/mocktail.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -75,50 +77,62 @@ void main() {
     );
   });
 
-  test('forwards a lost session once, in words, with its cause', () async {
-    final listener = _CrashListener();
-    coreEventManager.addListener(listener);
-    addTearDown(() => coreEventManager.removeListener(listener));
-    final logs = <String>[];
-    final print = debugPrint;
-    debugPrint = (message, {wrapWidth}) => logs.add(message ?? '');
-    addTearDown(() => debugPrint = print);
+  for (final (locale, expected) in const [
+    (
+      Locale('en'),
+      [
+        'The app lost its connection to the core: pipe closed',
+        'The app lost its connection to the core',
+      ],
+    ),
+    (Locale('zh', 'CN'), ['应用与核心的连接已断开：pipe closed', '应用与核心的连接已断开']),
+  ]) {
+    test('forwards each lost session once, with its cause ($locale)', () async {
+      final previous = getLocaleForString(currentAppLocalizations.localeName)!;
+      addTearDown(() => loadAppLocalizations(previous));
+      loadAppLocalizations(locale);
 
-    crashes.add(
-      const DesktopCoreFailure(
-        code: 'unexpected_disconnect',
-        phase: DesktopCorePhase.running,
-        revision: 2,
-        cause: 'pipe closed',
-      ),
-    );
-    crashes.add(
-      const DesktopCoreFailure(
-        code: 'unexpected_disconnect',
-        phase: DesktopCorePhase.running,
-        revision: 3,
-        sessionId: 'session-token',
-        owner: CoreProcessOwner.helper,
-        pid: 4242,
-        connectionGeneration: 7,
-      ),
-    );
-    await pumpEventQueue();
+      final listener = _CrashListener();
+      coreEventManager.addListener(listener);
+      addTearDown(() => coreEventManager.removeListener(listener));
+      final logs = <String>[];
+      final print = debugPrint;
+      debugPrint = (message, {wrapWidth}) => logs.add(message ?? '');
+      addTearDown(() => debugPrint = print);
 
-    expect(listener.messages, [
-      'The app lost its connection to the core: pipe closed',
-      'The app lost its connection to the core',
-    ]);
-    expect(
-      logs.last,
-      allOf(
-        contains('unexpected_disconnect'),
-        contains('pid: 4242'),
-        contains('generation: 7'),
-        isNot(contains('session-token')),
-      ),
-    );
-  });
+      crashes.add(
+        const DesktopCoreFailure(
+          code: 'unexpected_disconnect',
+          phase: DesktopCorePhase.running,
+          revision: 2,
+          cause: 'pipe closed',
+        ),
+      );
+      crashes.add(
+        const DesktopCoreFailure(
+          code: 'unexpected_disconnect',
+          phase: DesktopCorePhase.running,
+          revision: 3,
+          sessionId: 'session-token',
+          owner: CoreProcessOwner.helper,
+          pid: 4242,
+          connectionGeneration: 7,
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(listener.messages, expected);
+      expect(
+        logs.last,
+        allOf(
+          contains('unexpected_disconnect'),
+          contains('pid: 4242'),
+          contains('generation: 7'),
+          isNot(contains('session-token')),
+        ),
+      );
+    });
+  }
 
   test('close coalesces lifecycle and RPC cleanup', () async {
     final first = service.close();
