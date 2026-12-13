@@ -1,0 +1,32 @@
+{
+  "inputs": {
+    "apply.py": "61eeb02d581abe3ed87701d8b4a919b0a3c52ffdf8d79a5d7a051ae8e198ef40",
+    "changes.json": "b4725b1823abe6526201f1128ede932c9caa36b9bd910b5ac7461183d61af92d",
+    "flclash_dial_failure_test.go": "e92aa0c2dc7fcab76bd443ae766dfc2b301ef70f5147d93ecc0eace5f569e052",
+    "flclash_failure_gate.go": "e9276f5c091a99e8c422554e3809dd48fb7bab0282a054ef02cbe1ddf4d48438",
+    "flclash_failure_gate_test.go": "34c425c47728e53eef75feb874b02e7db1ed1b4f613a5fb23b0cd74390467281",
+    "flclash_geo_path_test.go": "15fe8cb70322ad626e120556624250e6070839fe2e83c11e5ea7d00fa295c1de",
+    "flclash_system_dns_test.go": "a56e0deff4eee500f98550aefc80e7c2700297661932bc8af65be2937d1602fc",
+    "flclash_udp_sender_test.go": "883a02ea9ccf430fb945c3e61f80d5b4c348fa559b277a495d41dce671bc5b3d"
+  },
+  "sources": {
+    "adapter/adapter.go": "16ca0407119774babf11c77012f4d82406a75a4ef0f37477823ed8a548e2a9a4",
+    "adapter/outboundgroup/fallback.go": "3cd68df4b5f37731ebb6c56be7ea57d13fca812d1fc6b2054665ffc11e08d72c",
+    "adapter/outboundgroup/flclash_failure_gate.go": "e9276f5c091a99e8c422554e3809dd48fb7bab0282a054ef02cbe1ddf4d48438",
+    "adapter/outboundgroup/flclash_failure_gate_test.go": "34c425c47728e53eef75feb874b02e7db1ed1b4f613a5fb23b0cd74390467281",
+    "adapter/outboundgroup/groupbase.go": "02b09b3ab193790a38ba27aef86ef9367666fb6c409ce767cce6aa0ef55e1fc8",
+    "adapter/outboundgroup/loadbalance.go": "50d36bbc24b7e35497fe130bc6d87ccb2f9dd0a3b76bf120a48c3089b1dac5b8",
+    "adapter/outboundgroup/urltest.go": "26e9e57a9a15144f78304b360ba8b53fec4cd3e53c2687da3a5f81dcc1353b4f",
+    "config/config.go": "abde37cb8f24a48abed9e6e4b8d647b843fe208018dc4b94c1674d9e767d0ec4",
+    "constant/flclash_geo_path_test.go": "15fe8cb70322ad626e120556624250e6070839fe2e83c11e5ea7d00fa295c1de",
+    "constant/path.go": "1c9daf8a230bf012446d5710a79fa3a5a2e73577ab9aabcaa896be11d1353f7d",
+    "dns/flclash_system_dns_test.go": "a56e0deff4eee500f98550aefc80e7c2700297661932bc8af65be2937d1602fc",
+    "dns/patch_android.go": "76126b57118aeb7b80790dea300f6e0679a3ec213caa9da1f2a07cfcf1723fbe",
+    "dns/patch_clear.go": "c730da3807f49eb4543bd6c96a6623978731648b67887ec0b8f7f250d133c897",
+    "tunnel/connection.go": "33ace8afd5a881a952bcdfecf86d0702ce6f1b469fac279a551683c95c1f1d38",
+    "tunnel/flclash_dial_failure_test.go": "e92aa0c2dc7fcab76bd443ae766dfc2b301ef70f5147d93ecc0eace5f569e052",
+    "tunnel/flclash_udp_sender_test.go": "883a02ea9ccf430fb945c3e61f80d5b4c348fa559b277a495d41dce671bc5b3d",
+    "tunnel/patch.go": "899691f2f4fe5598c6475182598e0a117301d24c8172fdf69a20619d9d916ebd",
+    "tunnel/tunnel.go": "42ed7807250a0ee610e53cea109690dd4ddb91ce07641ad83c37e2d50125df03"
+  }
+}

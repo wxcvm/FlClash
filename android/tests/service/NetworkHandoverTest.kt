@@ -1,6 +1,6 @@
 package com.follow.clash.service
 
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -23,34 +23,34 @@ class NetworkHandoverTest {
     @Test
     fun `initial connect and repeated callbacks do not reset`() {
         val tracker = NetworkHandoverTracker<String>()
-        assertFalse(tracker.update(null))
-        assertFalse(tracker.update("wifi"))
-        assertFalse(tracker.update("wifi"))
-        assertTrue(tracker.update("cell"))
-        assertFalse(tracker.update("cell"))
+        assertEquals(NetworkChange.NONE, tracker.update(null))
+        assertEquals(NetworkChange.NONE, tracker.update("wifi"))
+        assertEquals(NetworkChange.NONE, tracker.update("wifi"))
+        assertEquals(NetworkChange.RESET, tracker.update("cell"))
+        assertEquals(NetworkChange.NONE, tracker.update("cell"))
     }
 
     @Test
     fun `outage resets once when the same network returns`() {
         val tracker = NetworkHandoverTracker<String>()
-        assertFalse(tracker.update("wifi"))
+        assertEquals(NetworkChange.NONE, tracker.update("wifi"))
         tracker.markLost("wifi")
-        assertFalse(tracker.update(null))
-        assertTrue(tracker.update("wifi"))
-        assertFalse(tracker.update("wifi"))
+        assertEquals(NetworkChange.NONE, tracker.update(null))
+        assertEquals(NetworkChange.RESET, tracker.update("wifi"))
+        assertEquals(NetworkChange.NONE, tracker.update("wifi"))
     }
 
     @Test
     fun `handover waits for DNS then resets exactly once`() {
         val tracker = NetworkHandoverTracker<String>()
-        assertFalse(tracker.update("wifi"))
-        assertFalse(tracker.update("cell", dnsReady = false))
+        assertEquals(NetworkChange.NONE, tracker.update("wifi"))
+        assertEquals(NetworkChange.NONE, tracker.update("cell", dnsReady = false))
         assertTrue(tracker.current == "wifi")
         tracker.markLost("wifi")
-        assertFalse(tracker.update("cell", dnsReady = false))
+        assertEquals(NetworkChange.NONE, tracker.update("cell", dnsReady = false))
         assertTrue(tracker.current == null)
-        assertTrue(tracker.update("cell"))
-        assertFalse(tracker.update("cell"))
+        assertEquals(NetworkChange.RESET, tracker.update("cell"))
+        assertEquals(NetworkChange.NONE, tracker.update("cell"))
     }
 
     @Test
@@ -58,22 +58,22 @@ class NetworkHandoverTest {
         val tracker = NetworkHandoverTracker<String>()
         val initial = NetworkPath("wlan0", listOf("192.0.2.1/24"), listOf("default"),
             listOf("192.0.2.53:53"), false, null)
-        assertFalse(tracker.update("wifi", path = initial))
-        assertFalse(tracker.update("wifi", path = initial.copy()))
+        assertEquals(NetworkChange.NONE, tracker.update("wifi", path = initial))
+        assertEquals(NetworkChange.NONE, tracker.update("wifi", path = initial.copy()))
         val changed = initial.copy(addresses = listOf("192.0.2.2/24"))
-        assertTrue(tracker.update("wifi", path = changed))
-        assertFalse(tracker.update("wifi", path = changed))
+        assertEquals(NetworkChange.RESET, tracker.update("wifi", path = changed))
+        assertEquals(NetworkChange.NONE, tracker.update("wifi", path = changed))
         val privateDns = changed.copy(privateDnsActive = true, privateDnsName = "dns.example")
-        assertTrue(tracker.update("wifi", path = privateDns))
-        assertFalse(tracker.update("wifi", path = privateDns))
+        assertEquals(NetworkChange.REFRESH, tracker.update("wifi", path = privateDns))
+        assertEquals(NetworkChange.NONE, tracker.update("wifi", path = privateDns))
         val routed = privateDns.copy(routes = listOf("new default"))
-        assertTrue(tracker.update("wifi", path = routed))
+        assertEquals(NetworkChange.RESET, tracker.update("wifi", path = routed))
         val dnsChanged = routed.copy(dns = listOf("192.0.2.54:53"))
-        assertTrue(tracker.update("wifi", path = dnsChanged))
-        assertFalse(tracker.update("wifi", path = dnsChanged))
+        assertEquals(NetworkChange.REFRESH, tracker.update("wifi", path = dnsChanged))
+        assertEquals(NetworkChange.NONE, tracker.update("wifi", path = dnsChanged))
         val mtuChanged = dnsChanged.copy(mtu = 1400)
-        assertTrue(tracker.update("wifi", path = mtuChanged))
-        assertFalse(tracker.update("wifi", path = mtuChanged))
+        assertEquals(NetworkChange.RESET, tracker.update("wifi", path = mtuChanged))
+        assertEquals(NetworkChange.NONE, tracker.update("wifi", path = mtuChanged))
     }
 
     @Test
@@ -83,47 +83,62 @@ class NetworkHandoverTest {
             listOf("192.0.2.53:53"), false, null, 1500)
         tracker.update("wifi", path = initial)
         val changed = initial.copy(dns = listOf("192.0.2.54:53"))
-        assertTrue(tracker.isDnsOnlyChange("wifi", changed))
-        assertTrue(tracker.update("wifi", path = changed))
-        assertFalse(tracker.isDnsOnlyChange("wifi", changed))
-        assertTrue(tracker.isDnsOnlyChange("wifi",
-            changed.copy(privateDnsActive = true, privateDnsName = "dns.example")))
-        assertFalse(tracker.isDnsOnlyChange("wifi", changed.copy(mtu = 1400)))
-        assertFalse(tracker.isDnsOnlyChange("wifi", changed.copy(routes = listOf("new default"))))
-        assertFalse(tracker.isDnsOnlyChange("wifi", changed.copy(addresses = listOf("192.0.2.2/24"))))
-        assertFalse(tracker.isDnsOnlyChange("cell", changed))
-        tracker.markLost("wifi")
-        assertFalse(tracker.isDnsOnlyChange("wifi", changed))
-        assertTrue(tracker.update("wifi", path = changed))
+        assertEquals(NetworkChange.REFRESH, tracker.update("wifi", path = changed))
+        assertEquals(NetworkChange.NONE, tracker.update("wifi", path = changed))
+        val privateDns = changed.copy(privateDnsActive = true, privateDnsName = "dns.example")
+        assertEquals(NetworkChange.REFRESH, tracker.update("wifi", path = privateDns))
+        assertEquals(NetworkChange.RESET, tracker.update("cell", path = privateDns))
+    }
+
+    @Test
+    fun `adding an address does not restart an in-progress download`() {
+        val tracker = NetworkHandoverTracker<String>()
+        val initial = NetworkPath("wlan0", listOf("192.0.2.1/24"), listOf("default"),
+            listOf("192.0.2.53:53"), false, null, 1500)
+        val expanded = initial.copy(addresses = initial.addresses + "2001:db8::1/64")
+        assertEquals(NetworkChange.NONE, tracker.update("wifi", path = initial))
+        assertEquals(NetworkChange.REFRESH, tracker.update("wifi", path = expanded))
+        assertEquals(NetworkChange.NONE, tracker.update("wifi", path = expanded))
+        assertEquals(NetworkChange.RESET, tracker.update("wifi", path = initial))
+    }
+
+    @Test
+    fun `the first usable source address still triggers recovery`() {
+        val tracker = NetworkHandoverTracker<String>()
+        val unaddressed = NetworkPath("wlan0", emptyList(), listOf("default"),
+            listOf("192.0.2.53:53"), false, null, 1500)
+        val addressed = unaddressed.copy(addresses = listOf("192.0.2.1/24"))
+        assertEquals(NetworkChange.NONE, tracker.update("wifi", path = unaddressed))
+        assertEquals(NetworkChange.RESET, tracker.update("wifi", path = addressed))
     }
 
     @Test
     fun `suspended path resumes on the same network`() {
         val tracker = NetworkHandoverTracker<String>()
         val path = NetworkPath("wlan0", emptyList(), emptyList(), emptyList(), false, null)
-        assertFalse(tracker.update("wifi", path = path))
-        assertFalse(tracker.update(null))
-        assertTrue(tracker.update("wifi", path = path))
-        assertFalse(tracker.update("wifi", path = path))
+        assertEquals(NetworkChange.NONE, tracker.update("wifi", path = path))
+        assertEquals(NetworkChange.NONE, tracker.update(null))
+        assertEquals(NetworkChange.RESET, tracker.update("wifi", path = path))
+        assertEquals(NetworkChange.NONE, tracker.update("wifi", path = path))
     }
 
     @Test
     fun `lost current path stays invalid while replacement is incomplete`() {
         val tracker = NetworkHandoverTracker<String>()
-        assertFalse(tracker.update("wifi"))
+        assertEquals(NetworkChange.NONE, tracker.update("wifi"))
         tracker.markLost("wifi")
-        assertFalse(tracker.update("cell", dnsReady = false))
+        assertEquals(NetworkChange.NONE, tracker.update("cell", dnsReady = false))
         assertTrue(tracker.current == null)
-        assertTrue(tracker.update("cell"))
-        assertFalse(tracker.update("cell"))
+        assertEquals(NetworkChange.RESET, tracker.update("cell"))
+        assertEquals(NetworkChange.NONE, tracker.update("cell"))
     }
 
     @Test
     fun `late loss of old network does not reset the new one`() {
         val tracker = NetworkHandoverTracker<String>()
-        assertFalse(tracker.update("wifi"))
-        assertTrue(tracker.update("cell"))
+        assertEquals(NetworkChange.NONE, tracker.update("wifi"))
+        assertEquals(NetworkChange.RESET, tracker.update("cell"))
         tracker.markLost("wifi")
-        assertFalse(tracker.update("cell"))
+        assertEquals(NetworkChange.NONE, tracker.update("cell"))
     }
 }

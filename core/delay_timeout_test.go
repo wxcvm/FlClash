@@ -27,6 +27,22 @@ func TestDelayBusyAndCancelledAreNotNodeVerdicts(t *testing.T) {
 	}
 }
 
+func TestDelayInvalidationFencesDispatchedCalls(t *testing.T) {
+	for _, change := range []func(){bumpRouteEpoch, func() { changeRoute(routeMoved) }, resetNetworkPath} {
+		active, finish := delayTests.start(methodCallSeq.Add(1))
+		deferred := methodCallSeq.Add(1)
+		change()
+		late, release := delayTests.start(deferred)
+		fresh, done := delayTests.start(methodCallSeq.Add(1))
+		if active.Err() == nil || late.Err() == nil || fresh.Err() != nil {
+			t.Errorf("active=%v late=%v fresh=%v", active.Err(), late.Err(), fresh.Err())
+		}
+		finish()
+		release()
+		done()
+	}
+}
+
 func TestEffectiveDelayTestTimeout(t *testing.T) {
 	tests := []struct {
 		name       string

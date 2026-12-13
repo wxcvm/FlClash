@@ -94,6 +94,7 @@ func resetNetworkPath() {
 	configMu.Lock()
 	defer configMu.Unlock()
 	networkPathGeneration.Add(1)
+	invalidateDelayTests()
 	resetNetworkResolver()
 }
 

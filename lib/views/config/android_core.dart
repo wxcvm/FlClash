@@ -93,8 +93,9 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
         .read(setupActionProvider.notifier)
         .getProfileWithId(originalProfile.id);
     if (!mounted || yaml.isEmpty) return '未读取到当前订阅，原连接保持不变';
-    final directory = await Directory(await appPath.homeDirPath)
-        .createTemp('singbox-clash-');
+    final directory = await Directory(
+      await appPath.homeDirPath,
+    ).createTemp('singbox-clash-');
     final String configPath;
     try {
       final candidate = await createClashNativeCandidateFromYaml(

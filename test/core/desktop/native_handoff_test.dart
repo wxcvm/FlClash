@@ -506,6 +506,54 @@ void main() {
     await proxyHandoff.close();
   });
 
+  for (final duringActivation in [true, false]) {
+    test(
+      'rollback on ${duringActivation ? "exit during takeover" : "config change before restart"}',
+      () async {
+        await handoff.close();
+        handoff = NativeCoreHandoff(
+          runtime: runtime,
+          restartHttpCoreOnCrash: true,
+          isMihomoRunning: () => mihomoRunning,
+          setMihomoRunning: (running) async {
+            calls.add('mihomo:$running');
+            mihomoRunning = running;
+            return true;
+          },
+          releaseMihomoProxy: () async {},
+          useNativeSystemProxy: () => true,
+          detectHttpEndpoint: (_) async => const NativeHttpEndpoint(8090),
+          isHttpPortAvailable: (_) async => true,
+          waitForHttpEndpoint: (_) async => true,
+          activateNativeProxy: (_) async {
+            calls.add('claim');
+            if (duringActivation) {
+              child.finish(2);
+              await Future<void>.delayed(Duration.zero);
+            }
+            return true;
+          },
+          releaseNativeProxy: () async => calls.add('release'),
+        );
+        if (duringActivation) {
+          await expectLater(handoff.activate(spec), throwsStateError);
+        } else {
+          await handoff.activate(spec);
+          await File(spec.configPath).writeAsString('{"changed": true}');
+          final restored = handoff.messages.firstWhere(
+            (m) => m.contains('listeners restored'),
+          );
+          child.finish(2);
+          await restored.timeout(const Duration(seconds: 3));
+        }
+        await Future<void>.delayed(Duration.zero);
+        expect(calls, ['mihomo:false', 'claim', 'release', 'mihomo:true']);
+        expect(handoff.blocksMihomoStart, isFalse);
+        expect(runtime.blocksMihomoStart, isFalse);
+      },
+    );
+  }
+
   test('HTTP native crash retries once before restoring Mihomo', () async {
     final first = _Child();
     final second = _Child();

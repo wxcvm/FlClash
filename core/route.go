@@ -116,6 +116,7 @@ func refreshRouteLocked(change routeChange) {
 		return
 	}
 	currentRoute.version++
+	invalidateDelayTests()
 	if !currentRoute.watched {
 		currentRoute.mu.Unlock()
 		return

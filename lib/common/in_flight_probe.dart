@@ -5,6 +5,8 @@ import 'dart:async';
 final class InFlightProbe<K, V> {
   final _pending = <K, Future<V>>{};
 
+  bool get isNotEmpty => _pending.isNotEmpty;
+
   Future<V> run(K key, Future<V> Function() probe) {
     final existing = _pending[key];
     if (existing != null) return existing;

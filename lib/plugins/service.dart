@@ -143,15 +143,31 @@ class Service {
 
   Future<AndroidNativeStatus> getNativeStatus() async {
     final revision = ++_nativeStatusRevision;
-    final data = await methodChannel.invokeMapMethod<Object?, Object?>(
-      'nativeCoreStatus',
-    );
+    final command = _commandRevision;
+    final data = await methodChannel
+        .invokeMapMethod<Object?, Object?>('nativeCoreStatus')
+        .timeout(const Duration(seconds: 3));
     final status = AndroidNativeStatus.fromMap(data ?? const {});
-    if (revision != _nativeStatusRevision) {
+    if (revision != _nativeStatusRevision || command != _commandRevision) {
       return nativeStatus.value ?? status;
     }
     nativeStatus.value = status;
     return status;
+  }
+
+  Future<void> _refreshNativeStatusAfterCommand(int revision) async {
+    if (revision != _commandRevision) return;
+    try {
+      final status = await getNativeStatus();
+      if (revision == _commandRevision) {
+        _startRequested = status.engine != 'idle' || status.nativeOwner;
+      }
+    } catch (error) {
+      commonPrint.log(
+        'Unable to refresh Android core status after a command: $error',
+        logLevel: LogLevel.warning,
+      );
+    }
   }
 
   Future<void> startNativeQuality(String tag) async {
@@ -217,12 +233,7 @@ class Service {
       );
       return AndroidNativeStartResult.fromMap(data ?? const {});
     } finally {
-      if (revision == _commandRevision) {
-        final status = await getNativeStatus();
-        if (revision == _commandRevision) {
-          _startRequested = status.engine != 'idle' || status.nativeOwner;
-        }
-      }
+      await _refreshNativeStatusAfterCommand(revision);
     }
   }
 
@@ -235,12 +246,7 @@ class Service {
           }) ??
           false;
     } finally {
-      if (revision == _commandRevision) {
-        final status = await getNativeStatus();
-        if (revision == _commandRevision) {
-          _startRequested = status.engine != 'idle' || status.nativeOwner;
-        }
-      }
+      await _refreshNativeStatusAfterCommand(revision);
     }
   }
 
@@ -253,12 +259,7 @@ class Service {
           }) ??
           false;
     } finally {
-      if (revision == _commandRevision) {
-        final status = await getNativeStatus();
-        if (revision == _commandRevision) {
-          _startRequested = status.engine != 'idle' || status.nativeOwner;
-        }
-      }
+      await _refreshNativeStatusAfterCommand(revision);
     }
   }
 

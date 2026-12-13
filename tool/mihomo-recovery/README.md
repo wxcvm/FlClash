@@ -16,9 +16,10 @@ hook for TCP and UDP. The source extension verifies both and tests host callback
 delivery, without changing how the tunnel routes or retries dial attempts.
 
 Desktop build hooks and Android's Go binding task run the same verifier as CI.
-The verifier refuses to overwrite modified upstream sources and records the
-verified input and output digests in the submodule's Git directory. The first
-build in a clean checkout applies the extension; later builds verify it. Use
+The verifier checks LF-normalized SHA-256 digests against the committed
+`recovery.lock.json` before applying changes and again on every build.
+It rejects unreviewed inputs, unexpected patch output and local edits to
+managed sources. Review and update the lock alongside any patch change. Use
 Python 3 on PATH. For direct Go builds, run
 python tool/mihomo-recovery/apply.py core/Clash.Meta in a clean checkout
 then build normally. The Windows artifact is a core executable, not a full

@@ -14,12 +14,9 @@ if subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=T
 def digest(path):
     return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
-gitdir = Path(subprocess.check_output(
-    ["git", "-C", str(root), "rev-parse", "--absolute-git-dir"], text=True,
-).strip())
-stamp = gitdir / "flclash-mihomo-recovery.json"
+lock = json.loads((here / "recovery.lock.json").read_text(encoding="utf-8"))
 changes = json.loads((here / "changes.json").read_text(encoding="utf-8"))
-inputs = [p for p in sorted(here.iterdir()) if p.suffix in (".json", ".go", ".py")]
+inputs = [p for p in sorted(here.iterdir()) if p.name != "recovery.lock.json" and p.suffix in (".json", ".go", ".py")]
 managed = [
     "adapter/adapter.go", "constant/path.go", "constant/flclash_geo_path_test.go",
     "dns/patch_android.go", "dns/patch_clear.go", "dns/flclash_system_dns_test.go",
@@ -32,13 +29,14 @@ managed = [
 verified = [*managed, "config/config.go", "tunnel/patch.go", "tunnel/tunnel.go"]
 input_hashes = {p.name: digest(p) for p in inputs}
 
-def manifest():
-    return {
-        "inputs": input_hashes,
-        "sources": {name: digest(root / name) for name in verified if (root / name).is_file()},
-    }
+if input_hashes != lock["inputs"] or set(lock["sources"]) != set(verified):
+    raise SystemExit("Mihomo recovery inputs differ from the reviewed lock")
 
-if stamp.is_file() and json.loads(stamp.read_text(encoding="utf-8")) == manifest():
+def verified_sources():
+    return all((root / name).is_file() and digest(root / name) == expected
+               for name, expected in lock["sources"].items())
+
+if verified_sources():
     print("Verified pinned Mihomo recovery source extension")
     raise SystemExit(0)
 
@@ -109,7 +107,7 @@ group = root / "adapter/outboundgroup"
 updated = {}
 for name, replacements in changes.items():
     path = group / name
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     for old, new in replacements:
         if text.count(old) != 1:
             raise SystemExit("Mihomo source changed: " + name)
@@ -122,7 +120,7 @@ for name in ("flclash_failure_gate.go", "flclash_failure_gate_test.go"):
 # Android publishes the system resolver list while DNS workers read it.
 # Publish immutable snapshots; a reader may finish using the previous list.
 android_dns = root / "dns/patch_android.go"
-text = android_dns.read_text()
+text = android_dns.read_text(encoding="utf-8")
 for old, new in [
     ('import (\n', 'import (\n\t"sync/atomic"\n\n'),
     ('var systemResolver []dnsClient', 'var systemResolver atomic.Pointer[[]dnsClient]'),
@@ -139,7 +137,7 @@ put_text(android_dns, text)
 # The upstream SystemResolver is a plain *Resolver, not a Resolvers wrapper.
 # ClearAll must reach it as well as the profile DNS and its bootstrap clients.
 clear = root / "dns/patch_clear.go"
-text = clear.read_text()
+text = clear.read_text(encoding="utf-8")
 old = """\t\tif rs, ok := r.(Resolvers); ok {
 \t\t\tpending = append(pending, rs.Resolver, rs.ProxyResolver, rs.DirectResolver)
 \t\t}"""
@@ -156,7 +154,7 @@ copy_file(here / "flclash_system_dns_test.go", root / "dns/flclash_system_dns_te
 # A concurrent sender could enqueue after cancellation and after the final
 # drain, retaining packet buffers that never reach UDPPacket.Drop.
 udp = root / "tunnel/connection.go"
-text = udp.read_text()
+text = udp.read_text(encoding="utf-8")
 old = """func (s *packetSender) Send(packet C.PacketAdapter) {
 	select {
 	case <-s.ctx.Done():
@@ -213,9 +211,12 @@ copy_file(here / "flclash_dial_failure_test.go", root / "tunnel/flclash_dial_fai
 if set(out) != {root / name for name in managed}:
     raise SystemExit("Mihomo recovery manifest does not cover all patched sources")
 for path, content in out.items():
+    name = path.relative_to(root).as_posix()
+    if hashlib.sha256(content.replace(b"\r\n", b"\n")).hexdigest() != lock["sources"][name]:
+        raise SystemExit("Unexpected Mihomo patch output: " + name)
+for path, content in out.items():
     path.write_bytes(content)
-temp_stamp = stamp.with_suffix(".tmp")
-temp_stamp.write_text(json.dumps(manifest(), sort_keys=True), encoding="utf-8")
-temp_stamp.replace(stamp)
+if not verified_sources():
+    raise SystemExit("Mihomo recovery source verification failed")
 
 print("Applied Mihomo failure recovery, DNS, GeoIP, UDP and dial-failure extensions")

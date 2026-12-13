@@ -253,6 +253,7 @@ jobs:
             exit 1
           }
           go test -count=1 .
+          CGO_ENABLED=1 go test -race -run '^Test(Delay|ManualDelay|EffectiveDelay|NetworkChange|PassiveNetwork|DesktopUplink|Route)' .
           go vet . ./cmd/...
           GOOS=linux go vet ./platform
 
@@ -468,7 +469,7 @@ jobs:
             os: macos-15-intel
             arch: amd64
           - platform: macos
-            os: macos-15
+            os: macos-26
             arch: arm64
           - platform: windows
             os: windows-11-arm
@@ -768,7 +769,27 @@ jobs:
             release=$(releases | jq -c --arg tag "$TAG" '.[] | select(.tag_name == $tag)')
           fi
           id=$(jq -er 'select(.draft == true) | .id' <<< "$release")
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber dist/*
+          jq -e --arg sha "$GITHUB_SHA" '.body | contains($sha)' <<< "$release" >/dev/null
+          upload=$(jq -er '.upload_url | split("{")[0]' <<< "$release")
+          test "$upload" = "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets"
+          for file in dist/*; do
+            name=${file##*/}
+            read -r digest _ < <(sha256sum "$file")
+            existing=$(gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets?per_page=100" |
+              jq -c --arg name "$name" '.[] | select(.name == $name)')
+            if [[ -n "$existing" ]]; then
+              if jq -e --arg digest "sha256:$digest" '.state == "uploaded" and .digest == $digest' <<< "$existing" >/dev/null; then
+                continue
+              fi
+              asset=$(jq -er 'select(.state == "starter" and .size == 0) | .id' <<< "$existing")
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset"
+            fi
+            encoded=$(jq -rn --arg name "$name" '$name | @uri')
+            curl --fail-with-body --silent --show-error --request POST \
+              --header "Authorization: Bearer $GH_TOKEN" --header 'Content-Type: application/octet-stream' \
+              --data-binary "@$file" "$upload?name=$encoded" |
+              jq -er --arg name "$name" 'select(.name == $name and .state == "uploaded") | .name'
+          done
           for file in dist/*; do
             read -r digest _ < <(sha256sum "$file")
             printf 'sha256:%s\t%s\n' "$digest" "${file##*/}"
@@ -783,10 +804,11 @@ jobs:
             sleep "$((attempt * 3))"
           done
           diff -u "$RUNNER_TEMP/local-assets.tsv" "$RUNNER_TEMP/remote-assets.tsv"
-          latest=(--latest=false)
-          if [[ "$IS_STABLE" == 'true' ]]; then latest=(--latest); fi
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false \
-            --notes-file release.md "${latest[@]}"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')" = "$GITHUB_SHA"
+          jq -n --arg tag "$TAG" --rawfile body release.md --arg stable "$IS_STABLE" \
+            '{tag_name:$tag, body:$body, draft:false, prerelease:($stable != "true"), make_latest:$stable}' |
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$id" --input - \
+              --jq 'select(.draft == false) | .html_url'
 
       - name: Create Homebrew Cask Source Dir
         if: github.repository == 'chen08209/FlClash' && env.IS_STABLE == 'true'

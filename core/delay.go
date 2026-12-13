@@ -84,6 +84,10 @@ func handleDelayTestCall(call *MethodCall) (any, error) {
 	return testDelay(ctx, params)
 }
 
+func invalidateDelayTests() {
+	delayTests.stop(methodCallSeq.Load())
+}
+
 func handleStopDelayCall(call *MethodCall) (any, error) {
 	delayTests.stop(call.seq)
 	return nil, nil
@@ -118,7 +122,7 @@ func testDelay(parent context.Context, params *TestDelayParams) (*Delay, error) 
 	}
 	defer delayTestSlots.release()
 
-	if lookupProxy(params.ProxyName) != proxy {
+	if parent.Err() != nil || lookupProxy(params.ProxyName) != proxy {
 		return nil, stale
 	}
 	ctx, cancel := context.WithTimeout(parent, timeout)

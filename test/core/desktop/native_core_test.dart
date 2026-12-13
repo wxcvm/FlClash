@@ -145,28 +145,24 @@ void main() {
     },
   );
 
-  test(
-    'the real checker child exits after its deadline',
-    () async {
-      late Process checker;
-      final runtime = NativeCoreRuntime(
-        validationTimeout: const Duration(milliseconds: 200),
-        startCheck: (_, _, {workingDirectory}) async {
-          checker = await Process.start('/bin/sh', [
-            '-c',
-            'exec sleep 60',
-          ], workingDirectory: workingDirectory);
-          return checker;
-        },
-      );
-      final result = await runtime.validate(spec);
-      expect(result.details, contains('timed out'));
-      await checker.exitCode.timeout(const Duration(seconds: 3));
-      expect(runtime.isRunning, isFalse);
-      await runtime.close();
-    },
-    skip: Platform.isWindows ? 'Uses a local POSIX-only fixture' : false,
-  );
+  test('the real checker child exits after its deadline', () async {
+    late Process checker;
+    final runtime = NativeCoreRuntime(
+      validationTimeout: const Duration(milliseconds: 200),
+      startCheck: (_, _, {workingDirectory}) async {
+        checker = await Process.start('/bin/sh', [
+          '-c',
+          'exec sleep 60',
+        ], workingDirectory: workingDirectory);
+        return checker;
+      },
+    );
+    final result = await runtime.validate(spec);
+    expect(result.details, contains('timed out'));
+    await checker.exitCode.timeout(const Duration(seconds: 3));
+    expect(runtime.isRunning, isFalse);
+    await runtime.close();
+  }, skip: Platform.isWindows ? 'Uses a local POSIX-only fixture' : false);
 
   test('Hysteria YAML check uses version without starting a client', () async {
     final config = File(p.join(tempDir.path, 'hysteria.yaml'));

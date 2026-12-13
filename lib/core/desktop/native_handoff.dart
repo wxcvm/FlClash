@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
 
 import 'native_core.dart';
 import 'native_proxy.dart';
@@ -34,8 +37,7 @@ final class NativeCoreHandoff {
   bool _unexpectedExit = false;
   bool _nativeProxyOwned = false;
   bool _nativeTunConfigured = false;
-  NativeCoreSpec? _restartSpec;
-  NativeHttpEndpoint? _restartEndpoint;
+  ({NativeCoreSpec spec, NativeHttpEndpoint endpoint, Digest config})? _restart;
   bool _restartAttempted = false;
 
   NativeCoreHandoff({
@@ -94,6 +96,7 @@ final class NativeCoreHandoff {
     _setBusy(true);
     try {
       // Reject an invalid configuration before taking down a working route.
+      final config = await _fingerprint(spec);
       final validation = await runtime.validate(spec);
       if (!validation.valid) {
         throw StateError('${spec.kind.label}: ${validation.details}');
@@ -117,6 +120,7 @@ final class NativeCoreHandoff {
           'auto_route TUN for system traffic',
         );
       }
+      await _checkConfig(spec, config);
       runtime.setNativeMode(true);
       try {
         if (isMihomoRunning()) {
@@ -131,13 +135,15 @@ final class NativeCoreHandoff {
           }
         }
         await releaseMihomoProxy();
-        if (endpoint != null && !await isHttpPortAvailable(endpoint)) {
-          throw StateError(
-            '${spec.kind.label} HTTP port ${endpoint.port} remains occupied '
-            'after Mihomo stopped; refusing system proxy takeover',
-          );
+        if (endpoint != null) {
+          await _startProxy(spec, endpoint, config);
+        } else {
+          await runtime.start(spec);
+          await _checkConfig(spec, config);
+          if (!runtime.isRunning) {
+            throw StateError('Native core exited at startup');
+          }
         }
-        await runtime.start(spec);
         if (tun != null) {
           // A core that exits immediately cannot be trusted to have set up
           // its TUN. The core itself still owns route creation and cleanup.
@@ -160,17 +166,6 @@ final class NativeCoreHandoff {
             'is managed by sing-box and is not independently verified',
           );
         } else if (endpoint != null) {
-          if (!await waitForHttpEndpoint(endpoint) || !runtime.isRunning) {
-            throw StateError(
-              '${spec.kind.label} HTTP proxy on port ${endpoint.port} did not pass a traffic check',
-            );
-          }
-          // Mark ownership before writing OS settings so any partial platform
-          // failure is cleaned up during rollback.
-          _nativeProxyOwned = true;
-          if (!await activateNativeProxy(endpoint.port)) {
-            throw StateError('Could not activate native system proxy');
-          }
           _emit(
             '${spec.kind.label} system proxy active on 127.0.0.1:${endpoint.port}',
           );
@@ -179,8 +174,9 @@ final class NativeCoreHandoff {
         }
         // Only an HTTP endpoint whose readiness was verified is eligible for
         // automatic restart. Native TUN route health cannot be inferred here.
-        _restartSpec = endpoint == null ? null : spec;
-        _restartEndpoint = endpoint;
+        _restart = endpoint == null
+            ? null
+            : (spec: spec, endpoint: endpoint, config: config);
         _restartAttempted = false;
       } catch (error, stackTrace) {
         _clearRestartCandidate();
@@ -217,6 +213,42 @@ final class NativeCoreHandoff {
     }
   }
 
+  Future<Digest> _fingerprint(NativeCoreSpec spec) =>
+      sha256.bind(File(spec.absoluteConfigPath).openRead()).first;
+
+  Future<void> _checkConfig(NativeCoreSpec spec, Digest expected) async {
+    if (await _fingerprint(spec) != expected) {
+      throw StateError('Native configuration changed during handoff');
+    }
+  }
+
+  Future<void> _startProxy(
+    NativeCoreSpec spec,
+    NativeHttpEndpoint endpoint,
+    Digest config,
+  ) async {
+    if (!await isHttpPortAvailable(endpoint)) {
+      throw StateError(
+        '${spec.kind.label} HTTP port ${endpoint.port} remains occupied',
+      );
+    }
+    await _checkConfig(spec, config);
+    await runtime.start(spec);
+    if (!await waitForHttpEndpoint(endpoint) || !runtime.isRunning) {
+      throw StateError(
+        '${spec.kind.label} HTTP proxy did not pass a traffic check',
+      );
+    }
+    await _checkConfig(spec, config);
+    if (!runtime.isRunning) {
+      throw StateError('Native proxy exited before takeover');
+    }
+    _nativeProxyOwned = true;
+    if (!await activateNativeProxy(endpoint.port) || !runtime.isRunning) {
+      throw StateError('Could not activate native system proxy');
+    }
+  }
+
   Future<void> _releaseProxy() async {
     if (!_nativeProxyOwned) return;
     await releaseNativeProxy();
@@ -248,29 +280,14 @@ final class NativeCoreHandoff {
     // handled after the current recovery completes.
     _unexpectedExit = false;
     try {
-      final spec = _restartSpec;
-      final endpoint = _restartEndpoint;
-      if (restartHttpCoreOnCrash &&
-          !_restartAttempted &&
-          spec != null &&
-          endpoint != null) {
+      final candidate = _restart;
+      if (restartHttpCoreOnCrash && !_restartAttempted && candidate != null) {
+        final spec = candidate.spec;
         _restartAttempted = true;
         _emit('${spec.kind.label} exited unexpectedly; retrying native core');
         try {
-          // Restore a verifiable local HTTP listener before reclaiming the
-          // system proxy. Never run both native and Mihomo network listeners.
           await _releaseProxy();
-          if (!await isHttpPortAvailable(endpoint)) {
-            throw StateError('Native HTTP port ${endpoint.port} is occupied');
-          }
-          await runtime.start(spec);
-          if (!await waitForHttpEndpoint(endpoint) || !runtime.isRunning) {
-            throw StateError('Native HTTP listener did not recover');
-          }
-          _nativeProxyOwned = true;
-          if (!await activateNativeProxy(endpoint.port) || !runtime.isRunning) {
-            throw StateError('Native system proxy recovery failed');
-          }
+          await _startProxy(spec, candidate.endpoint, candidate.config);
           _emit('${spec.kind.label} automatically restarted');
           return;
         } catch (error) {
@@ -294,8 +311,7 @@ final class NativeCoreHandoff {
   }
 
   void _clearRestartCandidate() {
-    _restartSpec = null;
-    _restartEndpoint = null;
+    _restart = null;
     _restartAttempted = false;
   }
 

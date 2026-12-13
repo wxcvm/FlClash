@@ -121,7 +121,13 @@ class ProxiesAction extends _$ProxiesAction {
   final TaskPool _delayTestPool = TaskPool(maxConcurrentDelayTests);
   final _delayProbes =
       InFlightProbe<
-        ({CoreController core, int epoch, String target, Duration timeout}),
+        ({
+          CoreController core,
+          int revision,
+          String name,
+          String url,
+          int timeout,
+        }),
         Delay
       >();
 
@@ -141,6 +147,7 @@ class ProxiesAction extends _$ProxiesAction {
   final List<_DelayTestJob> _delayTestJobs = [];
   final Map<String, int> _latestDelayTestGeneration = {};
   int _delayTestGeneration = 0;
+  int _delayRevision = 0;
 
   final List<Delay> _bufferedDelays = [];
 
@@ -178,9 +185,21 @@ class ProxiesAction extends _$ProxiesAction {
       _scheduleAutoSpeed();
     });
     ref.listen(isStartProvider, (_, _) => _scheduleAutoSpeed());
-    ref.listen(routeTrackerProvider.select((route) => route.hostEpoch), (_, _) {
-      cancelDelayTests();
-    });
+    ref.listen(
+      routeTrackerProvider.select(
+        (route) => (
+          route.hostEpoch,
+          route.coreEpoch,
+          route.routeVersion,
+          route.picks,
+          route.proxied,
+        ),
+      ),
+      (_, _) {
+        cancelDelayTests();
+        _nodeHealth.reset(keepOptimizationBudget: true);
+      },
+    );
     ref.listen(downloadProbeUrlProvider, (_, _) {
       _speedTestGeneration++;
       _autoSpeedCursor = 0;
@@ -285,11 +304,13 @@ class ProxiesAction extends _$ProxiesAction {
     }
     final generation = _speedTestGeneration;
     final autoGeneration = _autoSpeedGeneration;
+    final revision = _delayRevision;
     final selection = _currentSelectedName(group.name);
     final incumbent = group.getCurrentSelectedName(selection);
     bool isCurrent() =>
         ref.mounted &&
         _autoSpeedReady &&
+        revision == _delayRevision &&
         ref.read(downloadSpeedAutoGroupProvider) == group.name &&
         ref.read(currentProfileIdProvider) == profile &&
         ref.read(routeTrackerProvider).hostEpoch == epoch &&
@@ -381,14 +402,28 @@ class ProxiesAction extends _$ProxiesAction {
     }
   }
 
+  Future<Delay> _measureDelay(String name, String url, int timeout) {
+    final core = _core;
+    return _delayProbes.run(
+      (
+        core: core,
+        revision: _delayRevision,
+        name: name,
+        url: url,
+        timeout: timeout,
+      ),
+      () => core.testDelay(
+        TestDelayParams(proxyName: name, testUrl: url, timeout: timeout),
+      ),
+    );
+  }
+
   Future<int?> _probeAutoNode(Group group, String name) async {
     try {
-      final result = await _core.testDelay(
-        TestDelayParams(
-          proxyName: name,
-          testUrl: ref.read(realTestUrlProvider(group.testUrl)),
-          timeout: ref.read(appSettingProvider).delayTestTimeout,
-        ),
+      final result = await _measureDelay(
+        name,
+        ref.read(realTestUrlProvider(group.testUrl)),
+        ref.read(appSettingProvider).delayTestTimeout,
       );
       return result.value;
     } catch (error) {
@@ -474,7 +509,8 @@ class ProxiesAction extends _$ProxiesAction {
   }
 
   void cancelDelayTests() {
-    if (_delayTestJobs.any((job) => !job.cancelled) &&
+    _delayRevision++;
+    if (_delayProbes.isNotEmpty &&
         ref.read(coreStatusProvider) == CoreStatus.connected &&
         service?.nativeOwnsRuntime != true) {
       unawaited(_core.stopDelayTests());
@@ -1235,8 +1271,6 @@ class ProxiesAction extends _$ProxiesAction {
     }
   }
 
-  // Explicit failures can reflect shared path or test congestion, even when
-  // other nodes succeed. Sample failed nodes before spending another batch.
   Future<void> _retryFailedDelayTests(
     _DelayTestJob job,
     List<_DelayTestTarget> targets,
@@ -1246,9 +1280,8 @@ class ProxiesAction extends _$ProxiesAction {
         !job.cancelled &&
         _autoSpeedOnline &&
         _latestDelayTestGeneration[target.key] == job.generation;
-    if (!ref.mounted || job.cancelled || !_autoSpeedOnline) {
-      return;
-    }
+    bool recovered(_DelayTestTarget target) =>
+        current(target) && (job.results[target.key] ?? 0) > 0;
     final failed = targets
         .where(
           (target) =>
@@ -1259,60 +1292,44 @@ class ProxiesAction extends _$ProxiesAction {
         .toList();
     if (failed.isEmpty) return;
 
-    Future<void> retry(List<_DelayTestTarget> batch) async {
-      final active = batch.where(current).toList();
-      if (active.isEmpty) return;
-      _flushDelayResults();
-      final keys = active.map((target) => target.key);
-      job.held.addAll(keys);
-      job.startedOnDispatch.removeAll(keys);
-      ref.read(pendingDelayTestsProvider.notifier).apply(acquired: keys);
-      await Future.wait(
-        active.map(
-          (target) => _delayTestPool.run(() => _runDelayTest(job, target)),
-        ),
-      );
+    _flushDelayResults();
+    Future<void> retry(_DelayTestTarget target) async {
+      if (!current(target)) return;
+      job.held.add(target.key);
+      job.startedOnDispatch.remove(target.key);
+      ref
+          .read(pendingDelayTestsProvider.notifier)
+          .apply(acquired: [target.key]);
+      await _delayTestPool.run(() => _runDelayTest(job, target));
     }
 
-    bool recovered(_DelayTestTarget target) =>
-        current(target) && (job.results[target.key] ?? 0) > 0;
     final types = <String>{};
-    final representatives = failed
-        .where((target) => types.add(target.proxyType))
-        .take(3)
-        .toSet();
-    final sampled = <_DelayTestTarget>{};
-    if (targets.any(recovered)) {
-      sampled
-        ..addAll(representatives)
-        ..addAll(
-          failed
-              .where((target) => !representatives.contains(target))
-              .take(3 - representatives.length),
-        );
-      await retry(sampled.toList());
-    } else {
-      final timedOutTypes = <String>{};
-      for (final target in {...representatives, ...failed}) {
-        if (!current(target) || sampled.length == 3) break;
-        if (timedOutTypes.contains(target.proxyType)) continue;
-        sampled.add(target);
-        await retry([target]);
-        if (!current(target)) return;
+    final representatives = failed.where((t) => types.add(t.proxyType)).toSet();
+    final queue = {...representatives, ...failed}.iterator;
+    if (!targets.any(recovered)) {
+      // An all-red batch can mean a shared outage. Bound its retry cost.
+      final timedOut = <String>{};
+      var samples = 0;
+      while (samples < 3 && queue.moveNext()) {
+        final target = queue.current;
+        if (!current(target) || timedOut.contains(target.proxyType)) continue;
+        samples++;
+        await retry(target);
         if (recovered(target)) break;
         if (job.results[target.key] == delayTimedOutValue) {
-          timedOutTypes.add(target.proxyType);
+          timedOut.add(target.proxyType);
         }
       }
+      if (!targets.any(recovered)) return;
     }
-    if (!sampled.any(recovered)) return;
-    final remaining = failed
-        .where((target) => !sampled.contains(target))
-        .toList();
-    for (var offset = 0; offset < remaining.length; offset += 4) {
-      if (!ref.mounted || job.cancelled || !_autoSpeedOnline) return;
-      await retry(remaining.skip(offset).take(4).toList());
+
+    Future<void> worker() async {
+      while (queue.moveNext()) {
+        await retry(queue.current);
+      }
     }
+
+    await Future.wait(List.generate(4, (_) => worker()));
   }
 
   Future<void> _runDelayTest(_DelayTestJob job, _DelayTestTarget target) async {
@@ -1325,22 +1342,14 @@ class ProxiesAction extends _$ProxiesAction {
       _scheduleDelayFlush();
     }
     try {
-      final core = _core;
-      final epoch = ref.read(routeTrackerProvider).hostEpoch;
       job.busy.remove(target.key);
-      final delay = await _delayProbes.run(
-        (core: core, epoch: epoch, target: target.key, timeout: job.timeout),
-        () => core.testDelay(
-          TestDelayParams(
-            proxyName: target.proxyName,
-            testUrl: target.testUrl,
-            timeout: job.timeout.inMilliseconds,
-          ),
-        ),
+      final delay = await _measureDelay(
+        target.proxyName,
+        target.testUrl,
+        job.timeout.inMilliseconds,
       );
-      // An older request must not replace a fresher measurement.
-      if (!job.cancelled &&
-          ref.read(routeTrackerProvider).hostEpoch == epoch &&
+      if (ref.mounted &&
+          !job.cancelled &&
           _latestDelayTestGeneration[target.key] == job.generation) {
         job.results[target.key] = delay.value;
         setDelay(delay);

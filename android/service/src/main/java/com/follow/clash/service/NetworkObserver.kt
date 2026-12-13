@@ -174,10 +174,10 @@ object NetworkObserver {
                 mtu = it.mtu,
             )
         }
-        val next = preferred?.first?.key
-        val dnsOnly = handover.isDnsOnlyChange(next, path)
-        if (handover.update(next, path = path)) {
-            if (dnsOnly) Core.refreshNetwork() else Core.resetNetwork()
+        when (handover.update(preferred?.first?.key, path = path)) {
+            NetworkChange.NONE -> Unit
+            NetworkChange.REFRESH -> Core.refreshNetwork()
+            NetworkChange.RESET -> Core.resetNetwork()
         }
     }
 

@@ -346,6 +346,73 @@ void main() {
       expect(await service.getNativeSnapshot(), isEmpty);
     });
 
+    test(
+      'a failed status read does not report native start as failed',
+      () async {
+        mockChannel((call) async {
+          if (call.method == 'startNativeCore') return {'started': true};
+          throw PlatformException(code: 'status_unavailable');
+        });
+
+        final result = await Service().startNativeCore('/profile.json');
+        expect(result.started, isTrue);
+        expect(calls.map((call) => call.method), [
+          'startNativeCore',
+          'nativeCoreStatus',
+        ]);
+      },
+    );
+
+    test('an independent status error does not mask a switch error', () async {
+      mockChannel((call) async {
+        throw PlatformException(
+          code: call.method == 'startMihomoCore'
+              ? 'mihomo_start_failed'
+              : 'status_unavailable',
+        );
+      });
+
+      await expectLater(
+        Service().startMihomoCore(),
+        throwsA(
+          isA<PlatformException>().having(
+            (error) => error.code,
+            'code',
+            'mihomo_start_failed',
+          ),
+        ),
+      );
+    });
+
+    test('a failed status read preserves the native stop result', () async {
+      mockChannel((call) async {
+        if (call.method == 'stopNativeCore') return true;
+        throw PlatformException(code: 'status_unavailable');
+      });
+
+      expect(await Service().stopNativeCore(), isTrue);
+    });
+
+    test('a pre-stop status read cannot reclaim ownership', () async {
+      final status = Completer<Object?>();
+      final entered = Completer<void>();
+      mockChannel((call) async {
+        if (call.method == 'nativeCoreStatus') {
+          entered.complete();
+          return status.future;
+        }
+        return true;
+      });
+      final service = Service();
+      final before = service.nativeStatus.value;
+      final read = service.getNativeStatus();
+      await entered.future;
+      await service.stop();
+      status.complete({'engine': 'sing-box', 'nativeOwner': true});
+      await read;
+      expect(service.nativeStatus.value, same(before));
+    });
+
     test('a late native start cannot replace a newer stop intent', () async {
       final start = Completer<Object?>();
       mockChannel((call) {

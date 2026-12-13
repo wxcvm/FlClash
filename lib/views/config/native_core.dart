@@ -83,8 +83,9 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
         .read(setupActionProvider.notifier)
         .getProfileWithId(profile.id);
     if (!mounted || yaml.isEmpty) return '未读取到当前订阅，原连接保持不变';
-    final directory = await Directory(await appPath.homeDirPath)
-        .createTemp('singbox-clash-');
+    final directory = await Directory(
+      await appPath.homeDirPath,
+    ).createTemp('singbox-clash-');
     String? preparedPath;
     try {
       final candidate = await createClashNativeCandidateFromYaml(
