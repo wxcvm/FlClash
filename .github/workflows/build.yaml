@@ -762,18 +762,18 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          releases() {
-            gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -s 'add // []'
-          }
-          release=$(releases | jq -c --arg tag "$TAG" '.[] | select(.tag_name == $tag)')
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')" = "$GITHUB_SHA"
+          release=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -c --arg tag "$TAG" '.[] | select(.tag_name == $tag)')
           if [[ -z "$release" ]]; then
-            classification=(--latest=false)
-            if [[ "$IS_STABLE" != 'true' ]]; then classification+=(--prerelease); fi
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
-              --title "FlClash $TAG" --notes-file release.md "${classification[@]}"
-            release=$(releases | jq -c --arg tag "$TAG" '.[] | select(.tag_name == $tag)')
+            # The list can lag behind a new draft. Use the creation response directly.
+            prerelease=true
+            if [[ "$IS_STABLE" == 'true' ]]; then prerelease=false; fi
+            release=$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+              -f tag_name="$TAG" -f name="FlClash $TAG" -F body=@release.md \
+              -F draft=true -F prerelease="$prerelease")
           fi
-          id=$(jq -er 'select(.draft == true) | .id' <<< "$release")
+          id=$(jq -er --arg tag "$TAG" 'select(.draft == true and .tag_name == $tag) | .id' <<< "$release")
           jq -e --arg sha "$GITHUB_SHA" '.body | contains($sha)' <<< "$release" >/dev/null
           upload=$(jq -er '.upload_url | split("{")[0]' <<< "$release")
           test "$upload" = "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets"
