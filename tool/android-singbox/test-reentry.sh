@@ -70,3 +70,4 @@ grep -q '内核管理' reentry/core.xml
 grep -q 'Mihomo' reentry/core.xml
 grep -q 'sing-box' reentry/core.xml
 if grep -Eq '未检测到原生组件|当前安装包不支持' reentry/core.xml; then exit 1; fi
+python3 tool/android-singbox/emulator-reentry-vpn.py

@@ -2,7 +2,7 @@ name: Android release re-entry
 on:
   push:
     branches: [codex/flclash-architecture]
-    paths: ['.github/workflows/android-reentry.yaml', 'tool/android-singbox/test-reentry.sh']
+    paths: ['.github/workflows/android-reentry.yaml', 'tool/android-singbox/test-reentry.sh', 'tool/android-singbox/emulator-reentry-vpn.py']
   workflow_dispatch:
     inputs:
       tag:
