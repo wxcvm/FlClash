@@ -75,7 +75,9 @@ def check():
         tap(root, "OK")
     time.sleep(3)
     root = snapshot("started")
-    if find(root, "停止 sing-box") is None:
+    if find(root, "内核管理") is not None and find(root, "停止 sing-box") is not None:
+        if find(root, "sing-box 已启动") is None:
+            raise RuntimeError("The switch sheet did not confirm startup")
         shell("input", "keyevent", "KEYCODE_BACK")
         root = snapshot("native-home")
     if find(root, "sing-box 正在运行") is None:
