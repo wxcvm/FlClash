@@ -1,3 +1,4 @@
+import 'package:fl_clash/common/boot_record.dart';
 import 'package:fl_clash/plugins/service.dart';
 
 /// Explains the actual Android VPN runtime without changing its configuration.
@@ -112,9 +113,10 @@ class AndroidCoreActions {
       native != null &&
       (native!.state == 'STARTED' || native!.state == 'STOPPED');
 
-  bool get canPrepareNative =>
+  bool get canPrepareNative => canControlMihomo && native!.available;
+
+  bool get canControlMihomo =>
       settled &&
-      native!.available &&
       !native!.ownsRuntime &&
       ((native!.state == 'STARTED' && native!.engine == 'mihomo') ||
           (native!.state == 'STOPPED' && native!.engine == 'idle'));
@@ -124,3 +126,15 @@ class AndroidCoreActions {
 
   bool get canStopNative => settled && native!.ownsRuntime;
 }
+
+String androidExitLabel(AppExitReason reason) => switch (reason) {
+  AppExitReason.crash => '应用崩溃',
+  AppExitReason.crashNative => '原生进程崩溃',
+  AppExitReason.anr => '应用无响应',
+  AppExitReason.lowMemory => '系统内存不足',
+  AppExitReason.initializationFailure => '初始化失败',
+  AppExitReason.packageUpdated => '应用更新',
+  AppExitReason.userRequested || AppExitReason.userStopped => '用户停止',
+  AppExitReason.exitSelf => '应用自行退出',
+  _ => '系统记录：${reason.name}',
+};

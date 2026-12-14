@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Build the same pinned, recovery-enabled ARM64 runtime for candidate and release APKs.
+# Build the same pinned, recovery-enabled runtime for candidate and release APKs.
 set -euo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-upstream="$(cd "${1:?usage: build-libbox.sh UPSTREAM [--test]}" && pwd)"
+upstream="$(cd "${1:?usage: build-libbox.sh UPSTREAM [--test|--release]}" && pwd)"
 python3 "$repo/tool/android-singbox/recovery/apply.py" "$upstream"
 cd "$upstream"
 gofmt -w protocol/group/urltest.go protocol/group/flclash_failure_gate*.go route/conn.go route/flclash_route_observer_test.go
@@ -15,5 +15,9 @@ fi
 git tag -f v1.14.4
 make lib_install
 export PATH="$PATH:$(go env GOPATH)/bin"
-go run ./cmd/internal/build_libbox -target android -platform android/arm64
+target=android/arm64
+if [[ "${2:-}" == --release ]]; then
+  target=android/arm,android/arm64,android/amd64
+fi
+go run ./cmd/internal/build_libbox -target android -platform "$target"
 unzip -t libbox.aar

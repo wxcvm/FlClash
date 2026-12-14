@@ -23,6 +23,9 @@ Map<String, int> _proxyIndexMap(List<Proxy> proxies) {
   return _proxyIndexes[proxies] ??= _buildProxyIndexMap(proxies);
 }
 
+bool hasUniqueProxyNames(List<Proxy> proxies) =>
+    _proxyIndexMap(proxies).length == proxies.length;
+
 int proxyIndexOf(List<Proxy> proxies, String name) {
   return _proxyIndexMap(proxies)[name] ?? -1;
 }

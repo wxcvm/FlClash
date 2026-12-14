@@ -334,10 +334,12 @@ class AndroidNativeStatus {
     required this.state,
     this.startedAt = 0,
     this.mihomoSuspended = false,
+    this.sdk = 0,
   });
 
   factory AndroidNativeStatus.fromMap(Map<Object?, Object?> data) =>
       AndroidNativeStatus(
+        sdk: (data['sdk'] as num?)?.toInt() ?? 0,
         available: data['available'] == true,
         engine: data['engine'] as String? ?? 'idle',
         nativeOwner: data['nativeOwner'] == true,
@@ -352,6 +354,7 @@ class AndroidNativeStatus {
   final String state;
   final int startedAt;
   final bool mihomoSuspended;
+  final int sdk;
 
   bool get ownsRuntime =>
       engine == 'sing-box' || nativeOwner || mihomoSuspended;

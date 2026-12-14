@@ -256,8 +256,7 @@ class ProxyGroupView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final proxies = group.all;
-    final names = proxies.map((proxy) => proxy.name).toSet();
-    final uniqueNames = names.length == proxies.length;
+    final uniqueNames = hasUniqueProxyNames(proxies);
     return Scrollbar(
       controller: controller,
       thumbVisibility: true,

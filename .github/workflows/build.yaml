@@ -503,24 +503,6 @@ jobs:
           sed "s/^version: .*/version: $VERSION/" pubspec.yaml > pubspec.yaml.tmp
           mv pubspec.yaml.tmp pubspec.yaml
 
-      - name: Setup Android Signing
-        if: startsWith(matrix.platform,'android')
-        env:
-          KEYSTORE: ${{ secrets.KEYSTORE }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          for name in KEYSTORE KEY_ALIAS STORE_PASSWORD KEY_PASSWORD; do
-            [[ -n "${!name}" ]] || { echo "::error::Missing signing input $name"; exit 1; }
-          done
-          umask 077
-          printf '%s' "$KEYSTORE" | base64 --decode > android/app/keystore.jks
-          {
-            printf 'keyAlias=%s\nstorePassword=%s\nkeyPassword=%s\n' "$KEY_ALIAS" "$STORE_PASSWORD" "$KEY_PASSWORD"
-          } >> android/local.properties
-
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
@@ -564,6 +546,60 @@ jobs:
           ndk-version: ${{ env.NDK_VERSION }}
           add-to-path: true
           link-to-sdk: true
+
+      - name: Checkout pinned sing-box
+        if: github.repository == 'wxcvm/FlClash' && matrix.platform == 'android'
+        uses: actions/checkout@v4
+        with:
+          repository: SagerNet/sing-box
+          ref: c005f35300ce76427dc285481ec5695f5b179cd2
+          path: upstream-sing-box
+          persist-credentials: false
+
+      - name: Install Android binding JDK
+        if: github.repository == 'wxcvm/FlClash' && matrix.platform == 'android'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build the isolated dual-core runtime for every shipped ABI
+        if: github.repository == 'wxcvm/FlClash' && matrix.platform == 'android'
+        shell: bash
+        env:
+          ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
+          GOTOOLCHAIN: go1.26.10
+        run: |
+          set -euo pipefail
+          sdkmanager_path="$(command -v sdkmanager || true)"
+          if [[ -z "$sdkmanager_path" ]]; then
+            sdkmanager_path="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' | sort -V | tail -1)"
+          fi
+          "$sdkmanager_path" 'platforms;android-35'
+          bash tool/android-singbox/recovery/build-libbox.sh upstream-sing-box --release
+          aar=$(realpath upstream-sing-box/libbox.aar)
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            unzip -tq "$aar" "jni/$abi/libbox.so"
+          done
+          echo "ORG_GRADLE_PROJECT_flclashSingBoxAar=$aar" >> "$GITHUB_ENV"
+
+      - name: Setup Android Signing
+        if: startsWith(matrix.platform,'android')
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in KEYSTORE KEY_ALIAS STORE_PASSWORD KEY_PASSWORD; do
+            [[ -n "${!name}" ]] || { echo "::error::Missing signing input $name"; exit 1; }
+          done
+          umask 077
+          printf '%s' "$KEYSTORE" | base64 --decode > android/app/keystore.jks
+          {
+            printf 'keyAlias=%s\nstorePassword=%s\nkeyPassword=%s\n' "$KEY_ALIAS" "$STORE_PASSWORD" "$KEY_PASSWORD"
+          } >> android/local.properties
 
       - name: Get Flutter Dependency
         run: |
@@ -639,6 +675,14 @@ jobs:
             code=$((base + ${spec#*:}))
             apk="dist/FlClash-$name-android-$arch.apk"
             test -f "$apk"
+            case "$arch" in
+              arm64) abi=arm64-v8a ;;
+              armv7) abi=armeabi-v7a ;;
+              amd64) abi=x86_64 ;;
+            esac
+            for entry in assets/singbox/libbox.dex "lib/$abi/libbox.so" "lib/$abi/libclash.so"; do
+              unzip -tq "$apk" "$entry"
+            done
             "$apksigner" verify --print-certs "$apk" | bash tool/ci/verify-android-cert.sh "$ANDROID_EXPECTED_CERT"
             package=$("$aapt" dump badging "$apk" | sed -n '/^package: /p')
             if [[ "$package" != *"name='com.follow.clash'"* || "$package" != *"versionCode='$code'"* || "$package" != *"versionName='$name'"* ]]; then

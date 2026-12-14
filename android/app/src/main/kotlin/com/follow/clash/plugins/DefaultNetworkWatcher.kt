@@ -13,7 +13,8 @@ class DefaultNetworkWatcher(
     private val onChanged: (Map<String, Boolean>) -> Unit,
 ) {
     private val handler = Handler(Looper.getMainLooper())
-    private val report = Runnable { onChanged(state()) }
+    private var active = false
+    private val report = Runnable { if (active) onChanged(state()) }
     private var registered = false
 
     @Volatile
@@ -35,9 +36,12 @@ class DefaultNetworkWatcher(
 
     fun start() {
         if (registered) return
-        current = connectivity.activeNetwork?.let { network ->
-            connectivity.getNetworkCapabilities(network)?.let { network to it }
-        }
+        active = true
+        current = runCatching {
+            connectivity.activeNetwork?.let { network ->
+                connectivity.getNetworkCapabilities(network)?.let { network to it }
+            }
+        }.getOrNull()
         runCatching { connectivity.registerDefaultNetworkCallback(callback) }
             .onSuccess { registered = true }
             .onFailure { error -> GlobalState.log("Unable to watch the default network: $error") }
@@ -45,6 +49,7 @@ class DefaultNetworkWatcher(
     }
 
     fun stop() {
+        active = false
         handler.removeCallbacks(report)
         if (!registered) return
         runCatching { connectivity.unregisterNetworkCallback(callback) }

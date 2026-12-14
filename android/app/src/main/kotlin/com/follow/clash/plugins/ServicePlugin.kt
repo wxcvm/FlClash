@@ -32,8 +32,10 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private lateinit var scope: CoroutineScope
     private val gson = Gson()
     private var commandRevision = 0
+    private var engineToken = 0L
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        engineToken = events.claim()
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         // The main thread is also Flutter's UI thread, where "init" would load it.
         scope.launch {
@@ -62,7 +64,9 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         channel.setMethodCallHandler(null)
         coreChannel.setMethodCallHandler(null)
         scope.cancel()
-        GlobalState.launch(Dispatchers.IO) { ServiceController.setEventListener(null) }
+        val token = engineToken
+        events.invalidate(token)
+        GlobalState.launch(Dispatchers.IO) { events.release(token) }
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -115,7 +119,7 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private fun initialize(result: MethodChannel.Result) {
         scope.launch(Dispatchers.IO) {
             if (!MihomoCoreTransport.isolated) NetworkObserver.start()
-            ServiceController.setEventListener(::sendEvent)
+            events.bind(engineToken, ::sendEvent)
                 .onSuccess { result.success("") }
                 .onFailure { error -> result.success(error.message.orEmpty()) }
         }
@@ -123,7 +127,7 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     private fun shutdown(result: MethodChannel.Result) {
         scope.launch(Dispatchers.IO) {
-            ServiceController.setEventListener(null)
+            events.release(engineToken)
                 .onSuccess { result.success(true) }
                 .onFailure { result.error("CORE_ERROR", it.message, null) }
         }
@@ -173,6 +177,7 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     }
 
     private fun nativeStatus(): Map<String, Any> = mapOf(
+        "sdk" to android.os.Build.VERSION.SDK_INT,
         "available" to SingBoxVpnControl.isAvailable(GlobalState.application),
         "engine" to (ServiceController.runtime?.let { if (it.nativeConfigPath != null) "sing-box" else "mihomo" } ?: "idle"),
         "nativeOwner" to ServiceController.hasNativeOwner,
@@ -268,6 +273,7 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     }
 
     private companion object {
+        val events = EngineEventSlot(ServiceController::setEventListener)
         val SERVICE_CHANNEL = "${Components.PACKAGE_NAME}/service"
         val CORE_CHANNEL = "${Components.PACKAGE_NAME}/core"
     }

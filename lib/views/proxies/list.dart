@@ -80,49 +80,12 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
     return _getGroupOffsets().offsetOf(groupName);
   }
 
-  void _scrollToMakeVisibleWithPadding({
-    required double containerHeight,
-    required double pixels,
-    required double start,
-    required double end,
-    double padding = 24,
-  }) {
-    final visibleStart = pixels;
-    final visibleEnd = pixels + containerHeight;
-
-    final isElementVisible = start >= visibleStart && end <= visibleEnd;
-    if (isElementVisible) {
-      return;
-    }
-
-    double targetScrollOffset;
-
-    if (end <= visibleStart) {
-      targetScrollOffset = start;
-    } else if (start >= visibleEnd) {
-      targetScrollOffset = end - containerHeight + padding;
-    } else {
-      final visibleTopPart = end - visibleStart;
-      final visibleBottomPart = visibleEnd - start;
-      if (visibleTopPart.abs() >= visibleBottomPart.abs()) {
-        targetScrollOffset = end - containerHeight + padding;
-      } else {
-        targetScrollOffset = start;
-      }
-    }
-
-    targetScrollOffset = targetScrollOffset.clamp(
-      _controller.position.minScrollExtent,
-      _controller.position.maxScrollExtent,
-    );
-
-    _controller.jumpTo(targetScrollOffset);
-  }
-
   void _autoScrollToGroup(String groupName) {
+    if (!_controller.hasClients) return;
     final pixels = _controller.position.pixels;
     final offset = _getGroupOffset(groupName);
-    _scrollToMakeVisibleWithPadding(
+    scrollToMakeVisible(
+      _controller,
       containerHeight: max(
         _controller.position.viewportDimension - context.contentTopPadding,
         0,
@@ -134,12 +97,9 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
   }
 
   void _scrollToGroupSelected(String groupName) {
-    final cardType = ref.read(proxiesListStateProvider).proxyCardType;
-    final proxies = ref
-        .read(proxiesListStateProvider)
-        .groups
-        .getGroup(groupName)
-        ?.all;
+    final state = ref.read(proxiesListStateProvider);
+    final cardType = state.proxyCardType;
+    final proxies = state.groups.getGroup(groupName)?.all;
     if (proxies == null) {
       return;
     }
@@ -374,8 +334,7 @@ class _GroupSliverState extends ConsumerState<_GroupSliver>
   Widget _buildRows(double extent, double unfoldingExtent, int count) {
     final proxies = widget.group.all;
     final columns = widget.columns;
-    final uniqueNames =
-        {for (final proxy in proxies) proxy.name}.length == proxies.length;
+    final uniqueNames = hasUniqueProxyNames(proxies);
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: _headerInset),
       sliver: SliverGrid(

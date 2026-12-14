@@ -17,7 +17,9 @@ class AndroidCoreStatusCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final runtime = Service();
-    final hasProfile = ref.watch(currentProfileProvider) != null;
+    final hasProfile = ref.watch(
+      currentProfileProvider.select((p) => p != null),
+    );
     return ListenableBuilder(
       listenable: Listenable.merge([
         runtime.nativeStatus,
@@ -47,14 +49,37 @@ class AndroidCoreStatusCard extends ConsumerWidget {
                 title: '内核管理',
                 chevron: true,
               ),
-              Row(
+              Wrap(
+                spacing: 12,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(child: Text(insight.engine)),
-                  Text(insight.status),
+                  Text(
+                    insight.engine,
+                    style: AppTextStyle.title2.of(context, emphasized: true),
+                  ),
+                  Text(
+                    insight.status,
+                    style: AppTextStyle.subheadline
+                        .of(context, emphasized: true)
+                        .copyWith(
+                          color:
+                              status?.state == 'STARTED' &&
+                                  !runtime.nativeStatusUnavailable.value
+                              ? context.colorScheme.success
+                              : context.colorScheme.onSurfaceVariant,
+                        ),
+                  ),
                 ],
               ),
               Text(
-                insight.suggestion,
+                status?.available == true &&
+                        !runtime.nativeStatusUnavailable.value &&
+                        !status!.ownsRuntime &&
+                        hasProfile &&
+                        status.state == 'STARTED'
+                    ? '双内核可用 · 检查订阅兼容性或切换到 sing-box'
+                    : insight.suggestion,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),

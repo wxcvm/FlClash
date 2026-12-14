@@ -68,7 +68,8 @@ class Application extends ConsumerStatefulWidget {
   ConsumerState<Application> createState() => ApplicationState();
 }
 
-class ApplicationState extends ConsumerState<Application> {
+class ApplicationState extends ConsumerState<Application>
+    with WidgetsBindingObserver {
   Timer? _autoUpdateProfilesTaskTimer;
   NetworkState? _previousNetworkState;
   int _desktopNetworkRevision = 0;
@@ -80,18 +81,31 @@ class ApplicationState extends ConsumerState<Application> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     SystemNavigator.setFrameworkHandlesBack(true);
-    WidgetsBinding.instance.addPostFrameCallback((timeStamp) async {
-      if (globalState.navigatorKey.currentContext != null) {
-        await bootstrap.attach();
-      } else {
-        exit(0);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _attachAfterBuild();
+  }
+
+  bool _attaching = false;
+
+  void _attachAfterBuild() {
+    if (_attaching) return;
+    _attaching = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      if (globalState.navigatorKey.currentContext == null) {
+        _attaching = false;
+        return;
       }
+      await bootstrap.attach();
+      if (!mounted) return;
       _autoUpdateProfilesTask();
       _initLink();
-      if (!safeModeBuild) {
-        unawaited(app?.initShortcuts());
-      }
+      if (!safeModeBuild) unawaited(app?.initShortcuts());
     });
   }
 
@@ -127,7 +141,9 @@ class ApplicationState extends ConsumerState<Application> {
   void _autoUpdateProfilesTask() {
     _autoUpdateProfilesTaskTimer = Timer(const Duration(minutes: 20), () async {
       await ref.read(profilesActionProvider.notifier).autoUpdateProfiles();
+      if (!mounted) return;
       await ref.read(resourcesActionProvider.notifier).autoUpdate();
+      if (!mounted) return;
       await ref.read(mitmModulesActionProvider.notifier).autoUpdate();
       if (!mounted) {
         return;
@@ -192,6 +208,7 @@ class ApplicationState extends ConsumerState<Application> {
             GlobalMaterialLocalizations.delegate,
           ],
           builder: (context, child) {
+            _attachAfterBuild();
             return buildManagerStack(
               isDesktop: system.isDesktop,
               onConnectivityChanged: _handleConnectivityChanged,
@@ -237,6 +254,7 @@ class ApplicationState extends ConsumerState<Application> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     linkManager.destroy();
     _autoUpdateProfilesTaskTimer?.cancel();
     super.dispose();

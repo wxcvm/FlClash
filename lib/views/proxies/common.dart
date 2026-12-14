@@ -109,6 +109,46 @@ ChildIndexGetter proxyIndexFinder(List<Proxy> proxies) {
   };
 }
 
+void scrollToMakeVisible(
+  ScrollController controller, {
+  required double containerHeight,
+  required double pixels,
+  required double start,
+  required double end,
+  double padding = 24,
+}) {
+  final visibleStart = pixels;
+  final visibleEnd = pixels + containerHeight;
+
+  final isElementVisible = start >= visibleStart && end <= visibleEnd;
+  if (isElementVisible) {
+    return;
+  }
+
+  double targetScrollOffset;
+
+  if (end <= visibleStart) {
+    targetScrollOffset = start;
+  } else if (start >= visibleEnd) {
+    targetScrollOffset = end - containerHeight + padding;
+  } else {
+    final visibleTopPart = end - visibleStart;
+    final visibleBottomPart = visibleEnd - start;
+    if (visibleTopPart.abs() >= visibleBottomPart.abs()) {
+      targetScrollOffset = end - containerHeight + padding;
+    } else {
+      targetScrollOffset = start;
+    }
+  }
+
+  targetScrollOffset = targetScrollOffset.clamp(
+    controller.position.minScrollExtent,
+    controller.position.maxScrollExtent,
+  );
+
+  controller.jumpTo(targetScrollOffset);
+}
+
 void animateScrollTo(ScrollController controller, double offset) {
   if (!controller.hasClients) {
     return;

@@ -31,7 +31,7 @@ class AdvancedConfigView extends ConsumerWidget {
     final items = [
       if (system.isDesktop || system.isAndroid)
         ListItem.open(
-          title: Text(system.isAndroid ? '内核切换' : '内核管理'),
+          title: const Text('内核管理'),
           leading: const GlyphIcon(AppGlyphs.cpu),
           widget: system.isDesktop
               ? const NativeCoreView()

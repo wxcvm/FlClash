@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:yaml/yaml.dart';
 
@@ -48,6 +49,20 @@ Future<File> createClashNativeCandidateFromYaml(
   Map<String, String> selected = const {},
   String? recoveryGroup,
 }) async {
+  final encoded = await Isolate.run(
+    () => _convert(yaml, inbounds, selected, recoveryGroup),
+  );
+  return File(
+    '${directory.path}/config.json',
+  ).writeAsString(encoded, flush: true);
+}
+
+String _convert(
+  String yaml,
+  List<Map<String, dynamic>> inbounds,
+  Map<String, String> selected,
+  String? recoveryGroup,
+) {
   final decoded = loadYaml(yaml);
   if (decoded is! Map) {
     throw const FormatException('Expected a Clash configuration');
@@ -61,15 +76,77 @@ Future<File> createClashNativeCandidateFromYaml(
       inbounds.any((inbound) => inbound['auto_route'] == true)) {
     (config['route'] as Map<String, dynamic>)['auto_detect_interface'] = true;
   }
-  final output = File('${directory.path}/config.json');
-  await output.writeAsString(
-    recoveryGroup == null
-        ? const JsonEncoder.withIndent('  ').convert(config)
-        : buildNativeAutoRecovery(
-            jsonEncode(config),
-            selectorTag: recoveryGroup,
-          ).json,
-    flush: true,
+  return recoveryGroup == null
+      ? jsonEncode(config)
+      : buildNativeAutoRecovery(
+          jsonEncode(config),
+          selectorTag: recoveryGroup,
+        ).json;
+}
+
+typedef NativeNodePlan = ({
+  String json,
+  int imported,
+  int skipped,
+  String first,
+});
+
+Future<NativeNodePlan> prepareNativeNodes(String yaml, {required bool ipv6}) =>
+    Isolate.run(() => planNativeNodes(yaml, ipv6: ipv6));
+
+NativeNodePlan planNativeNodes(String yaml, {required bool ipv6}) {
+  final profile = loadYaml(yaml);
+  if (profile is! Map || profile['proxies'] is! List) {
+    throw const FormatException('订阅没有静态节点');
+  }
+  final source = profile['proxies'] as List;
+  final names = <String>{};
+  final outbounds = <Map<String, dynamic>>[];
+  for (final node in source) {
+    if (node is! Map) continue;
+    try {
+      final outbound = convertClashOutbound(Map<String, dynamic>.from(node));
+      if (names.add(outbound['tag'] as String)) outbounds.add(outbound);
+    } on FormatException {
+      continue;
+    }
+  }
+  if (names.isEmpty) throw const FormatException('没有可转换的静态节点');
+  var selector = 'FlClash';
+  while (names.contains(selector)) {
+    selector += '+';
+  }
+  final config = {
+    'inbounds': nativeSubscriptionInbounds(tun: true, ipv6: ipv6),
+    'outbounds': [
+      {
+        'type': 'selector',
+        'tag': selector,
+        'outbounds': names.toList(),
+        'default': names.first,
+      },
+      ...outbounds,
+    ],
+    'dns': {
+      'servers': [
+        {'type': 'local', 'tag': 'resolver'},
+      ],
+      'final': 'resolver',
+    },
+    'route': {
+      'auto_detect_interface': true,
+      'default_domain_resolver': 'resolver',
+      'rules': [
+        {'action': 'sniff'},
+        {'protocol': 'dns', 'action': 'hijack-dns'},
+      ],
+      'final': selector,
+    },
+  };
+  return (
+    json: jsonEncode(config),
+    imported: names.length,
+    skipped: source.length - names.length,
+    first: names.first,
   );
-  return output;
 }
