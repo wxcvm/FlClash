@@ -1,0 +1,61 @@
+name: Android release re-entry
+on:
+  push:
+    branches: [codex/flclash-architecture]
+    paths: ['.github/workflows/android-reentry.yaml', 'tool/android-singbox/test-reentry.sh']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release to verify
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  reentry:
+    if: github.repository == 'wxcvm/FlClash'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify published APK, source commit and signing identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag=${TAG:-$(git describe --tags --match 'v[0-9]*' --abbrev=0 HEAD)}
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          name=FlClash-${tag#v}-android-amd64.apk
+          gh release download "$tag" --pattern "$name" --pattern manifest.json
+          sha=$(git rev-parse "$tag^{commit}")
+          digest=$(jq -er --arg name "$name" --arg sha "$sha" '.artifacts[] | select(.name==$name and .commit==$sha) | .sha256' manifest.json)
+          echo "$digest  $name" | sha256sum -c -
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$signer" verify --print-certs "$name" | bash tool/ci/verify-android-cert.sh f4761e8a924713db32d2da01ed3f9864b651e8fa9c9ed1d8f6d0667b3da4acef
+          mv "$name" release.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save
+          disable-animations: true
+          script: bash tool/android-singbox/test-reentry.sh release.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-reentry
+          path: reentry/
+          retention-days: 7
