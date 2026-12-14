@@ -1,6 +1,7 @@
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/common/dns_compatibility.dart';
 import 'package:fl_clash/common/direct_dns_ecs.dart';
+import 'package:fl_clash/common/dns_compatibility.dart';
+import 'package:fl_clash/common/dns_presets.dart';
 import 'package:fl_clash/common/mitm_network.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
@@ -325,10 +326,10 @@ class _DnsOverrideSpec extends OverrideSpec<DnsOverrideKey, Dns> {
       (dns) => dns.fakeIpTtl,
       (dns, value) => dns.copyWith(fakeIpTtl: value),
     ),
-    DnsOverrideKey.defaultNameserver => ListOverrideField(
+    DnsOverrideKey.defaultNameserver => _DnsNameserverField(
       (dns) => dns.defaultNameserver,
       (dns, value) => dns.copyWith(defaultNameserver: value),
-      itemMaxLength: TextInputLimits.dnsServer,
+      role: DnsResolverRole.bootstrap,
       description: (l) => l.defaultNameserverDesc,
     ),
     DnsOverrideKey.nameserverPolicy => _PolicyField(
@@ -336,26 +337,26 @@ class _DnsOverrideSpec extends OverrideSpec<DnsOverrideKey, Dns> {
       (dns, value) => dns.copyWith(nameserverPolicy: value),
       description: (l) => l.nameserverPolicyDesc,
     ),
-    DnsOverrideKey.nameserver => ListOverrideField(
+    DnsOverrideKey.nameserver => _DnsNameserverField(
       (dns) => dns.nameserver,
       (dns, value) => dns.copyWith(nameserver: value),
-      itemMaxLength: TextInputLimits.dnsServer,
+      role: DnsResolverRole.general,
       description: (l) => l.nameserverDesc,
     ),
-    DnsOverrideKey.fallback => ListOverrideField(
+    DnsOverrideKey.fallback => _DnsNameserverField(
       (dns) => dns.fallback,
       (dns, value) => dns.copyWith(fallback: value),
-      itemMaxLength: TextInputLimits.dnsServer,
+      role: DnsResolverRole.fallback,
       description: (l) => l.fallbackDesc,
     ),
     DnsOverrideKey.fallbackLazyQuery => ToggleOverrideField(
       (dns) => dns.fallbackLazyQuery,
       (dns, value) => dns.copyWith(fallbackLazyQuery: value),
     ),
-    DnsOverrideKey.proxyServerNameserver => ListOverrideField(
+    DnsOverrideKey.proxyServerNameserver => _DnsNameserverField(
       (dns) => dns.proxyServerNameserver,
       (dns, value) => dns.copyWith(proxyServerNameserver: value),
-      itemMaxLength: TextInputLimits.dnsServer,
+      role: DnsResolverRole.proxyNode,
       description: (l) => l.proxyServerNameserverDesc,
     ),
     DnsOverrideKey.proxyServerNameserverPolicy => _PolicyField(
@@ -399,6 +400,111 @@ class _DnsOverrideSpec extends OverrideSpec<DnsOverrideKey, Dns> {
   };
 }
 
+class _DnsNameserverField extends ValueOverrideField<Dns, List<String>> {
+  const _DnsNameserverField(
+    super.select,
+    super.update, {
+    required this.role,
+    required this.description,
+  });
+
+  final DnsResolverRole role;
+  final ConfigLabel description;
+
+  @override
+  Widget build(
+    OverrideModel<Dns> model, {
+    required ConfigLabel title,
+    required Widget leading,
+  }) {
+    return ConfigListEditItem(
+      leading: leading,
+      title: title,
+      selector: model.selectModel(select),
+      onChanged: model.modelWriter(update),
+      itemMaxLength: TextInputLimits.dnsServer,
+      description: (l) => [
+        description(l),
+        _dnsText(
+          'Mihomo only. Selected public providers can receive your DNS queries. Use Add for your own resolver, such as AdGuard Home.',
+          '仅适用于 Mihomo。所选公共服务商可能收到你的 DNS 查询；AdGuard Home 等自用 DNS 请用「添加」手动填写。',
+        ),
+        if (role == DnsResolverRole.direct)
+          _dnsText(
+            'New preset addresses do not inherit an ECS subnet.',
+            '从预设添加的地址不会沿用现有 ECS 子网。',
+          ),
+      ].join('\n'),
+      conflictMessage: (_) => _dnsText(
+        'This DNS list changed while you were editing it. Reopen it to edit the latest values.',
+        '编辑期间这份 DNS 列表发生了变化。请重新打开后再编辑，避免覆盖新设置。',
+      ),
+      entryPicker: (
+        label: _dnsText('Built-in DNS addresses', '内置 DNS 地址'),
+        pick: (context, entries) => _pickDnsPreset(context, role, entries),
+      ),
+    );
+  }
+}
+
+Future<String?> _pickDnsPreset(
+  BuildContext context,
+  DnsResolverRole role,
+  List<String> entries,
+) {
+  final available = availableDnsPresets(role, entries);
+  return showNestedSheet<String>(
+    context,
+    // Start with room to see both transport groups on a phone.
+    detents: const [0.78, 0.93],
+    builder: (context) => SelectionSheet<DnsPreset>(
+      title: _dnsText('Built-in DNS addresses', '内置 DNS 地址'),
+      sections: [
+        for (final transport in DnsPresetTransport.values)
+          SelectionSection(
+            label: switch (transport) {
+              DnsPresetTransport.https => _dnsText(
+                'DoH · encrypted HTTPS',
+                'DoH · HTTPS 加密',
+              ),
+              DnsPresetTransport.udp => _dnsText(
+                'UDP · unencrypted',
+                'UDP · 不加密',
+              ),
+            },
+            items: [
+              for (final option in available)
+                if (option.transport == transport) option,
+            ],
+            subtitleBuilder: (_, option) => option.address,
+          ),
+      ],
+      labelBuilder: (option) => switch (option.provider) {
+        DnsPresetProvider.cloudflare => _dnsText(
+          'Cloudflare · Unfiltered',
+          'Cloudflare · 不过滤',
+        ),
+        DnsPresetProvider.adGuard => _dnsText(
+          'AdGuard · Ads and tracker filtering',
+          'AdGuard · 过滤广告与追踪',
+        ),
+        DnsPresetProvider.adGuardUnfiltered => _dnsText(
+          'AdGuard · Unfiltered',
+          'AdGuard · 不过滤',
+        ),
+        DnsPresetProvider.dnsPod => 'DNSPod',
+        DnsPresetProvider.aliDns => _dnsText('AliDNS', '阿里云 DNS'),
+      },
+      selectedOf: (_) => null,
+      emptyLabel: _dnsText(
+        'All presets for this role are already in the list.',
+        '此用途的预设地址都已添加。',
+      ),
+      onSelected: (option) => Navigator.of(context).pop(option.address),
+    ),
+  );
+}
+
 List<String> _directDnsOf(Dns dns) => dns.directNameserver;
 
 Dns _withDirectDns(Dns dns, List<String> servers) =>
@@ -416,10 +522,10 @@ class _DirectNameserverField extends ValueOverrideField<Dns, List<String>> {
   }) {
     return Column(
       children: [
-        ListOverrideField<Dns>(
+        _DnsNameserverField(
           _directDnsOf,
           _withDirectDns,
-          itemMaxLength: TextInputLimits.dnsServer,
+          role: DnsResolverRole.direct,
           description: (l) => l.directNameserverDesc,
         ).build(model, title: title, leading: leading),
         _DirectDnsEcsEditor(model: model),
@@ -449,11 +555,12 @@ class _DirectDnsEcsEditor extends ConsumerWidget {
       normalize: (value) => value.trim(),
       validator: (value, _) {
         if (value == null || value.isEmpty) return null;
-        if (!validEcsSubnet(value))
+        if (!validEcsSubnet(value)) {
           return _dnsText(
             'Enter a valid IPv4 or IPv6 subnet, e.g. 203.0.113.0/24',
             '请输入有效的 IPv4 或 IPv6 子网，例如 203.0.113.0/24',
           );
+        }
         if (!hasDirectDnsEcsTargets(upstreams)) {
           return _dnsText(
             'Add a direct DNS resolver first; system / DHCP do not support explicit ECS',

@@ -11,6 +11,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'list_editor_page.dart';
 import 'quick_edit.dart';
 
+typedef ListEntryPicker = ({
+  String label,
+  Future<String?> Function(BuildContext context, List<String> entries) pick,
+});
+
+typedef _GuardedListEdit = ({List<String> initial, List<String> entries});
+
 /// Public for `MapEditView`, whose entries are entered in a form.
 abstract class EditViewState<W extends ConsumerStatefulWidget, T>
     extends ConsumerState<W> {
@@ -37,6 +44,12 @@ abstract class EditViewState<W extends ConsumerStatefulWidget, T>
   @protected
   List<T> get entries => _entries;
 
+  @protected
+  List<T> get initialSnapshot => _initialEntries;
+
+  @protected
+  List<PopupMenuItem> get addMenuItems => const [];
+
   /// Adds when [entry] is null and edits it otherwise.
   Future<T?> showEntryEditor(T? entry);
 
@@ -46,7 +59,7 @@ abstract class EditViewState<W extends ConsumerStatefulWidget, T>
   void initState() {
     super.initState();
     _entries = List<T>.from(initialEntries);
-    _initialEntries = List<T>.from(_entries);
+    _initialEntries = List<T>.unmodifiable(_entries);
   }
 
   void _handleReorder(int oldIndex, int newIndex) {
@@ -223,6 +236,7 @@ abstract class EditViewState<W extends ConsumerStatefulWidget, T>
             ListEditorAddAction(
               onAdd: _handleAdd,
               onQuickEdit: _handleQuickEdit,
+              menuItems: addMenuItems,
             ),
         ],
         body: NullStatusSwitcher(
@@ -280,6 +294,8 @@ class ConfigListEditItem extends ConsumerWidget {
     this.itemMaxLength,
     this.itemValidator,
     this.itemSubtitle,
+    this.entryPicker,
+    this.conflictMessage,
     this.description,
     this.subtitle,
     this.leading,
@@ -293,6 +309,8 @@ class ConfigListEditItem extends ConsumerWidget {
   final ConfigValidator? itemValidator;
   final String? Function(String item, AppLocalizations appLocalizations)?
   itemSubtitle;
+  final ListEntryPicker? entryPicker;
+  final ConfigLabel? conflictMessage;
   final ConfigLabel? description;
   final ConfigLabel? subtitle;
   final Widget? leading;
@@ -321,6 +339,8 @@ class ConfigListEditItem extends ConsumerWidget {
         title: label,
         description: description?.call(appLocalizations),
         items: value,
+        entryPicker: entryPicker,
+        captureBaseline: conflictMessage != null,
         itemMaxLength: itemMaxLength,
         itemValidator: itemValidator == null
             ? null
@@ -334,13 +354,25 @@ class ConfigListEditItem extends ConsumerWidget {
               },
       ),
       onChanged: (items) {
-        if (items is! List) {
-          return;
+        if (!context.mounted) return;
+        final (before, next) = switch (items) {
+          _GuardedListEdit(:final initial, :final entries) => (
+            initial,
+            entries,
+          ),
+          final List list => (value, List<String>.from(list)),
+          _ => (null, null),
+        };
+        if (before == null || next == null || listEquals(next, before)) return;
+        if (conflictMessage case final message?) {
+          if (!listEquals(ref.read(selector), before)) {
+            dialogs.showAlert(
+              message: TextSpan(text: message(appLocalizations)),
+            );
+            return;
+          }
         }
-        final next = List<String>.from(items);
-        if (!listEquals(next, value)) {
-          onChanged(ref, next);
-        }
+        onChanged(ref, next);
       },
     );
   }
@@ -354,6 +386,10 @@ class ListEditView extends ConsumerStatefulWidget {
   final Widget? Function(String item)? subtitleBuilder;
   final int? itemMaxLength;
   final String? Function(String item)? itemValidator;
+  final ListEntryPicker? entryPicker;
+
+  /// Pass the opening values back on save, even if the parent row rebuilt.
+  final bool captureBaseline;
 
   const ListEditView({
     super.key,
@@ -364,6 +400,8 @@ class ListEditView extends ConsumerStatefulWidget {
     this.subtitleBuilder,
     this.itemMaxLength,
     this.itemValidator,
+    this.entryPicker,
+    this.captureBaseline = false,
   });
 
   @override
@@ -399,7 +437,27 @@ class _ListEditViewState extends EditViewState<ListEditView, String> {
       stringListEquality.equals(a, b);
 
   @override
-  Object popResult(List<String> entries) => entries;
+  Object popResult(List<String> entries) => widget.captureBaseline
+      ? (initial: initialSnapshot, entries: List<String>.unmodifiable(entries))
+      : entries;
+
+  @override
+  List<PopupMenuItem> get addMenuItems => [
+    if (widget.entryPicker case final picker?)
+      PopupMenuItem(label: picker.label, onPressed: () => _pickEntry(picker)),
+  ];
+
+  Future<void> _pickEntry(ListEntryPicker picker) async {
+    final entry = await picker.pick(context, List.unmodifiable(_entries));
+    if (!mounted || entry == null) return;
+    final max = widget.itemMaxLength;
+    if (_entries.contains(entry) ||
+        (max != null && entry.length > max) ||
+        widget.itemValidator?.call(entry) != null) {
+      return;
+    }
+    setState(() => _entries = [..._entries, entry]);
+  }
 
   @override
   Future<String?> showEntryEditor(String? entry) {

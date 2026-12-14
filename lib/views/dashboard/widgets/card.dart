@@ -192,6 +192,7 @@ class DashboardCardHeader extends StatelessWidget {
     this.leading = const [],
     this.trailing = const [],
     this.chevron = false,
+    this.scalesDown = false,
   });
 
   static const height = 24.0;
@@ -204,6 +205,10 @@ class DashboardCardHeader extends StatelessWidget {
   final List<Widget> leading;
   final List<Widget> trailing;
   final bool chevron;
+
+  /// A title and [leading] too wide for the row shrink together, where
+  /// otherwise the title alone is cut short.
+  final bool scalesDown;
 
   @override
   Widget build(BuildContext context) {
@@ -223,7 +228,8 @@ class DashboardCardHeader extends StatelessWidget {
           color: colorScheme.onSurfaceVariant,
         ),
     ];
-    final start = Row(
+    Widget start = Row(
+      mainAxisSize: scalesDown ? MainAxisSize.min : MainAxisSize.max,
       spacing: 8,
       children: [
         Flexible(
@@ -237,6 +243,13 @@ class DashboardCardHeader extends StatelessWidget {
         ...leading,
       ],
     );
+    if (scalesDown) {
+      start = FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerStart,
+        child: start,
+      );
+    }
     return SizedBox(
       height: (mobile ? 26 : height) * scale,
       child: Row(
@@ -352,12 +365,16 @@ class DashboardChip extends StatelessWidget {
     this.tone = DashboardChipTone.idle,
     this.dot = false,
     this.large = false,
+    this.scaleHeight = false,
   });
 
   final String label;
   final DashboardChipTone tone;
   final bool dot;
   final bool large;
+
+  /// For fitted groups: lay the label out at full size before scaling the row.
+  final bool scaleHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -369,7 +386,15 @@ class DashboardChip extends StatelessWidget {
       DashboardChipTone.warn => (colors.warnContainer, colors.onWarnContainer),
     };
     return Container(
-      height: large ? 28 : 24,
+      height: math.max(
+        large ? 28.0 : 24.0,
+        scaleHeight
+            ? MediaQuery.textScalerOf(
+                    context,
+                  ).scale(AppTextStyle.caption1.leading) +
+                  4
+            : 0.0,
+      ),
       padding: EdgeInsets.symmetric(horizontal: large ? 12 : 10),
       decoration: ShapeDecoration(color: background, shape: AppShape.full),
       child: Row(
@@ -384,13 +409,16 @@ class DashboardChip extends StatelessWidget {
               ),
               child: const SizedBox.square(dimension: 6),
             ),
-          Text(
-            label,
-            maxLines: 1,
-            style: AppTextStyle.caption1
-                .of(context, emphasized: true)
-                .toTabular
-                .copyWith(color: foreground),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyle.caption1
+                  .of(context, emphasized: true)
+                  .toTabular
+                  .copyWith(color: foreground),
+            ),
           ),
         ],
       ),

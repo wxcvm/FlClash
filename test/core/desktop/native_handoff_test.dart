@@ -554,6 +554,110 @@ void main() {
     );
   }
 
+  for (final stage in ['proxy', 'tun', 'unverified tun']) {
+    test('config changes during final $stage check restore Mihomo', () async {
+      await handoff.close();
+      final proxy = stage == 'proxy';
+      final config = File(spec.configPath);
+      Future<void> edit() async {
+        await config.writeAsString('{"changed": true}');
+      }
+
+      handoff = NativeCoreHandoff(
+        runtime: runtime,
+        isMihomoRunning: () => mihomoRunning,
+        setMihomoRunning: (running) async {
+          calls.add('mihomo:$running');
+          mihomoRunning = running;
+          return true;
+        },
+        releaseMihomoProxy: () async {},
+        useNativeSystemProxy: () => proxy,
+        detectHttpEndpoint: (_) async => const NativeHttpEndpoint(8090),
+        isHttpPortAvailable: (_) async => true,
+        waitForHttpEndpoint: (_) async => true,
+        activateNativeProxy: (_) async {
+          calls.add('claim');
+          await edit();
+          return true;
+        },
+        releaseNativeProxy: () async => calls.add('release'),
+        detectTun: (_) async => proxy ? null : const NativeTunConfiguration(),
+        verifyTun: (_) async {
+          calls.add('verify');
+          await edit();
+          return stage == 'tun' ? true : null;
+        },
+      );
+      final messages = <String>[];
+      final subscription = handoff.messages.listen(messages.add);
+      addTearDown(subscription.cancel);
+      await expectLater(
+        handoff.activate(spec),
+        throwsA(
+          isA<StateError>().having(
+            (error) => error.message,
+            'message',
+            contains('configuration changed during handoff'),
+          ),
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(calls, [
+        'mihomo:false',
+        if (proxy) ...['claim', 'release'] else 'verify',
+        'mihomo:true',
+      ]);
+      expect(messages, ['Mihomo network listeners restored']);
+      expect(mihomoRunning, isTrue);
+      expect(runtime.isRunning, isFalse);
+      expect(runtime.blocksMihomoStart, isFalse);
+      expect(handoff.ownsNativeSystemProxy, isFalse);
+      expect(handoff.nativeTunConfigured, isFalse);
+      expect(handoff.recoveryPending, isFalse);
+      expect(await config.readAsString(), '{"changed": true}');
+    });
+  }
+
+  test('failed rollback keeps the port error visible and retryable', () async {
+    await handoff.close();
+    rejectRestore = true;
+    handoff = NativeCoreHandoff(
+      runtime: runtime,
+      isMihomoRunning: () => mihomoRunning,
+      setMihomoRunning: (running) async {
+        if (running && rejectRestore) return false;
+        mihomoRunning = running;
+        return true;
+      },
+      releaseMihomoProxy: () async {},
+      useNativeSystemProxy: () => true,
+      detectHttpEndpoint: (_) async => const NativeHttpEndpoint(8090),
+      isHttpPortAvailable: (_) async => false,
+    );
+    await expectLater(
+      handoff.activate(spec),
+      throwsA(
+        isA<StateError>().having(
+          (error) => error.message,
+          'message',
+          allOf(
+            contains('8090 remains occupied'),
+            contains('could not be restarted'),
+          ),
+        ),
+      ),
+    );
+    expect(handoff.recoveryPending, isTrue);
+    expect(handoff.blocksMihomoStart, isTrue);
+    expect(mihomoRunning, isFalse);
+    rejectRestore = false;
+    await handoff.deactivate();
+    expect(mihomoRunning, isTrue);
+    expect(handoff.recoveryPending, isFalse);
+    expect(runtime.blocksMihomoStart, isFalse);
+  });
+
   test('HTTP native crash retries once before restoring Mihomo', () async {
     final first = _Child();
     final second = _Child();

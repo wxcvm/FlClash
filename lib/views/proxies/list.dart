@@ -334,7 +334,7 @@ class _GroupSliverState extends ConsumerState<_GroupSliver>
   Widget _buildRows(double extent, double unfoldingExtent, int count) {
     final proxies = widget.group.all;
     final columns = widget.columns;
-    final uniqueNames = hasUniqueProxyNames(proxies);
+    final keys = proxyCardKeys(proxies);
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: _headerInset),
       sliver: SliverGrid(
@@ -348,7 +348,7 @@ class _GroupSliverState extends ConsumerState<_GroupSliver>
             final row = index ~/ columns;
             final proxy = proxies[index];
             return UnfoldRow(
-              key: uniqueNames ? ValueKey(proxy.name) : null,
+              key: keys.keyAt(index),
               motion: _controller,
               buildAfter: row < count
                   ? max(0.0, 1 - (row + 1) * extent / unfoldingExtent)
@@ -358,9 +358,7 @@ class _GroupSliverState extends ConsumerState<_GroupSliver>
           },
           childCount: proxies.length,
           addAutomaticKeepAlives: false,
-          findChildIndexCallback: uniqueNames
-              ? proxyIndexFinder(proxies)
-              : null,
+          findChildIndexCallback: keys.findIndex,
         ),
       ),
     );

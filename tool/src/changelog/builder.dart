@@ -10,6 +10,21 @@ import 'render.dart';
 /// structured pipeline and are kept verbatim at the bottom of `CHANGELOG.md`.
 const frozenBoundaryTag = 'v0.8.96';
 
+/// Published upstream release boundaries retained by the fork's ancestry.
+/// They substitute missing historical tags, never existing repository tags.
+/// Source: concord-net/FlClash, refs/tags/v0.8.96 through refs/tags/v0.9.4.
+const legacyReleaseCommits = <String, String>{
+  'v0.9.4': '89791d7c11978bf9b580ba71bffcb00506a17659',
+  'v0.9.3': 'be84736605527034689c95bf27828ff27d912c5e',
+  'v0.9.2': '7fd417fb9a9a277c6a9339a8ac87f907df7c25f7',
+  'v0.9.1': '8d4f9744948751f1273fe871e1d05276fac09b0e',
+  'v0.9.0': '03f955382409a4a7ac1f3f92e46d9fcc6d39f106',
+  'v0.8.99': '68c71b8ef9b7486a224972eb371ff153c6b2de0f',
+  'v0.8.98': '7c61c90ac20493b474d19c75ec96262b478b4b88',
+  'v0.8.97': 'db0388057962e83958dd355bc41fc22bfa1e901a',
+  'v0.8.96': 'e2f678909dd9738015a5c032a8e25288ed79d4f1',
+};
+
 const changelogDataPath = 'changelog.json';
 
 const changelogMarkdownPath = 'CHANGELOG.md';
@@ -45,10 +60,15 @@ class ChangelogBuildResult {
 }
 
 class ChangelogBuilder {
-  ChangelogBuilder(this.git, {this.boundary = frozenBoundaryTag});
+  ChangelogBuilder(
+    this.git, {
+    this.boundary = frozenBoundaryTag,
+    this.legacyReleases = legacyReleaseCommits,
+  });
 
   final Git git;
   final String boundary;
+  final Map<String, String> legacyReleases;
 
   /// A stable version [recorded] already holds is kept as written, so wording,
   /// merges and omissions edited after a release survive the next one.
@@ -58,17 +78,35 @@ class ChangelogBuilder {
         if (!version.prerelease) version.tag: version,
     };
     final boundaryTag = VersionTag.tryParse(boundary);
-    final stable = git
-        .stableTags()
-        .where((tag) => boundaryTag == null || tag.compareTo(boundaryTag) > 0)
-        .toList();
+    final revisions = <String, String>{
+      for (final tag in git.stableTags()) tag.name: tag.name,
+    };
+    if (boundary == frozenBoundaryTag) {
+      for (final entry in legacyReleases.entries) {
+        if (!git.tagExists(entry.key) && git.isAncestor(entry.value, 'HEAD')) {
+          revisions[entry.key] = entry.value;
+        }
+      }
+    }
+    final stable =
+        revisions.keys
+            .map(VersionTag.tryParse)
+            .whereType<VersionTag>()
+            .where(
+              (tag) => boundaryTag == null || tag.compareTo(boundaryTag) > 0,
+            )
+            .toList()
+          ..sort((a, b) => b.compareTo(a));
+    final boundaryRevision = boundaryTag == null
+        ? null
+        : revisions[boundaryTag.name] ?? boundaryTag.name;
     final parser = ChangelogParser();
     final versions = <ChangelogVersion>[];
     final commitIdsByTag = <String, Set<String>>{};
 
     if (pending != null && !git.tagExists(pending.tag)) {
       final commits = git.commits(
-        from: stable.isEmpty ? boundaryTag?.name : stable.first.name,
+        from: stable.isEmpty ? boundaryRevision : revisions[stable.first.name],
         to: 'HEAD',
       );
       commitIdsByTag[pending.tag] = _idsOf(commits);
@@ -86,9 +124,15 @@ class ChangelogBuilder {
     for (var index = 0; index < stable.length; index++) {
       final tag = stable[index];
       final previous = index + 1 < stable.length
-          ? stable[index + 1].name
-          : boundaryTag?.name;
-      final commits = git.commits(from: previous, to: tag.name);
+          ? revisions[stable[index + 1].name]
+          : boundaryRevision;
+      final revision = revisions[tag.name]!;
+      if (previous != null &&
+          previous == legacyReleases[boundary] &&
+          !git.isAncestor(previous, revision)) {
+        throw GitException('Frozen changelog boundary is outside ${tag.name}');
+      }
+      final commits = git.commits(from: previous, to: revision);
       commitIdsByTag[tag.name] = _idsOf(commits);
       final existing = kept[tag.name];
       if (existing != null) {
@@ -99,7 +143,7 @@ class ChangelogBuilder {
         ChangelogVersion(
           version: tag.version,
           tag: tag.name,
-          date: git.tagDate(tag.name),
+          date: git.tagDate(revision),
           groups: groupItems(parser.parseAll(commits)),
         ),
       );

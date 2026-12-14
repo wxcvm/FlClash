@@ -5,6 +5,8 @@ import 'package:fl_clash/state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/typography.dart';
 
+import 'card_keys.dart';
+
 const proxyGridSpacing = 8.0;
 
 // The node picker keeps delay probes lightweight. Explicit speed actions
@@ -97,17 +99,12 @@ double? selectedRowOffset({
   return (index ~/ columns) * rowExtent;
 }
 
-/// Finds a card keyed `ValueKey(proxy.name)` in [proxies] once a refresh
-/// moved it, so its element is kept rather than built again.
-ChildIndexGetter proxyIndexFinder(List<Proxy> proxies) {
-  return (key) {
-    if (key case ValueKey<String>(:final value)) {
-      final index = proxyIndexOf(proxies, value);
-      return index >= 0 ? index : null;
-    }
-    return null;
-  };
-}
+final _cardKeys = Expando<ProxyCardKeys>();
+
+/// The proxy lists are immutable snapshots. Reuse each lookup for both its
+/// builders and its sliver index callback, without retaining old snapshots.
+ProxyCardKeys proxyCardKeys(List<Proxy> proxies) =>
+    _cardKeys[proxies] ??= ProxyCardKeys(proxies.map((proxy) => proxy.name));
 
 void scrollToMakeVisible(
   ScrollController controller, {

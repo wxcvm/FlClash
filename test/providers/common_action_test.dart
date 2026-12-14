@@ -79,6 +79,38 @@ void main() {
   });
 
   group('CommonAction.updateTraffic', () {
+    test(
+      'usage is opt-in, does not poll, and drops an in-flight scope change',
+      () async {
+        final container = buildContainer();
+        container.read(runTimeProvider.notifier).value = 1000;
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connected;
+        final action = container.read(commonActionProvider.notifier);
+        final usage = action.usage;
+        final total = Completer<Traffic>();
+        when(
+          () => core.getTraffic(false),
+        ).thenAnswer((_) async => const Traffic(up: 12, down: 34));
+        when(() => core.getTotalTraffic(false)).thenAnswer((_) => total.future);
+        expect(usage.enabled, isFalse);
+        usage.setEnabled(true);
+        verifyNever(() => core.getTotalTraffic(any()));
+        final pending = action.updateTraffic();
+        container
+            .read(appSettingProvider.notifier)
+            .update((value) => value.copyWith(onlyStatisticsProxy: true));
+        total.complete(const Traffic(up: 12000, down: 34000));
+        await pending;
+        expect(usage.scopeChanged, isTrue);
+        expect(usage.receiving, isFalse);
+        expect(container.read(totalTrafficProvider).up, 12000);
+        expect(container.read(trafficsProvider).list.last.up, 12);
+        verify(() => core.getTraffic(false)).called(1);
+        verify(() => core.getTotalTraffic(false)).called(1);
+      },
+    );
+
     test('records the sampled traffic and the running total', () async {
       final container = buildContainer();
       container

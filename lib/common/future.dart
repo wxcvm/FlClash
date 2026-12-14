@@ -49,6 +49,9 @@ class ResolveOnce<T> {
 
   ResolveOnce(this._resolve);
 
+  /// A synchronous peek after bootstrap. Never starts a read.
+  T? get resolvedOrNull => _resolved?.value;
+
   Future<T> get value async {
     if (_resolved case (:final value)) return value;
     final value = await (_pending ??= _resolve());

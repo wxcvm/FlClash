@@ -108,8 +108,19 @@ class _GroupTabsState extends State<GroupTabs> {
     }
   }
 
-  void _select(int index) {
-    widget.controller.animateTo(index);
+  void _select(String name) {
+    if (!mounted) return;
+    final groups = widget.groups;
+    final controller = widget.controller;
+    if (controller.animation == null || groups.length != controller.length) {
+      return;
+    }
+    final index = groups.indexWhere((group) => group.name == name);
+    if (index < 0 ||
+        groups.lastIndexWhere((group) => group.name == name) != index) {
+      return;
+    }
+    controller.animateTo(index);
   }
 
   bool _handleMetrics(ScrollMetrics metrics) {
@@ -140,7 +151,7 @@ class _GroupTabsState extends State<GroupTabs> {
                 PopupMenuItem(
                   label: group.name,
                   checked: index == widget.controller.index,
-                  onPressed: () => _select(index),
+                  onPressed: () => _select(group.name),
                 ),
             ],
           ),
@@ -171,7 +182,7 @@ class _GroupTabsState extends State<GroupTabs> {
             name: groups[index].name,
             index: index,
             selected: _selected,
-            onPressed: () => _select(index),
+            onPressed: () => _select(groups[index].name),
           ),
         ),
         childCount: groups.length,

@@ -12,8 +12,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'layout.dart';
+import 'status_options.dart';
+import 'status_settings.dart';
 import 'style.dart';
 import 'widget_registry.dart';
+
 import 'package:prism_ui/prism_ui.dart';
 
 const _rowHeight = 64.0;
@@ -165,6 +168,7 @@ class _DashboardEditorState extends ConsumerState<DashboardEditor>
     ];
     final scale = DashboardDensityScope.scaleOf(context);
     final sway = context.disableAnimations ? null : _sway;
+    final status = StatusCardScope.of(context);
     final appLocalizations = context.appLocalizations;
 
     final revealPadding = EdgeInsets.only(
@@ -206,16 +210,19 @@ class _DashboardEditorState extends ConsumerState<DashboardEditor>
               },
               // The held card rides in the overlay, outside the density scope,
               // and takes its key along while the list leaves its place empty.
-              proxyDecorator: (_, index, animation) => DashboardDensityScope(
-                density: DashboardDensity.mobile,
-                scale: scale,
-                child: spaced(
-                  _LiftedCard(
-                    animation: animation,
-                    child: AbsorbPointer(
-                      child: RepaintBoundary(
-                        key: widget.cardKeyOf(cards[index]),
-                        child: cards[index].card,
+              proxyDecorator: (_, index, animation) => StatusCardScope(
+                notifier: status,
+                child: DashboardDensityScope(
+                  density: DashboardDensity.mobile,
+                  scale: scale,
+                  child: spaced(
+                    _LiftedCard(
+                      animation: animation,
+                      child: AbsorbPointer(
+                        child: RepaintBoundary(
+                          key: widget.cardKeyOf(cards[index]),
+                          child: cards[index].card,
+                        ),
                       ),
                     ),
                   ),
@@ -423,11 +430,24 @@ class _EditableCard extends StatelessWidget {
     final card = AbsorbPointer(
       child: RepaintBoundary(key: cardKey, child: item.card),
     );
+    final status = item == DashboardWidget.currentOutbound
+        ? StatusCardScope.of(context)
+        : null;
     final onRemove = this.onRemove;
     final content = Stack(
       fit: StackFit.passthrough,
       children: [
         ReorderDragStartListener(index: index, child: card),
+        if (status != null)
+          PositionedDirectional(
+            top: 0,
+            end: 0,
+            child: IconButton(
+              tooltip: statusCardSettingsTitle(context),
+              icon: const GlyphIcon(AppGlyphs.sliders),
+              onPressed: () => showStatusSettingsSheet(context, status),
+            ),
+          ),
         if (onRemove != null)
           PositionedDirectional(
             top: 0,

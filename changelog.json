@@ -2,6 +2,131 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "0.9.11",
+      "tag": "v0.9.11",
+      "date": "2026-12-14",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "8278f96",
+              "scope": "editor",
+              "text": "Distinguish desktop popups from touch selection on Android"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.9.10",
+      "tag": "v0.9.10",
+      "date": "2026-12-14",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "496af16",
+              "scope": "android",
+              "text": "Ship dual-core VPN management and guard engine re-entry"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "e98de4d",
+              "scope": "ci",
+              "text": "Use the release creation response instead of relisting a new draft"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.9.9",
+      "tag": "v0.9.9",
+      "date": "2026-12-14",
+      "prerelease": false,
+      "groups": []
+    },
+    {
+      "version": "0.9.8",
+      "tag": "v0.9.8",
+      "date": "2026-12-13",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "acd5513",
+              "scope": "core",
+              "text": "Index provider snapshots, coalesce refreshes and upgrade Prism for v0.9.8"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.9.7",
+      "tag": "v0.9.7",
+      "date": "2026-12-13",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "a40f1ab",
+              "scope": "ci",
+              "text": "Use verified Windows SDK extraction and restore Rust checks for v0.9.7"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.9.6",
+      "tag": "v0.9.6",
+      "date": "2026-12-13",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "113f596",
+              "scope": "core",
+              "text": "Unify route-scoped probes and verified handoffs for v0.9.6"
+            },
+            {
+              "id": "263a382",
+              "text": "Connect from one subscription link and simplify core switching"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "82dadc9",
+              "scope": "windows",
+              "text": "Preserve live connections across hotspot lease changes"
+            },
+            {
+              "id": "afc1b02",
+              "text": "Make FlClash probes and core handoffs path-safe"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.9.5",
       "tag": "v0.9.5",
       "date": "2026-11-26",
@@ -120,6 +245,386 @@
               "id": "afe7136",
               "scope": "update",
               "text": "When an update has no file to download, the app opens the release page to download it by hand"
+            },
+            {
+              "id": "2c28966",
+              "scope": "windows",
+              "text": "Launch Codex through FlClash from Tools"
+            },
+            {
+              "id": "2f974ff",
+              "scope": "stability",
+              "text": "Conservative network recovery, AdGuard DNS diagnostics and offline Windows update rollback"
+            },
+            {
+              "id": "882c864",
+              "scope": "core",
+              "text": "Report failed and closed connections"
+            },
+            {
+              "id": "ec9f14d",
+              "scope": "requests",
+              "text": "Add DNS query feed and details"
+            },
+            {
+              "id": "4d6d9d7",
+              "scope": "logs",
+              "text": "Add log-level selector from Logs page"
+            },
+            {
+              "id": "b7d278b",
+              "scope": "settings",
+              "text": "Move automatic update check to About"
+            },
+            {
+              "id": "58695bf",
+              "scope": "diagnostics",
+              "text": "Show the IP seen by service checks (#193)"
+            },
+            {
+              "id": "5fdec5a",
+              "scope": "dashboard",
+              "text": "Show live sing-box topology in the dashboard (#167)"
+            },
+            {
+              "id": "baa8a85",
+              "scope": "dashboard",
+              "text": "Display topology inline on Windows and add an optional Android card (#160)"
+            },
+            {
+              "id": "8c0288b",
+              "scope": "recovery",
+              "text": "Prioritize verified node reliability while retaining exploration (#157)"
+            },
+            {
+              "id": "2c56eba",
+              "scope": "ui",
+              "text": "Native live connection route topology (#156)"
+            },
+            {
+              "id": "621c69b",
+              "scope": "karing",
+              "text": "Integrate karing modules and screens into FlClash"
+            },
+            {
+              "id": "dce0825",
+              "scope": "windows",
+              "text": "Add read-only selected-node HTTPS route check (#135)"
+            },
+            {
+              "id": "7047ef9",
+              "scope": "windows",
+              "text": "Add on-demand Mihomo selected-node DNS diagnostics (#134)"
+            },
+            {
+              "id": "9e74ffe",
+              "scope": "windows",
+              "text": "Distinguish cached Mihomo DNS evidence from Windows DNS checks (#133)"
+            },
+            {
+              "id": "d4d715c",
+              "scope": "windows",
+              "text": "Detect missing TUN Fake-IP route coverage in network diagnostics (#130)"
+            },
+            {
+              "id": "8b46197",
+              "scope": "windows",
+              "text": "Opt-in Mihomo system DNS following AdGuard settings (#124)"
+            },
+            {
+              "id": "0c32305",
+              "scope": "windows",
+              "text": "One-click read-only proxy, DNS and route diagnostics (#123)"
+            },
+            {
+              "id": "34707a0",
+              "scope": "desktop",
+              "text": "One-click safe native core auto detection and launch (#120)"
+            },
+            {
+              "id": "87e49c3",
+              "scope": "core",
+              "text": "Automatically retry verified desktop HTTP core before Mihomo fallback (#119)"
+            },
+            {
+              "id": "31de20e",
+              "scope": "windows",
+              "text": "Show active core status in desktop dashboard (#118)"
+            },
+            {
+              "id": "fe0d069",
+              "scope": "dns",
+              "text": "Karing-style direct ECS and role-based DNS groups (#108)"
+            },
+            {
+              "id": "b5681af",
+              "scope": "android",
+              "text": "Smarter read-only core status on Home (#107)"
+            },
+            {
+              "id": "d85882c",
+              "scope": "perf",
+              "text": "Comparable Windows/Android download and upload measurements (#111)"
+            },
+            {
+              "id": "8bc33a2",
+              "scope": "diagnostics",
+              "text": "Add routed X reachability check (#105)"
+            },
+            {
+              "id": "43487af",
+              "scope": "diagnostics",
+              "text": "Observe actual Windows peer routes during network failures"
+            },
+            {
+              "id": "07a6369",
+              "scope": "speed",
+              "text": "Retest finalists with bounded sustained download samples"
+            },
+            {
+              "id": "1320e75",
+              "scope": "core",
+              "text": "Import current effective profile and selected nodes"
+            },
+            {
+              "id": "8071d4e",
+              "scope": "core",
+              "text": "Import current effective profile and selected nodes"
+            },
+            {
+              "id": "a564fbd",
+              "scope": "core",
+              "text": "Accept effective YAML and selected group state"
+            },
+            {
+              "id": "5905f7c",
+              "scope": "desktop",
+              "text": "Import Clash candidate and prepare sing-box before handoff"
+            },
+            {
+              "id": "7de666b",
+              "scope": "android",
+              "text": "Import compatible Clash YAML and validate native TUN candidate"
+            },
+            {
+              "id": "31e979d",
+              "scope": "core",
+              "text": "Generate native candidate from local Clash YAML"
+            },
+            {
+              "id": "1ba3035",
+              "scope": "core",
+              "text": "Assemble native candidate with explicit DNS and platform inbounds"
+            },
+            {
+              "id": "2c365be",
+              "scope": "core",
+              "text": "Map explicit UDP and DoH resolver with bootstrap"
+            },
+            {
+              "id": "92469d9",
+              "scope": "core",
+              "text": "Assemble static Clash routing graph with group dependency validation"
+            },
+            {
+              "id": "af9a440",
+              "scope": "core",
+              "text": "Preserve static selectors and ordered domain routes"
+            },
+            {
+              "id": "5ba83d2",
+              "scope": "core",
+              "text": "Convert basic Trojan Hysteria2 and AnyTLS outbounds"
+            },
+            {
+              "id": "c993e44",
+              "scope": "core",
+              "text": "Add loss-aware Clash outbound conversion"
+            },
+            {
+              "id": "ef205d7",
+              "scope": "android",
+              "text": "Simplify core management and remove duplicate settings entries"
+            },
+            {
+              "id": "6679a97",
+              "scope": "core",
+              "text": "Prepare desktop native executable on demand and collapse advanced settings"
+            },
+            {
+              "id": "3855c11",
+              "scope": "android",
+              "text": "Schedule opt-in foreground native quality selection"
+            },
+            {
+              "id": "1783e92",
+              "scope": "android",
+              "text": "Apply measured native node winner with fresh comparison"
+            },
+            {
+              "id": "109be47",
+              "scope": "sing-box",
+              "text": "Opt-in failure-triggered native URLTest recovery"
+            },
+            {
+              "id": "c0c47b8",
+              "scope": "android",
+              "text": "Route native VPN ownership to sing-box home and pause Mihomo UI work"
+            },
+            {
+              "id": "1674f06",
+              "scope": "android",
+              "text": "Restore Mihomo after retirement and expose explicit switch-back"
+            },
+            {
+              "id": "19e880f",
+              "scope": "android",
+              "text": "Retire isolated Mihomo during sing-box handoff and gate Core requests"
+            },
+            {
+              "id": "7077247",
+              "scope": "android",
+              "text": "Opt-in production Mihomo Core and VPN shared process migration"
+            },
+            {
+              "id": "f701631",
+              "scope": "android",
+              "text": "Async Mihomo JNI RPC, private quickSetup and event callbacks"
+            },
+            {
+              "id": "a19c7dd",
+              "scope": "android",
+              "text": "Generate opt-in native URLTest recovery groups in profile copy"
+            },
+            {
+              "id": "82fdf45",
+              "scope": "android",
+              "text": "Recover native network in place and reject stale node recommendations"
+            },
+            {
+              "id": "9521c24",
+              "scope": "android",
+              "text": "Sequential top-three outbound quality comparison and cancellation"
+            },
+            {
+              "id": "c85d7f7",
+              "scope": "android",
+              "text": "Display real speed measurements and recommend measured outbounds"
+            },
+            {
+              "id": "d7cb9ae",
+              "scope": "android",
+              "text": "Native per-outbound network quality measurement and cancellation"
+            },
+            {
+              "id": "6788483",
+              "scope": "android",
+              "text": "Native sing-box node and traffic dashboard"
+            },
+            {
+              "id": "c8a3ba0",
+              "scope": "android",
+              "text": "Expose real sing-box telemetry and outbound commands via Binder"
+            },
+            {
+              "id": "5a7df3a",
+              "scope": "android",
+              "text": "Integrate sing-box core UI and rollback with merged native service"
+            },
+            {
+              "id": "8b10a72",
+              "scope": "android",
+              "text": "Isolated sing-box platform and consented VPN diagnostic (#53)"
+            },
+            {
+              "id": "cf94b6f",
+              "scope": "network",
+              "text": "Surface recovery diagnostics in dashboard"
+            },
+            {
+              "id": "c3b94ee",
+              "scope": "network",
+              "text": "Verify recovery and diagnose DNS versus route failures"
+            },
+            {
+              "id": "6900bb0",
+              "scope": "speed",
+              "text": "Monitor node health and require repeated failures before failover"
+            },
+            {
+              "id": "47e3611",
+              "scope": "proxies",
+              "text": "Opt in to bounded automatic speed selection on reconnect"
+            },
+            {
+              "id": "751571f",
+              "scope": "core",
+              "text": "Add verified native Hysteria 2 desktop engine (#21)"
+            },
+            {
+              "id": "90d989e",
+              "scope": "proxies",
+              "text": "Sort by measured download throughput after each test batch"
+            },
+            {
+              "id": "8113588",
+              "scope": "speed",
+              "text": "Show group test progress and prevent duplicate requests"
+            },
+            {
+              "id": "d7f7e4d",
+              "scope": "proxies",
+              "text": "Display download speed alongside latency during node tests"
+            },
+            {
+              "id": "49369da",
+              "scope": "speed",
+              "text": "Actual download throughput testing and stable fastest-node selection (#9)"
+            },
+            {
+              "id": "4332ad1",
+              "scope": "core",
+              "text": "Support sing-box native auto-route TUN in safe core handoff (#19)"
+            },
+            {
+              "id": "8920b83",
+              "scope": "core",
+              "text": "Install official sing-box and Xray on Linux/macOS (#18)"
+            },
+            {
+              "id": "0fe535d",
+              "scope": "core",
+              "text": "Verified Windows sing-box / Xray auto-install and version selection (#17)"
+            },
+            {
+              "id": "a55d425",
+              "scope": "core",
+              "text": "Native sing-box/Xray HTTP system proxy takeover with recovery (#16)"
+            },
+            {
+              "id": "a89c975",
+              "scope": "core",
+              "text": "Safe Mihomo ↔ native core handoff and crash recovery (#15)"
+            },
+            {
+              "id": "a563715",
+              "scope": "core",
+              "text": "Desktop native core control panel and exit cleanup (#13)"
+            },
+            {
+              "id": "33d8bc6",
+              "scope": "core",
+              "text": "Native sing-box and Xray CLI runtime foundation (#12)"
+            },
+            {
+              "id": "8a22638",
+              "scope": "share",
+              "text": "Preserve XHTTP advanced options in share links (#10)"
+            },
+            {
+              "id": "f0eac04",
+              "scope": "reality",
+              "text": "Expose X25519-MLKEM768 compatibility switch (#8)"
             }
           ]
         },
@@ -266,6 +771,912 @@
               "id": "ce13953",
               "scope": "ui",
               "text": "Pages open and close again after the display sleeps or changes"
+            },
+            {
+              "id": "deb9a3f",
+              "scope": "integration",
+              "text": "Restore Android compilation, render Windows network evidence in the correct fields, and cover the Requests topology menu."
+            },
+            {
+              "id": "161a8e9",
+              "scope": "windows",
+              "text": "Bound recovery and protect Core handoff"
+            },
+            {
+              "id": "d2fae1b",
+              "scope": "windows",
+              "text": "Verify recovery through the mixed proxy listener"
+            },
+            {
+              "id": "ffcfe99",
+              "scope": "windows",
+              "text": "Launch the proxy integration without elevation"
+            },
+            {
+              "id": "81d8195",
+              "scope": "ci",
+              "text": "Match preview localization formatter output"
+            },
+            {
+              "id": "7894dfd",
+              "scope": "core",
+              "text": "Isolate manual delay probes from health checks"
+            },
+            {
+              "id": "2b87e97",
+              "scope": "probes",
+              "text": "Bound dashboard and batch delay retries"
+            },
+            {
+              "id": "5320874",
+              "scope": "windows",
+              "text": "Preserve active proxy connections across transient Windows network events"
+            },
+            {
+              "id": "be06817",
+              "scope": "navigation",
+              "text": "Honor system reduced motion (#211)"
+            },
+            {
+              "id": "f121002",
+              "scope": "rules",
+              "text": "Use canonical rule names in display and search (#210)"
+            },
+            {
+              "id": "ec4d821",
+              "scope": "update",
+              "text": "Verify preview release candidates and fallback (#207)"
+            },
+            {
+              "id": "e8d31e3",
+              "scope": "release",
+              "text": "Align preview Flutter toolchain"
+            },
+            {
+              "id": "cbd769a",
+              "scope": "selection",
+              "text": "Reveal selected item after late loading"
+            },
+            {
+              "id": "3e56259",
+              "scope": "setup",
+              "text": "Join startup status restoration with concurrent run requests (#195)"
+            },
+            {
+              "id": "2a1394e",
+              "scope": "probes",
+              "text": "Recheck watched service failures with route-aware backoff (#191)"
+            },
+            {
+              "id": "72afee2",
+              "scope": "core",
+              "text": "Count Hong Kong and Macau as Gemini regions (#192)"
+            },
+            {
+              "id": "b433854",
+              "scope": "config",
+              "text": "Publish merged snapshot only after full core validation (#172)"
+            },
+            {
+              "id": "b508d37",
+              "scope": "setup",
+              "text": "Authorize TUN before restarting the core (#184)"
+            },
+            {
+              "id": "344d75c",
+              "scope": "config",
+              "text": "Narrow default private bypass and migrate former DNS defaults (#185)"
+            },
+            {
+              "id": "532a9d4",
+              "scope": "desktop",
+              "text": "Honor restarts issued during launch and retry timed-out IPC binds (#183)"
+            },
+            {
+              "id": "8b5853a",
+              "scope": "core",
+              "text": "Serialize Android lifecycle and classify unanswered transport calls (#182)"
+            },
+            {
+              "id": "cb97fa7",
+              "scope": "update",
+              "text": "Finish failed download cleanup before allowing retry (#173)"
+            },
+            {
+              "id": "972e7c7",
+              "scope": "logs",
+              "text": "Redact credentials before storage and export (#168)"
+            },
+            {
+              "id": "46d5ebf",
+              "scope": "files",
+              "text": "Make safeDelete idempotent under concurrency (#170)"
+            },
+            {
+              "id": "e8cba6b",
+              "scope": "profiles",
+              "text": "Block stale subscription downloads from overwriting edited profiles (#151)"
+            },
+            {
+              "id": "5b155f8",
+              "scope": "update",
+              "text": "Identify metadata, checksum and package failures (#166)"
+            },
+            {
+              "id": "24721f1",
+              "scope": "core",
+              "text": "Accessible engine switching and accurate unified latency fallback (#162)"
+            },
+            {
+              "id": "290574e",
+              "scope": "dashboard",
+              "text": "Isolate topology snapshots across desktop core handoff (#163)"
+            },
+            {
+              "id": "b411d2b",
+              "scope": "update",
+              "text": "Unify strict release metadata transport (#165)"
+            },
+            {
+              "id": "781e34a",
+              "scope": "dashboard",
+              "text": "Retain Android topology after rotation or resizing (#164)"
+            },
+            {
+              "id": "b50b4e4",
+              "scope": "ci",
+              "text": "Scope PR checks against the current target branch (#159)"
+            },
+            {
+              "id": "eaf6dc3",
+              "scope": "delay",
+              "text": "Confirm mixed-result node failures with low-concurrency retries (#154)"
+            },
+            {
+              "id": "c9daa02",
+              "scope": "compat",
+              "text": "Preserve explicit VLESS WebSocket early data during sing-box conversion (#155)"
+            },
+            {
+              "id": "6ffc56b",
+              "scope": "diagnostics",
+              "text": "Reject non-contiguous Windows route masks (#150)"
+            },
+            {
+              "id": "007eade",
+              "scope": "windows",
+              "text": "Reject credential-bearing diagnostic probe URLs (#149)"
+            },
+            {
+              "id": "15cccbd",
+              "scope": "tun",
+              "text": "Avoid duplicate private route exclusions and test precedence (#148)"
+            },
+            {
+              "id": "7673dfa",
+              "scope": "windows",
+              "text": "Detect Fake-IP across mixed system DNS answers (#147)"
+            },
+            {
+              "id": "f86da32",
+              "scope": "ci",
+              "text": "Run desktop matrix for process lifecycle changes (#146)"
+            },
+            {
+              "id": "a1d9a0d",
+              "scope": "windows",
+              "text": "Keep desktop core status visible with enlarged text (#141)"
+            },
+            {
+              "id": "573fd9a",
+              "scope": "ci",
+              "text": "Restore Karing Android and Linux build compatibility"
+            },
+            {
+              "id": "e022749",
+              "scope": "windows",
+              "text": "Catch partial Fake-IP TUN route loss with two read-only probes (#132)"
+            },
+            {
+              "id": "889e8d1",
+              "scope": "mihomo",
+              "text": "Keep MMDB discovery from breaking GEOIP.dat rules (#129)"
+            },
+            {
+              "id": "c4ce8cb",
+              "scope": "windows",
+              "text": "Prevent AdGuard DNS bootstrap loops that break all proxy nodes (#127)"
+            },
+            {
+              "id": "5dd26a0",
+              "scope": "windows",
+              "text": "Recover failed AdGuard DNS switches and verify with fresh DNS query (#126)"
+            },
+            {
+              "id": "fa193b3",
+              "scope": "windows",
+              "text": "Prevent AdGuard DNS from re-entering Mihomo TUN (#125)"
+            },
+            {
+              "id": "2532ff5",
+              "scope": "windows",
+              "text": "Show truthful native core status after handoff (#122)"
+            },
+            {
+              "id": "abd4bbf",
+              "scope": "core",
+              "text": "Force-stop an unresponsive native child before handoff (#121)"
+            },
+            {
+              "id": "bfe8c7d",
+              "scope": "mihomo",
+              "text": "Correct pinned Windows NCSI Fake-IP defaults at build (#117)"
+            },
+            {
+              "id": "5c250a9",
+              "scope": "dns",
+              "text": "Correct Windows NCSI Fake-IP default domains (#116)"
+            },
+            {
+              "id": "a0a6f0d",
+              "text": "Hand Android updates to the regular APK installer (#104)"
+            },
+            {
+              "id": "b43b0b9",
+              "scope": "compat",
+              "text": "VLESS WebSocket parity and explicit Hysteria2 blockers (#106)"
+            },
+            {
+              "id": "dccdfc0",
+              "scope": "autoselect",
+              "text": "Discard stale speed rankings after network handover (#109)"
+            },
+            {
+              "id": "f05c89b",
+              "text": "Release UDP buffers during concurrent session teardown (#103)"
+            },
+            {
+              "id": "9cb7e5a",
+              "text": "Retry all-red node delay batches (#101)"
+            },
+            {
+              "id": "8c0a6c5",
+              "text": "Finish DNS resets before VPN transitions (#100)"
+            },
+            {
+              "id": "3102fa9",
+              "text": "Android VPN-only DNS and long session diagnostics (#95)"
+            },
+            {
+              "id": "26f882d",
+              "text": "Resolve subscription rule set dependencies (#98)"
+            },
+            {
+              "id": "70eee3e",
+              "text": "Protect Android outbound sockets (#99)"
+            },
+            {
+              "id": "c8b72b7",
+              "text": "Prevent Android DNS recovery races (#97)"
+            },
+            {
+              "id": "575b044",
+              "text": "Recover preview update checks from GitHub API 403 (#93)"
+            },
+            {
+              "id": "d954ff1",
+              "text": "Recover transient dashboard outbound IP lookup (#92)"
+            },
+            {
+              "id": "e8ecaff",
+              "scope": "ci",
+              "text": "Wait for exact main checks and accelerate desktop builds"
+            },
+            {
+              "id": "4f025fe",
+              "scope": "android",
+              "text": "Discard superseded queued network recovery"
+            },
+            {
+              "id": "ee4db59",
+              "scope": "android",
+              "text": "Preserve active transfers on DNS-only network changes"
+            },
+            {
+              "id": "7a8558f",
+              "scope": "android",
+              "text": "Track physical MTU changes in native sing-box network epoch"
+            },
+            {
+              "id": "4bfdd7a",
+              "scope": "windows",
+              "text": "Keep listener health checks active during DNS cooldown"
+            },
+            {
+              "id": "2f1e998",
+              "scope": "windows",
+              "text": "Finish adapter repair atomically after teardown"
+            },
+            {
+              "id": "a330f18",
+              "scope": "windows",
+              "text": "Recover a vanished TUN adapter using OS observations"
+            },
+            {
+              "id": "1445cd0",
+              "scope": "windows",
+              "text": "Retry failed TUN listener creation using applied state"
+            },
+            {
+              "id": "a251c29",
+              "scope": "windows",
+              "text": "Repair confirmed missing mixed listener without restarting core"
+            },
+            {
+              "id": "ca8051b",
+              "scope": "speed",
+              "text": "Retry incomplete automatic throughput comparisons"
+            },
+            {
+              "id": "843fcef",
+              "scope": "android",
+              "text": "Use consistent link snapshot for network handover"
+            },
+            {
+              "id": "f50501a",
+              "scope": "windows",
+              "text": "Keep IPC watchdog active during DNS cooldown"
+            },
+            {
+              "id": "63bc09f",
+              "scope": "windows",
+              "text": "Recover confirmed local core IPC stalls"
+            },
+            {
+              "id": "4a24381",
+              "scope": "ci",
+              "text": "Resolve Dart analyzer regression"
+            },
+            {
+              "id": "27a40e9",
+              "scope": "ci",
+              "text": "Resolve Dart analyzer regression"
+            },
+            {
+              "id": "2f790b2",
+              "scope": "network",
+              "text": "Sample slow downloads and refresh stalled Windows resolver"
+            },
+            {
+              "id": "833942f",
+              "scope": "proxy",
+              "text": "Copy verified native HTTP endpoint after core handoff"
+            },
+            {
+              "id": "5d5f7c0",
+              "scope": "ci",
+              "text": "Unblock dual-platform preview when macOS job is cancelled"
+            },
+            {
+              "id": "3de5b81",
+              "scope": "native",
+              "text": "Tolerate malformed process diagnostics"
+            },
+            {
+              "id": "63b1077",
+              "scope": "network",
+              "text": "Refresh resolver path before wake verification"
+            },
+            {
+              "id": "b57dbd2",
+              "scope": "dns",
+              "text": "Account for implicit encrypted upstream"
+            },
+            {
+              "id": "4026b0e",
+              "scope": "dns",
+              "text": "Preserve implicit Mihomo Fake-IP exclusions"
+            },
+            {
+              "id": "0c0f1e5",
+              "scope": "speed",
+              "text": "Isolate recovery exploration and invalidate old auto sessions"
+            },
+            {
+              "id": "e637156",
+              "scope": "speed",
+              "text": "Rotate explored nodes and separate failover budget"
+            },
+            {
+              "id": "5d3b8a2",
+              "scope": "speed",
+              "text": "Discard completed downloads from stale network paths"
+            },
+            {
+              "id": "f29ac10",
+              "scope": "speed",
+              "text": "Allow candidate probe to update unfixed URL-test health"
+            },
+            {
+              "id": "de1e814",
+              "scope": "speed",
+              "text": "Reject stale selection after newer route or manual choice"
+            },
+            {
+              "id": "4ad24d9",
+              "scope": "android",
+              "text": "Invalidate suspended DNS before replacement is ready"
+            },
+            {
+              "id": "5c3e64e",
+              "scope": "android",
+              "text": "Recover Mihomo on same-network path changes"
+            },
+            {
+              "id": "dbab74f",
+              "scope": "proxy",
+              "text": "Abort native handoff on failed Mihomo proxy release"
+            },
+            {
+              "id": "56d2a1a",
+              "scope": "proxy",
+              "text": "Keep cleanup accessible and confirm Windows restoration"
+            },
+            {
+              "id": "77e64f9",
+              "scope": "proxy",
+              "text": "Retain ownership until native release succeeds"
+            },
+            {
+              "id": "35859ec",
+              "scope": "windows",
+              "text": "Require confirmed system proxy readback"
+            },
+            {
+              "id": "048bd54",
+              "scope": "core",
+              "text": "Identify unsupported DNS settings without exposing resolver URLs"
+            },
+            {
+              "id": "02203aa",
+              "scope": "core",
+              "text": "Distinguish inert generated fields from unsupported active settings"
+            },
+            {
+              "id": "2d10187",
+              "scope": "network",
+              "text": "Serialize passive DNS reset with outbound recovery"
+            },
+            {
+              "id": "9beaf27",
+              "scope": "dns",
+              "text": "Normalize absolute resolver hostnames for Fake-IP exceptions"
+            },
+            {
+              "id": "8a474d0",
+              "scope": "proxy",
+              "text": "Rollback partial Mihomo system proxy activation"
+            },
+            {
+              "id": "e83d9c6",
+              "scope": "proxy",
+              "text": "Rollback partial Mihomo system proxy activation"
+            },
+            {
+              "id": "0bea4a7",
+              "scope": "proxy",
+              "text": "Release native ownership on activation exception"
+            },
+            {
+              "id": "998629f",
+              "scope": "proxy",
+              "text": "Release native ownership on activation exception"
+            },
+            {
+              "id": "45c9cef",
+              "scope": "auto",
+              "text": "Recheck DNS at the normal health monitoring cadence"
+            },
+            {
+              "id": "03fbc5a",
+              "scope": "auto",
+              "text": "Recheck DNS at the normal health monitoring cadence"
+            },
+            {
+              "id": "ffee508",
+              "scope": "core",
+              "text": "Invalidate speed selection on network change"
+            },
+            {
+              "id": "8582c2b",
+              "scope": "core",
+              "text": "Invalidate speed selection on network change"
+            },
+            {
+              "id": "2a3a783",
+              "scope": "core",
+              "text": "Invalidate speed selection on network change"
+            },
+            {
+              "id": "78ba6df",
+              "scope": "network",
+              "text": "Cancel stale measurements on path change"
+            },
+            {
+              "id": "9fd7993",
+              "scope": "network",
+              "text": "Cancel stale measurements on path change"
+            },
+            {
+              "id": "3f0377f",
+              "text": "Require confirmed network failures (test/core/desktop/network_recovery_test.dart)"
+            },
+            {
+              "id": "6a2fbff",
+              "text": "Require confirmed network failures (lib/core/desktop/network_recovery.dart)"
+            },
+            {
+              "id": "38e7594",
+              "text": "Require confirmed network failures (core/network_health_test.go)"
+            },
+            {
+              "id": "49f0ae9",
+              "text": "Require confirmed network failures (core/network_health.go)"
+            },
+            {
+              "id": "063142f",
+              "scope": "ci",
+              "text": "Verify exact default debug AAR after dual-core release build"
+            },
+            {
+              "id": "504443a",
+              "scope": "android",
+              "text": "Clear generated sing-box runtime when optional packaging is disabled"
+            },
+            {
+              "id": "86b9d82",
+              "text": "Document process-wide native status and use explicit recovery config type"
+            },
+            {
+              "id": "b3d35aa",
+              "scope": "android",
+              "text": "Remove unused native dashboard import"
+            },
+            {
+              "id": "51c945d",
+              "scope": "windows",
+              "text": "Verify wake and same-transport reconnect before resetting connections"
+            },
+            {
+              "id": "bbc63f9",
+              "scope": "android",
+              "text": "Recover confirmed sing-box crashes using the current run intent"
+            },
+            {
+              "id": "ae74d47",
+              "scope": "android",
+              "text": "Pause native quality selection until underlying network recovers"
+            },
+            {
+              "id": "faea058",
+              "scope": "android",
+              "text": "Preserve manual selection during scheduled quality checks"
+            },
+            {
+              "id": "8bf339a",
+              "scope": "android",
+              "text": "Explore more native nodes and prioritize measured throughput"
+            },
+            {
+              "id": "fbdef6d",
+              "scope": "mihomo",
+              "text": "Respect pinned module Go 1.20 language level"
+            },
+            {
+              "id": "5c5e4eb",
+              "scope": "ci",
+              "text": "Remove duplicated source-build workflow tail"
+            },
+            {
+              "id": "d724015",
+              "scope": "mihomo",
+              "text": "Serialize failure health checks and observe TCP UDP success"
+            },
+            {
+              "id": "b7b1cce",
+              "scope": "mihomo",
+              "text": "Avoid duplicate asynchronous DNS resets on network handover"
+            },
+            {
+              "id": "5d256d0",
+              "scope": "dns",
+              "text": "Preserve real resolver bootstrap addresses in Fake-IP blacklist profiles"
+            },
+            {
+              "id": "8b6e15c",
+              "scope": "ci",
+              "text": "Restore quoted route regression test command"
+            },
+            {
+              "id": "dac54f7",
+              "scope": "android",
+              "text": "Invalidate DNS path on private DNS and suspended network changes"
+            },
+            {
+              "id": "a5bf3ef",
+              "scope": "android",
+              "text": "Handle absent active binding in always-on preflight"
+            },
+            {
+              "id": "265c2bc",
+              "scope": "sing-box",
+              "text": "Observe failures on actual routed TUN connection chain"
+            },
+            {
+              "id": "511152b",
+              "scope": "android",
+              "text": "Check actual always-on VPN owner before native handoff"
+            },
+            {
+              "id": "8d948ff",
+              "scope": "android",
+              "text": "Restore system VPN independently of Flutter and quick settings"
+            },
+            {
+              "id": "3edd596",
+              "scope": "android",
+              "text": "Restore stopped-state profile and refresh native status on resume"
+            },
+            {
+              "id": "5d8f530",
+              "scope": "android",
+              "text": "Keep status reads responsive during Mihomo retirement"
+            },
+            {
+              "id": "a87826f",
+              "scope": "android",
+              "text": "Guard Mihomo handoff and restore latest profile on explicit switch"
+            },
+            {
+              "id": "e2ae6ca",
+              "scope": "android",
+              "text": "Preserve latest notification intent during Mihomo lifecycle handoff"
+            },
+            {
+              "id": "019365e",
+              "scope": "android",
+              "text": "Release Mihomo command slot before asynchronous response"
+            },
+            {
+              "id": "e37b1ab",
+              "scope": "android",
+              "text": "Resolve Prism text import and pin native assets NDK in CI"
+            },
+            {
+              "id": "0bd44a1",
+              "scope": "android",
+              "text": "Arm retirement watchdog before failed start cleanup and enable PR CI"
+            },
+            {
+              "id": "cab0057",
+              "scope": "android",
+              "text": "Bind native ownership to controller death and prevent stale rebind"
+            },
+            {
+              "id": "0a668d5",
+              "scope": "android",
+              "text": "Retire isolated native process and start the exact validated profile"
+            },
+            {
+              "id": "888f996",
+              "scope": "android",
+              "text": "Reject telemetry spanning handover and tolerate disappearing interfaces"
+            },
+            {
+              "id": "2155844",
+              "scope": "android",
+              "text": "Isolate network monitor generations and invalidate cross-network speed samples"
+            },
+            {
+              "id": "e7b948e",
+              "scope": "android",
+              "text": "Invalidate stale DNS and recover native VPN on network handover"
+            },
+            {
+              "id": "58a65fa",
+              "text": "Expose Android core management and clarify desktop core mode (#48)"
+            },
+            {
+              "id": "57d1b53",
+              "text": "Export valid proxy environment for Codex and terminal clients"
+            },
+            {
+              "id": "b7b9539",
+              "text": "Keep node picker latency tests lightweight"
+            },
+            {
+              "id": "7b59479",
+              "text": "Synchronize visible proxy cards with actual core route"
+            },
+            {
+              "id": "ccbf9e2",
+              "text": "Apply connection policy after explicit speed selection"
+            },
+            {
+              "id": "1c6e5c6",
+              "text": "Distinguish explicit fastest selection from automatic hysteresis"
+            },
+            {
+              "id": "58e2c8d",
+              "text": "Exclude subscription metadata from automatic routing and expose download testing"
+            },
+            {
+              "id": "e4b41c0",
+              "scope": "ci",
+              "text": "Preserve reserved version code for single ARM64 release"
+            },
+            {
+              "id": "f82d9b6",
+              "scope": "ci",
+              "text": "Accept current APK signer output and parallelize preview builds"
+            },
+            {
+              "id": "2f58c3c",
+              "text": "Initialize profile test paths and await discarded provider cleanup"
+            },
+            {
+              "id": "5fad751",
+              "scope": "core",
+              "text": "Close tracked sessions when stopping listeners"
+            },
+            {
+              "id": "8da8117",
+              "text": "Copy live ring contents rather than a cached generation snapshot"
+            },
+            {
+              "id": "7a45276",
+              "scope": "ui",
+              "text": "Remove unused state import after channel ribbon removal"
+            },
+            {
+              "id": "f2ea84d",
+              "scope": "ui",
+              "text": "Remove channel ribbons from all regular builds"
+            },
+            {
+              "id": "425881d",
+              "scope": "android",
+              "text": "Unify published package identity and release signing"
+            },
+            {
+              "id": "667468d",
+              "scope": "about",
+              "text": "Display full preview release tag"
+            },
+            {
+              "id": "b7259f8",
+              "scope": "dashboard",
+              "text": "Keep network diagnostics accessible at large text sizes"
+            },
+            {
+              "id": "6717727",
+              "scope": "integration",
+              "text": "Apply verified Dart formatter output and remove unused import"
+            },
+            {
+              "id": "9953b0b",
+              "scope": "integration",
+              "text": "Avoid selector serialization panic and handle IP health targets"
+            },
+            {
+              "id": "68da392",
+              "scope": "integration",
+              "text": "Address Dart formatting and defer failover on inconclusive health"
+            },
+            {
+              "id": "c9ea83a",
+              "scope": "speed",
+              "text": "Protect verified selection across route rebuilds and avoid unnecessary pins"
+            },
+            {
+              "id": "93428d4",
+              "scope": "network",
+              "text": "Integrate Windows wake handling and fix health panel compilation"
+            },
+            {
+              "id": "d076764",
+              "scope": "dns",
+              "text": "Normalize private DoH fake-ip exclusions and redact diagnostic URLs (#29)"
+            },
+            {
+              "id": "03e7362",
+              "scope": "network",
+              "text": "Order Android DNS handover and recover Windows outbounds"
+            },
+            {
+              "id": "31c0c35",
+              "scope": "network",
+              "text": "Preserve active configuration on Android handover"
+            },
+            {
+              "id": "17675e7",
+              "scope": "speed",
+              "text": "Verify group health and actual core selection before switching"
+            },
+            {
+              "id": "e989913",
+              "scope": "speed",
+              "text": "Recover failed nodes without relying on download endpoint"
+            },
+            {
+              "id": "d04dcc5",
+              "scope": "windows",
+              "text": "Restore previous system proxy without overwriting other owners (#27)"
+            },
+            {
+              "id": "ae4bbaa",
+              "scope": "android",
+              "text": "Prefer validated networks and reset sockets after offline recovery (#25)"
+            },
+            {
+              "id": "7eca88b",
+              "scope": "speed",
+              "text": "Preserve search scope and cancel stale profile measurements"
+            },
+            {
+              "id": "06c2b24",
+              "scope": "android",
+              "text": "Preserve preview package and monotonic upgrade version (#24)"
+            },
+            {
+              "id": "50d68d3",
+              "scope": "speed",
+              "text": "Measure completed transfers and avoid unstable node switches"
+            },
+            {
+              "id": "fe1a243",
+              "scope": "update",
+              "text": "Keep fork preview releases and installer names on their own channel (#22)"
+            },
+            {
+              "id": "a5a11c5",
+              "scope": "core",
+              "text": "Avoid native system proxy takeover on occupied ports (#20)"
+            },
+            {
+              "id": "068f026",
+              "scope": "startup",
+              "text": "Remove mandatory first-launch disclaimer prompt (#7)"
+            },
+            {
+              "id": "db5b53a",
+              "scope": "network",
+              "text": "Recover physical reconnects even when VPN state toggles (#6)"
+            },
+            {
+              "id": "c602970",
+              "scope": "android",
+              "text": "Rebuild long-lived outbounds on cellular/Wi-Fi handover (#5)"
+            },
+            {
+              "id": "d21fd7b",
+              "scope": "core",
+              "text": "Drop stale upstream DNS sockets on network change (#3)"
+            },
+            {
+              "id": "0f3ee48",
+              "scope": "delay",
+              "text": "Ignore superseded test results for the same node (#4)"
+            },
+            {
+              "id": "7073419",
+              "scope": "network",
+              "text": "Apply IPv6 toggle to VPN, core and DNS (#2)"
+            },
+            {
+              "id": "496949c",
+              "scope": "core",
+              "text": "Bootstrap Windows TUN egress before auto-route (#1)"
             }
           ]
         },
@@ -311,6 +1722,115 @@
               "id": "49df9ea",
               "scope": "prism_ui",
               "text": "Swiping back on phones drops fewer frames"
+            },
+            {
+              "id": "342a5b8",
+              "scope": "android",
+              "text": "Pause memory pressure polling when MITM is disabled (#200)"
+            },
+            {
+              "id": "10107d1",
+              "scope": "proxies",
+              "text": "Keep the spring motion local to the proxy list (#190)"
+            },
+            {
+              "id": "dfa4dea",
+              "scope": "editor",
+              "text": "Defer list rows until the page begins opening (#188)"
+            },
+            {
+              "id": "42d2beb",
+              "scope": "mitm",
+              "text": "Defer certificate trust checks until the route settles (#189)"
+            },
+            {
+              "id": "5bffd0f",
+              "scope": "dashboard",
+              "text": "Mute mobile cards outside the viewport (#187)"
+            },
+            {
+              "id": "49e41f5",
+              "scope": "dashboard",
+              "text": "Avoid painting shadows hidden under opaque cards (#186)"
+            },
+            {
+              "id": "703e818",
+              "scope": "proxies",
+              "text": "Preserve card elements during group reordering (#181)"
+            },
+            {
+              "id": "4a42eb1",
+              "scope": "android",
+              "text": "Avoid redundant idle notification traffic reads (#180)"
+            },
+            {
+              "id": "3a85d2d",
+              "text": "Port upstream v0.9.5 Android and database hot-path improvements (#175)"
+            },
+            {
+              "id": "a567d9d",
+              "scope": "dashboard",
+              "text": "Coalesce connection and memory card updates on traffic beats (#179)"
+            },
+            {
+              "id": "8f04607",
+              "scope": "code_forge",
+              "text": "Large files open in the editor without a pause"
+            },
+            {
+              "id": "150c24d",
+              "scope": "db",
+              "text": "Move large table reads to worker isolates (#178)"
+            },
+            {
+              "id": "4b4b0d6",
+              "scope": "ui",
+              "text": "Build detail pages on demand (#177)"
+            },
+            {
+              "id": "e15acab",
+              "text": "Defer automatic throughput tests during active traffic (#102)"
+            },
+            {
+              "id": "93de997",
+              "scope": "android",
+              "text": "Foreground-only native status refresh and pause Mihomo speed jobs"
+            },
+            {
+              "id": "2cb81ae",
+              "scope": "android",
+              "text": "Inline small Mihomo RPCs and verify default process layout"
+            },
+            {
+              "id": "0e12d4a",
+              "scope": "core",
+              "text": "Coalesce load memory reclamation across handovers"
+            },
+            {
+              "id": "5558067",
+              "text": "Stream subscription downloads to disk before validation"
+            },
+            {
+              "id": "579d8f1",
+              "text": "Stream compressed subscription bodies into validation files"
+            },
+            {
+              "id": "6c791fb",
+              "scope": "core",
+              "text": "Release request traffic tracking memory after bursts"
+            },
+            {
+              "id": "011d822",
+              "text": "Use circular storage for bounded record histories"
+            },
+            {
+              "id": "86dc588",
+              "text": "Cancel mobile download probes and schedule speed tests lazily"
+            },
+            {
+              "id": "3cbffb8",
+              "scope": "android",
+              "text": "Reduce idle diagnostics and memory polling"
             }
           ]
         }

@@ -121,12 +121,15 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
   }
 
   void _tabControllerListener([int? index]) {
-    final group = _getGroup(index ?? _tabController?.index);
-    if (group == null) {
+    final controller = _tabController;
+    final group = _getGroup(index ?? controller?.index);
+    if (group == null || controller == null) {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) {
+      if (!mounted ||
+          !identical(_tabController, controller) ||
+          _getGroup(controller.index)?.name != group.name) {
         return;
       }
       ref
@@ -256,7 +259,7 @@ class ProxyGroupView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final proxies = group.all;
-    final uniqueNames = hasUniqueProxyNames(proxies);
+    final keys = proxyCardKeys(proxies);
     return Scrollbar(
       controller: controller,
       thumbVisibility: true,
@@ -274,13 +277,11 @@ class ProxyGroupView extends ConsumerWidget {
           ),
           itemCount: proxies.length,
           addAutomaticKeepAlives: false,
-          findChildIndexCallback: uniqueNames
-              ? proxyIndexFinder(proxies)
-              : null,
+          findChildIndexCallback: keys.findIndex,
           itemBuilder: (_, index) {
             final proxy = proxies[index];
             return MemoBuilder(
-              key: uniqueNames ? ValueKey(proxy.name) : null,
+              key: keys.keyAt(index),
               inputs: [proxy, group.name, group.type, group.testUrl, cardType],
               builder: (_) => ProxyCard(
                 testUrl: group.testUrl,

@@ -15,7 +15,9 @@ class ConditionFilterRow<T extends Object, S extends Enum>
     extends StatelessWidget {
   final ConditionFilterController<T, S> controller;
 
-  const ConditionFilterRow({super.key, required this.controller});
+  final Widget? Function(BuildContext context)? order;
+
+  const ConditionFilterRow({super.key, required this.controller, this.order});
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +33,16 @@ class ConditionFilterRow<T extends Object, S extends Enum>
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               spacing: 8,
               children: [
-                Flexible(child: _StatusMenuButton(controller: controller)),
+                Expanded(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _StatusMenuButton(controller: controller),
+                      ?order?.call(context),
+                    ],
+                  ),
+                ),
                 TonalButtonTheme(
                   size: TonalButtonSize.section,
                   child: AppBarActionButton(
@@ -56,6 +67,29 @@ class ConditionFilterRow<T extends Object, S extends Enum>
   }
 }
 
+Widget? connectionOrderButton(
+  BuildContext context,
+  ConnectionFilterController controller,
+) {
+  if (controller.orders.isEmpty) {
+    return null;
+  }
+  final appLocalizations = context.appLocalizations;
+  return _PickerButton(
+    label: controller.shownOrder.label(appLocalizations),
+    semanticsLabel: appLocalizations.sort,
+    menu: controller,
+    items: () => [
+      for (final order in controller.orders)
+        PopupMenuItem(
+          label: order.label(appLocalizations),
+          checked: order == controller.shownOrder,
+          onPressed: () => controller.order = order,
+        ),
+    ],
+  );
+}
+
 /// The status shown, with its count, opening a menu of the others.
 class _StatusMenuButton<T extends Object, S extends Enum>
     extends StatelessWidget {
@@ -67,28 +101,68 @@ class _StatusMenuButton<T extends Object, S extends Enum>
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller.counted,
+      builder: (context, _) => _PickerButton(
+        label: controller.labelOf(controller.status),
+        detail: _countOf(controller.status),
+        menu: Listenable.merge([controller, controller.counted]),
+        items: () => [
+          for (final status in controller.statuses)
+            PopupMenuItem(
+              label: controller.labelOf(status),
+              detail: _countOf(status),
+              checked: status == controller.status,
+              onPressed: () => controller.status = status,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A pill naming the choice, opening a menu of the choices.
+class _PickerButton extends StatelessWidget {
+  final String label;
+  final String? detail;
+  final String? semanticsLabel;
+
+  /// What the menu's items follow while it is open.
+  final Listenable menu;
+  final List<PopupMenuItem> Function() items;
+
+  const _PickerButton({
+    required this.label,
+    this.detail,
+    this.semanticsLabel,
+    required this.menu,
+    required this.items,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     final secondary = context.colorScheme.onSurfaceVariant;
-    final style = AppTextStyle.subheadline.of(context).toTabular;
+    final detail = this.detail;
     return PopupAnchor(
       placement: PopupPlacement.overAnchorStart,
       targetBuilder: (open) => SizedBox(
         height: TonalButtonSize.section.button,
-        child: Card(
-          shape: AppShape.full,
-          padding: const EdgeInsetsDirectional.only(
-            start: 14,
-            end: 10,
-          ).resolve(Directionality.of(context)),
-          onPressed: open,
-          child: ListenableBuilder(
-            listenable: controller.counted,
-            builder: (context, _) => Row(
+        child: Semantics(
+          label: semanticsLabel,
+          child: Card(
+            shape: AppShape.full,
+            padding: const EdgeInsetsDirectional.only(
+              start: 14,
+              end: 10,
+            ).resolve(Directionality.of(context)),
+            onPressed: open,
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               spacing: 6,
               children: [
                 Flexible(
                   child: Text(
-                    controller.labelOf(controller.status),
+                    label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyle.subheadline
@@ -96,11 +170,18 @@ class _StatusMenuButton<T extends Object, S extends Enum>
                         .copyWith(color: context.colorScheme.onSurface),
                   ),
                 ),
-                Text(
-                  _countOf(controller.status),
-                  maxLines: 1,
-                  style: style.copyWith(color: secondary),
-                ),
+                if (detail != null)
+                  Flexible(
+                    child: Text(
+                      detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyle.subheadline
+                          .of(context)
+                          .toTabular
+                          .copyWith(color: secondary),
+                    ),
+                  ),
                 GlyphIcon(AppGlyphs.picker, size: 16, color: secondary),
               ],
             ),
@@ -108,18 +189,8 @@ class _StatusMenuButton<T extends Object, S extends Enum>
         ),
       ),
       popupBuilder: (_) => ListenableBuilder(
-        listenable: Listenable.merge([controller, controller.counted]),
-        builder: (_, _) => PopupMenu(
-          items: [
-            for (final status in controller.statuses)
-              PopupMenuItem(
-                label: controller.labelOf(status),
-                detail: _countOf(status),
-                checked: status == controller.status,
-                onPressed: () => controller.status = status,
-              ),
-          ],
-        ),
+        listenable: menu,
+        builder: (_, _) => PopupMenu(items: items()),
       ),
     );
   }

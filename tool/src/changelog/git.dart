@@ -120,6 +120,16 @@ class Git {
 
   String head() => _run(['rev-parse', 'HEAD']).trim();
 
+  bool isAncestor(String ancestor, String revision) {
+    final result = Process.runSync('git', [
+      'merge-base',
+      '--is-ancestor',
+      ancestor,
+      revision,
+    ], workingDirectory: workingDirectory);
+    return result.exitCode == 0;
+  }
+
   List<RawCommit> commits({String? from, required String to}) {
     final range = from == null ? to : '$from..$to';
     final output = _run([

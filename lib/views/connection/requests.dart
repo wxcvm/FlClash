@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'connection_poller.dart';
 import 'http_capture.dart';
 import 'requests_detail_pane.dart';
+import 'requests_memory.dart';
 import 'topology.dart';
 
 export 'requests_detail_pane.dart' show RequestsSegment;
@@ -28,18 +29,25 @@ class RequestsView extends ConsumerStatefulWidget {
   final RequestsSegment segment;
   final ConnectionStatus status;
   final bool initialTopology;
+  final bool _explicitEntry;
   final Future<List<TrackerInfo>> Function()? connectionsReader;
   final MitmQuery? httpQuery;
 
   const RequestsView({
     super.key,
     this.scrollController,
-    this.segment = RequestsSegment.connections,
-    this.status = ConnectionStatus.all,
+    RequestsSegment? segment,
+    ConnectionStatus? status,
     this.initialTopology = false,
     @visibleForTesting this.connectionsReader,
     @visibleForTesting this.httpQuery,
-  });
+  }) : segment = segment ?? RequestsSegment.connections,
+       status = status ?? ConnectionStatus.all,
+       _explicitEntry =
+           segment != null ||
+           status != null ||
+           initialTopology ||
+           scrollController != null;
 
   @override
   ConsumerState<RequestsView> createState() => _RequestsViewState();
@@ -56,7 +64,9 @@ class _RequestsViewState extends ConsumerState<RequestsView>
   final _filters = connectionFilters();
   final _selected = ValueNotifier<String?>(null);
   late final _topology = ValueNotifier(widget.initialTopology);
-  late var _segment = widget.segment;
+  late var _segment = widget._explicitEntry
+      ? widget.segment
+      : RequestsMemory.segment;
   bool get _showsTopology =>
       _segment == RequestsSegment.connections && _topology.value;
 
@@ -102,10 +112,16 @@ class _RequestsViewState extends ConsumerState<RequestsView>
       ..addListener(_dropGone);
     _dnsFeed.addListener(_offerDns);
     _httpFeed.addListener(_offerHttp);
+    // Dashboard sheets and explicit deep links open on what they describe,
+    // not on the main page's last filters, and never replace them on entry.
+    final entry = widget._explicitEntry ? widget.segment : null;
+    _filters.status = widget.status;
+    RequestsMemory.bind(RequestsSegment.connections, _filters, entry: entry);
+    RequestsMemory.bind(RequestsSegment.dns, _dnsFilters, entry: entry);
+    RequestsMemory.bind(RequestsSegment.http, _httpFilters, entry: entry);
+    _filters.addListener(_showWhere);
+    _showWhere();
     _follow();
-    _filters
-      ..status = widget.status
-      ..addListener(_showWhere);
     if (_segment == RequestsSegment.http &&
         !_showsHttp(ref.read(patchClashConfigProvider))) {
       _segment = RequestsSegment.connections;
@@ -286,6 +302,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
           ? searched
           : (trackerInfo) => searched(trackerInfo) && filtered(trackerInfo),
       repeatKeyOf: _filters.mergesRepeats ? trackerRepeatKeyOf : null,
+      order: _filters.shownOrder,
     );
   }
 
@@ -304,6 +321,11 @@ class _RequestsViewState extends ConsumerState<RequestsView>
   String _detailTitleOf(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     return appLocalizations.details(appLocalizations.connection);
+  }
+
+  void _pickSegment(RequestsSegment segment) {
+    _setSegment(segment);
+    RequestsMemory.pick(segment);
   }
 
   void _setSegment(RequestsSegment segment) {
@@ -640,7 +662,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
 
   Widget _buildSegment(RequestsSegment segment) {
     final scrollController = _scrollControllers[segment] =
-        segment == widget.segment
+        _scrollControllers.isEmpty
         ? widget.scrollController ?? sheetScrollController(context)
         : sheetScrollController(context);
     return switch (segment) {
@@ -791,12 +813,13 @@ class _RequestsViewState extends ConsumerState<RequestsView>
                 (RequestsSegment.dns, 'DNS'),
               ],
               value: _segment,
-              onChanged: _setSegment,
+              onChanged: _pickSegment,
             ),
           ),
           switch (_segment) {
             RequestsSegment.connections => ConditionFilterRow(
               controller: _filters,
+              order: (context) => connectionOrderButton(context, _filters),
             ),
             RequestsSegment.http => ConditionFilterRow(
               controller: _httpFilters,
@@ -848,7 +871,9 @@ class _RequestsViewState extends ConsumerState<RequestsView>
           illustration: NullStatusIllustration.connections,
         ),
         controller: scrollController,
-        timeAt: (fraction) => _rows.atFraction(fraction)?.start,
+        timeAt: (fraction) => _filters.shownOrder == ConnectionOrder.time
+            ? _rows.atFraction(fraction)?.start
+            : null,
         following: _rows.following,
         onStopFollowing: () => _rows.following = false,
         onFollow: _follow,

@@ -13,6 +13,7 @@ final class _Held {
   TrackerInfo info;
   final int start;
   final int seq;
+  int? rank;
 
   _Held(this.info, this.seq) : start = info.start.microsecondsSinceEpoch;
 }
@@ -59,6 +60,12 @@ class ConnectionRows extends ChangeNotifier implements MinuteRows<String> {
   /// Oldest first.
   final _shown = <_Held>[];
   final _shownIds = HashSet<String>();
+
+  // Keep time indexes intact for the log, repeated failures and topology.
+  // Only ranked lists pay for a second view; its keys are still FIC's IDs.
+  var _order = ConnectionOrder.time;
+  List<_Held>? _ranked;
+  Map<String, int>? _places;
   final _minutes = <_Minute>[];
   Int32List? _minuteRows;
   final _runs = HashMap<Object, List<String>>();
@@ -167,6 +174,7 @@ class ConnectionRows extends ChangeNotifier implements MinuteRows<String> {
       return;
     }
     if (changes.isEmpty) {
+      if (_rank()) notifyListeners();
       return;
     }
     final placing = changes.length <= _placedOneByOne;
@@ -199,6 +207,8 @@ class ConnectionRows extends ChangeNotifier implements MinuteRows<String> {
     }
     if (!placing) {
       _reshow();
+    } else {
+      _rank(structural: true);
     }
     notifyListeners();
   }
@@ -239,12 +249,14 @@ class ConnectionRows extends ChangeNotifier implements MinuteRows<String> {
       return;
     }
     if (_waiting.isEmpty) {
+      if (_rank()) notifyListeners();
       return;
     }
     for (final id in _waiting) {
       _open(log, id, placing: true);
     }
     _waiting.clear();
+    _rank(structural: true);
     notifyListeners();
   }
 
@@ -253,10 +265,12 @@ class ConnectionRows extends ChangeNotifier implements MinuteRows<String> {
   void showWhere(
     bool Function(TrackerInfo trackerInfo)? shows, {
     Object Function(TrackerInfo trackerInfo)? repeatKeyOf,
+    ConnectionOrder order = ConnectionOrder.time,
   }) {
+    _order = order;
     _shows = shows;
     _repeatKeyOf = repeatKeyOf;
-    _reshow();
+    _reshow(resetRank: true);
     notifyListeners();
   }
 
@@ -353,7 +367,7 @@ class ConnectionRows extends ChangeNotifier implements MinuteRows<String> {
     return repeatKeyOf == null || repeatKeyOf(before) == repeatKeyOf(after);
   }
 
-  void _reshow() {
+  void _reshow({bool resetRank = false}) {
     _shown.clear();
     _shownIds.clear();
     _minutes.clear();
@@ -369,6 +383,49 @@ class ConnectionRows extends ChangeNotifier implements MinuteRows<String> {
     for (final held in passing) {
       _show(held);
     }
+    _rank(structural: true, reset: resetRank);
+  }
+
+  /// A traffic-only update has no structural changes. Rebuild only if ranks
+  /// moved, and never shuffle existing rows under the pointer.
+  bool _rank({bool structural = false, bool reset = false}) {
+    if (_order == ConnectionOrder.time) {
+      _ranked = null;
+      _places = null;
+      return false;
+    }
+    var changed = structural;
+    final freeze = holdsNew && !reset;
+    if (freeze && !structural) return false;
+    for (final held in _shown) {
+      if (freeze && held.rank != null) continue;
+      final info = infoOf(held.info.id);
+      final rank = _order == ConnectionOrder.total
+          ? info.upload + info.download
+          : (info.uploadSpeed ?? 0) + (info.downloadSpeed ?? 0);
+      if (held.rank != rank) {
+        held.rank = rank;
+        changed = true;
+      }
+    }
+    if (!changed) return false;
+    int compareRank(_Held a, _Held b) {
+      final byRank = a.rank!.compareTo(b.rank!);
+      return byRank == 0 ? _compare(a, b) : byRank;
+    }
+
+    // Most polls just raise the byte totals without changing any places.
+    if (_ranked case final current? when !structural) {
+      var i = 1;
+      while (i < current.length &&
+          compareRank(current[i - 1], current[i]) <= 0) {
+        i++;
+      }
+      if (i >= current.length) return false;
+    }
+    _ranked = List.of(_shown)..sort(compareRank);
+    _places = null;
+    return true;
   }
 
   static int _compare(_Held a, _Held b) =>
@@ -514,10 +571,16 @@ class ConnectionRows extends ChangeNotifier implements MinuteRows<String> {
   }
 
   @override
-  int get length => _shown.length + _minutes.length;
+  int get length => _ranked?.length ?? _shown.length + _minutes.length;
 
   @override
   MinuteRow<String> rowAt(int index) {
+    if (_ranked case final ranked?) {
+      return MinuteRecord(
+        ranked[index].info.id,
+        ItemPosition.get(ranked.length - 1 - index, ranked.length),
+      );
+    }
     final rows = _rowsOfMinutes;
     final group = _lowerBound(rows.length, (at) => rows[at] - index - 1) - 1;
     final minute = _minutes[group];
@@ -543,6 +606,11 @@ class ConnectionRows extends ChangeNotifier implements MinuteRows<String> {
   int? indexOfKey(Key key) {
     if (key is! ValueKey) {
       return null;
+    }
+    if (_ranked case final ranked?) {
+      return (_places ??= {
+        for (final (index, held) in ranked.indexed) held.info.id: index,
+      })[key.value];
     }
     switch (key.value) {
       case final String id:

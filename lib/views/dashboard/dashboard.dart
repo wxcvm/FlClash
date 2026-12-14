@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
@@ -10,11 +11,16 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../usage/recent_usage_route.dart';
+import '../usage/usage.dart';
 import 'edit.dart';
 import 'layout.dart';
+import 'status_options.dart';
+import 'status_settings.dart';
 import 'style.dart';
 import 'widget_registry.dart';
 import 'widgets/desktop_core_status.dart';
+import 'widgets/usage_overview.dart';
 import 'widgets/widgets.dart';
 
 // Narrower columns leave a pair of service cells too tight for a status, so
@@ -34,6 +40,10 @@ class DashboardView extends ConsumerStatefulWidget {
 }
 
 class _DashboardViewState extends ConsumerState<DashboardView> {
+  final _status = StatusCardController(
+    read: preferences.getDashboardStatusCard,
+    write: preferences.setDashboardStatusCard,
+  );
   var _editing = false;
   final _cardKeys = <DashboardWidget, GlobalKey>{};
   late final ScrollController _controller;
@@ -41,11 +51,13 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
   @override
   void initState() {
     super.initState();
+    unawaited(_status.load());
     _controller = sheetScrollController(context);
   }
 
   @override
   void dispose() {
+    _status.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -80,6 +92,14 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
         if (!editing && !editable && system.isDesktop)
           const DesktopCoreStatusButton(),
         if (!editing) const LiveStatusButton(),
+        if (!editable && !editing)
+          AppBarActionButton(
+            data: IconButtonData(
+              glyph: AppGlyphs.sliders,
+              tooltip: statusCardSettingsTitle(context),
+              onPressed: () => showStatusSettingsSheet(context, _status),
+            ),
+          ),
         if (editable && !editing)
           AppBarActionButton(
             data: IconButtonData(
@@ -97,29 +117,32 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
             )
           : null,
       // The providers learn a resize a frame late, too late for the cards.
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final room = constraints.biggest / scale;
-          final layout = DashboardDensity.of(room);
-          return DashboardDensityScope(
-            density: layout,
-            scale: scale,
-            child: layout.isDesktop
-                ? _DesktopDashboard(
-                    platform: platform,
-                    columns: dashboardColumnsOf(room.width),
-                    gap: gap,
-                  )
-                : _MobileDashboard(
-                    controller: _controller,
-                    platform: platform,
-                    gap: gap,
-                    editing: editing,
-                    cardKeyOf: _cardKeyOf,
-                    onDone: () => _setEditing(false),
-                  ),
-          );
-        },
+      body: StatusCardScope(
+        notifier: _status,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final room = constraints.biggest / scale;
+            final layout = DashboardDensity.of(room);
+            return DashboardDensityScope(
+              density: layout,
+              scale: scale,
+              child: layout.isDesktop
+                  ? _DesktopDashboard(
+                      platform: platform,
+                      columns: dashboardColumnsOf(room.width),
+                      gap: gap,
+                    )
+                  : _MobileDashboard(
+                      controller: _controller,
+                      platform: platform,
+                      gap: gap,
+                      editing: editing,
+                      cardKeyOf: _cardKeyOf,
+                      onDone: () => _setEditing(false),
+                    ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -235,6 +258,7 @@ class _DesktopDashboard extends ConsumerWidget {
                 if (showTopology)
                   const RepaintBoundary(child: NetworkTopologyCard()),
                 sized(summaryHeight, summaries),
+                const _DashboardUsage(),
               ],
             ),
           );
@@ -307,46 +331,60 @@ class _DesktopDashboard extends ConsumerWidget {
                   )
                 else
                   sized(summaryHeight, summaries),
+                const _DashboardUsage(),
               ],
             ),
           );
         }
         return SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          child: SizedBox(
-            height: fills ? constraints.maxHeight : null,
-            child: Padding(
-              padding: padding,
-              child: Column(
-                spacing: gap,
-                children: [
-                  ...rows,
-                  if (tablesFit)
-                    Expanded(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: gap,
-                        children: const [
-                          Expanded(
-                            flex: 3,
-                            child: RepaintBoundary(
-                              child: ConnectionsTableCard(),
-                            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: fills ? constraints.maxHeight : null,
+                child: Padding(
+                  padding: padding,
+                  child: Column(
+                    spacing: gap,
+                    children: [
+                      ...rows,
+                      if (tablesFit)
+                        Expanded(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: gap,
+                            children: const [
+                              Expanded(
+                                flex: 3,
+                                child: RepaintBoundary(
+                                  child: ConnectionsTableCard(),
+                                ),
+                              ),
+                              Expanded(
+                                flex: 2,
+                                child: RepaintBoundary(
+                                  child: ProxyGroupsCard(),
+                                ),
+                              ),
+                            ],
                           ),
-                          Expanded(
-                            flex: 2,
-                            child: RepaintBoundary(child: ProxyGroupsCard()),
-                          ),
-                        ],
-                      ),
-                    )
-                  else if (fills)
-                    Expanded(child: summaries)
-                  else
-                    sized(summaryHeight, summaries),
-                ],
+                        )
+                      else if (fills)
+                        Expanded(child: summaries)
+                      else
+                        sized(summaryHeight, summaries),
+                    ],
+                  ),
+                ),
               ),
-            ),
+              // The overview is a scroll extension, not part of the table
+              // height budget. It must not turn a visible table into a summary.
+              Padding(
+                padding: padding.copyWith(top: 0),
+                child: const _DashboardUsage(),
+              ),
+            ],
           ),
         );
       },
@@ -428,6 +466,7 @@ class _MobileDashboard extends ConsumerWidget {
                           child: RepaintBoundary(child: NetworkTopologyCard()),
                         ),
                     ],
+                    const _OnScreen(child: _DashboardUsage()),
                   ],
                 ),
               ),
@@ -435,6 +474,25 @@ class _MobileDashboard extends ConsumerWidget {
           },
         ),
       ],
+    );
+  }
+}
+
+class _DashboardUsage extends ConsumerWidget {
+  const _DashboardUsage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(commonActionProvider.notifier).usage;
+    return UsageOverviewCard(
+      session: session,
+      onOpen: () => showSheet<void>(
+        context: context,
+        builder: (_) => UsageView(
+          session: session,
+          recentBuilder: (_) => const RecentUsageRoute(),
+        ),
+      ),
     );
   }
 }

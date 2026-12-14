@@ -1,5 +1,30 @@
 part of '../action.dart';
 
+// Created by the dashboard or tools view and disabled by default. Survives
+// navigation, not app exit. No settings writes and no second polling loop.
+final _usageSessionProvider = Provider<UsageSession>((ref) {
+  final store = UsageHistoryFile(() => appPath.homeDirPath);
+  final history = UsageHistory(read: store.read, write: store.write);
+  final session = UsageSession(
+    history: history,
+    onlyProxy: ref.read(appSettingProvider).onlyStatisticsProxy,
+  );
+  ref.onDispose(history.dispose);
+  ref.onDispose(session.dispose);
+  ref.listen(
+    appSettingProvider.select((settings) => settings.onlyStatisticsProxy),
+    (_, value) => session.setScope(value),
+  );
+  ref.listen(isStartProvider, (_, _) => session.interrupt());
+  ref.listen(coreStatusProvider, (_, _) => session.interrupt());
+  ref.listen(appVisibleProvider, (_, visible) {
+    session.interrupt();
+    if (!visible) unawaited(history.flush());
+  });
+  ref.listen(suspendProvider, (_, _) => session.interrupt());
+  return session;
+});
+
 @Riverpod(keepAlive: true)
 class CommonAction extends _$CommonAction {
   CoreController get _core => ref.read(coreHandlerProvider);
@@ -54,8 +79,30 @@ class CommonAction extends _$CommonAction {
     });
   }
 
+  UsageSession? _usage;
+  UsageSession get usage {
+    final existing = _usage;
+    if (existing != null) return existing;
+    final created = ref.read<UsageSession>(_usageSessionProvider);
+    _usage = created;
+    return created;
+  }
+
+  bool get _canMeasureUsage =>
+      service?.nativeOwnsRuntime != true &&
+      service?.nativeStatusUnavailable.value != true &&
+      !(system.isDesktop &&
+          (nativeCoreRuntime.blocksMihomoStart ||
+              nativeCoreHandoff.blocksMihomoStart)) &&
+      ref.read(appVisibleProvider) &&
+      ref.read(isStartProvider) &&
+      ref.read(coreStatusProvider) == CoreStatus.connected &&
+      !ref.read(suspendProvider);
+
   Future<void> updateTraffic() async {
-    if (_isUpdatingTraffic || service?.nativeOwnsRuntime == true) {
+    if (_isUpdatingTraffic) return;
+    if (service?.nativeOwnsRuntime == true) {
+      _usage?.interrupt();
       return;
     }
     _isUpdatingTraffic = true;
@@ -63,10 +110,28 @@ class CommonAction extends _$CommonAction {
       final onlyStatisticsProxy = ref.read(
         appSettingProvider.select((state) => state.onlyStatisticsProxy),
       );
+      final session = _usage;
+      final ticket = session != null && session.enabled
+          ? session.beginRead(
+              available: _canMeasureUsage,
+              onlyProxy: onlyStatisticsProxy,
+            )
+          : null;
       final [traffic, totalTraffic] = await Future.wait([
         _readTraffic(() => _core.getTraffic(onlyStatisticsProxy)),
         _readTraffic(() => _core.getTotalTraffic(onlyStatisticsProxy)),
       ]);
+      if (ticket != null && ref.mounted) {
+        if (_canMeasureUsage) {
+          session!.finishRead(
+            ticket,
+            up: totalTraffic?.up,
+            down: totalTraffic?.down,
+          );
+        } else {
+          session!.interrupt();
+        }
+      }
       if (service?.nativeOwnsRuntime == true) return;
       if (traffic != null) {
         ref.read(trafficsProvider.notifier).addTraffic(traffic);

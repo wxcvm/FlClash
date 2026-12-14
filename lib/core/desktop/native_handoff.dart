@@ -149,6 +149,10 @@ final class NativeCoreHandoff {
           // its TUN. The core itself still owns route creation and cleanup.
           await Future<void>.delayed(const Duration(milliseconds: 250));
           final routeEvidence = await verifyTun(tun);
+          // A late edit invalidates evidence obtained for the old config.
+          if (routeEvidence != false && runtime.isRunning) {
+            await _checkConfig(spec, config);
+          }
           if (!runtime.isRunning) {
             throw StateError('sing-box exited while starting native TUN');
           }
@@ -181,10 +185,19 @@ final class NativeCoreHandoff {
       } catch (error, stackTrace) {
         _clearRestartCandidate();
         // The external core failed: put the previous route back.
-        if (runtime.isRunning) await runtime.stop();
-        _nativeTunConfigured = false;
-        await _releaseProxy();
-        await _restore();
+        try {
+          if (runtime.isRunning) await runtime.stop();
+          _nativeTunConfigured = false;
+          await _releaseProxy();
+          await _restore();
+        } catch (rollbackError) {
+          Error.throwWithStackTrace(
+            StateError(
+              'Native handoff failed: $error; rollback failed: $rollbackError',
+            ),
+            stackTrace,
+          );
+        }
         Error.throwWithStackTrace(error, stackTrace);
       }
     } finally {
@@ -244,7 +257,11 @@ final class NativeCoreHandoff {
       throw StateError('Native proxy exited before takeover');
     }
     _nativeProxyOwned = true;
-    if (!await activateNativeProxy(endpoint.port) || !runtime.isRunning) {
+    final activated = await activateNativeProxy(endpoint.port);
+    if (activated && runtime.isRunning) {
+      await _checkConfig(spec, config);
+    }
+    if (!activated || !runtime.isRunning) {
       throw StateError('Could not activate native system proxy');
     }
   }

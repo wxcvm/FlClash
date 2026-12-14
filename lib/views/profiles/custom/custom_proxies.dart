@@ -13,6 +13,8 @@ import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'custom_proxy_pem_field.dart';
+
 extension on ProxyField {
   String label(AppLocalizations l) => switch (this) {
     ProxyField.username => l.username,
@@ -590,7 +592,16 @@ class _NodeItem extends ConsumerWidget {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (issues.isNotEmpty) CustomIssueButton(issues: issues),
+          if (issues.isNotEmpty)
+            CustomIssueButton(
+              issues: [
+                for (final issue in issues)
+                  if (issue case CoreRejectedIssue(:final message))
+                    CustomIssue.coreRejected(proxy.pemIssue(message))
+                  else
+                    issue,
+              ],
+            ),
           Checkbox(
             value: isSelected,
             isCircle: true,
@@ -631,7 +642,10 @@ Future<Map<int, List<Map<String, dynamic>>>> _decodeShareLinks(
   ]);
   if (issues.entries.firstOrNull case MapEntry(:final key, :final value)) {
     throw MessageException(
-      appLocalizations.lineIssueTip(entries[key].line, value),
+      appLocalizations.lineIssueTip(
+        entries[key].line,
+        CustomProxy(id: -1, definition: entries[key].proxy).pemIssue(value),
+      ),
     );
   }
   return decoded;
@@ -777,10 +791,10 @@ Future<bool> _handleSaveCustomProxy(
         proxy.definition,
       ]);
       if (rejected[0] case final issue?) {
-        issues.add(CustomIssue.coreRejected(issue));
+        issues.add(CustomIssue.coreRejected(proxy.pemIssue(issue)));
       }
     } catch (error) {
-      issues.add(CustomIssue.coreRejected(compactError(error)));
+      issues.add(CustomIssue.coreRejected(proxy.pemIssue(compactError(error))));
     }
   }
   if (!context.mounted) {
@@ -860,6 +874,7 @@ class _EditCustomProxyViewState extends ConsumerState<_EditCustomProxyView> {
   }
 
   void _scheduleValidate() {
+    _validateRequest++;
     _validateTimer?.cancel();
     _validateTimer = Timer(_validateDelay, _validate);
   }
@@ -965,13 +980,13 @@ class _EditCustomProxyViewState extends ConsumerState<_EditCustomProxyView> {
 
   Future<void> _validate() async {
     final request = ++_validateRequest;
-    final definition = ref.read(customProxyProvider).definition;
+    final proxy = ref.read(customProxyProvider);
     String? error;
     try {
       final issues = await ref.read(coreHandlerProvider).validateProxies([
-        definition,
+        proxy.definition,
       ]);
-      error = issues[0];
+      if (issues[0] case final message?) error = proxy.pemIssue(message);
     } catch (_) {
       error = null;
     }
@@ -1108,12 +1123,48 @@ class _EditCustomProxyViewState extends ConsumerState<_EditCustomProxyView> {
     );
   }
 
+  Widget _buildPemItem(
+    CustomProxy proxy,
+    ProxyPemField field, {
+    Widget? leading,
+  }) {
+    final l = context.appLocalizations;
+    return _buildPickerItem(
+      title: field.label(l),
+      value: proxy.pemText(field).trim().isEmpty
+          ? l.optional
+          : l.pemLabels.configured,
+      leading: leading,
+      onPressed: () => Navigator.of(context).push(
+        PagedSheetRoute<void>(
+          builder: (_) => ProxyPemEditor(
+            proxy: proxy,
+            field: field,
+            apply: (next) {
+              if (!mounted ||
+                  !identical(ref.read(customProxyProvider), proxy)) {
+                return false;
+              }
+              ref.read(customProxyProvider.notifier).value = next;
+              return true;
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildField(CustomProxy proxy, ProxyField field, {Widget? leading}) {
     final appLocalizations = context.appLocalizations;
     final title = field.label(appLocalizations);
     final key = field.path.join('.');
     final value = proxy.valueOf(field);
     final hintText = _requiredHint(proxy, key);
+    if (proxy.type == 'ssh' &&
+        field == ProxyField.privateKey &&
+        proxy.hasEditablePem) {
+      return _buildPemItem(proxy, ProxyPemField.privateKey, leading: leading);
+    }
     void update(Object? value) => _updateField(field, value);
     return switch (field.kind) {
       ProxyFieldKind.text || ProxyFieldKind.number => _buildTextItem(
@@ -1172,7 +1223,7 @@ class _EditCustomProxyViewState extends ConsumerState<_EditCustomProxyView> {
     if (res == null) {
       return;
     }
-    _syncShown(ref.read(customProxyProvider).withType(res));
+    _syncShown(ref.read(customProxyProvider).withEditorType(res));
   }
 
   Future<void> _handleSelectChoice(ProxyField field) async {
@@ -1560,6 +1611,18 @@ class _EditCustomProxyViewState extends ConsumerState<_EditCustomProxyView> {
                       if (field.isCredential) _buildField(proxy, field),
                   ],
                 ),
+                if (proxy.showClientPair &&
+                    !ref.watch(coreCapabilitiesStateProvider).restricted)
+                  generateSection(
+                    title: 'TLS · Mihomo',
+                    items: [
+                      for (final field in ProxyPemField.values)
+                        _buildPemItem(proxy, field),
+                    ],
+                    footer: proxy.clientTlsEnabled
+                        ? null
+                        : 'TLS · ${appLocalizations.disabled}',
+                  ),
                 _buildOptions(proxy),
                 generateSection(
                   title: appLocalizations.action,

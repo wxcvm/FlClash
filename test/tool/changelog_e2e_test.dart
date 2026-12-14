@@ -94,6 +94,67 @@ void main() {
     expect(merged.substring(merged.indexOf('## v0.8.96')), history);
   });
 
+  test('missing upstream tags reuse only their pinned local ancestors', () {
+    git(['checkout', '--quiet', '--orphan', 'fork-history']);
+    commit('feat: already frozen');
+    final scoped = Git(workingDirectory: repo.path);
+    final boundary = scoped.head();
+    commit('fix: belongs to older release');
+    final older = scoped.head();
+    commit('feat: belongs to newer release');
+    git(['tag', 'v0.9.5']);
+
+    final parsed = ChangelogBuilder(
+      scoped,
+      legacyReleases: {'v0.8.96': boundary, 'v0.9.4': older},
+    ).build().changelog.versions;
+    expect(scoped.tagExists('v0.8.96'), isFalse);
+    expect(scoped.tagExists('v0.9.4'), isFalse);
+    expect(parsed.map((v) => v.tag), ['v0.9.5', 'v0.9.4']);
+    expect(
+      parsed[0].groups.single.entries.single.text,
+      'Belongs to newer release',
+    );
+    expect(
+      parsed[1].groups.single.entries.single.text,
+      'Belongs to older release',
+    );
+  });
+
+  test('a repository tag takes precedence over an upstream pin', () {
+    git(['checkout', '--quiet', '--orphan', 'real-tag']);
+    commit('feat: before the frozen boundary');
+    final scoped = Git(workingDirectory: repo.path);
+    final stalePin = scoped.head();
+    commit('feat: also frozen');
+    git(['tag', 'v0.8.96']);
+    commit('fix: visible after the real tag');
+    git(['tag', 'v0.8.97']);
+
+    final result = ChangelogBuilder(
+      scoped,
+      legacyReleases: {'v0.8.96': stalePin},
+    ).build().changelog.versions.single;
+    expect(
+      result.groups.single.entries.single.text,
+      'Visible after the real tag',
+    );
+  });
+
+  test('a pin on another branch cannot replace the frozen boundary', () {
+    final scoped = Git(workingDirectory: repo.path);
+    final elsewhere = scoped.head();
+    git(['checkout', '--quiet', '--orphan', 'outside-history']);
+    commit('fix: unrelated history');
+    git(['tag', 'v0.9.5']);
+
+    final candidate = ChangelogBuilder(
+      scoped,
+      legacyReleases: {'v0.8.96': elsewhere},
+    );
+    expect(() => candidate.build(), throwsA(isA<GitException>()));
+  });
+
   test('a prerelease tag does not split the stable range', () {
     final groups = build().changelog.versions.single.groups;
     final features = groups

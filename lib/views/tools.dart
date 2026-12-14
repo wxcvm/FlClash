@@ -19,6 +19,8 @@ import 'config/advanced.dart';
 import 'developer.dart';
 import 'disclaimer.dart';
 import 'theme.dart';
+import 'usage/recent_usage_route.dart';
+import 'usage/usage.dart';
 
 class ToolsView extends ConsumerStatefulWidget {
   const ToolsView({super.key});
@@ -91,11 +93,18 @@ class _ToolViewState extends ConsumerState<ToolsView> {
       Consumer(
         builder: (_, ref, _) {
           final state = ref.watch(moreToolsSelectorStateProvider);
-          if (state.navigationItems.isEmpty) {
-            return Container();
-          }
           return generateSection(
-            items: state.navigationItems.map(_buildNavigationMenuItem),
+            items: [
+              ...state.navigationItems.map(_buildNavigationMenuItem),
+              UsageEntry(
+                builder: (_) => Consumer(
+                  builder: (_, ref, _) => UsageView(
+                    session: ref.watch(commonActionProvider.notifier).usage,
+                    recentBuilder: (_) => const RecentUsageRoute(),
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),

@@ -147,6 +147,53 @@ class Preferences {
     return await shared?.setBool('followWindowsSystemDns', value) ?? false;
   }
 
+  // One device-local value; neither the saved widget order nor the
+  // configuration used by the service is touched.
+  static const _dashboardStatusKey = 'dashboardStatusCard.v1';
+
+  // SharedPreferences updates its in-process cache before the backing
+  // store confirms a write. A remounted dashboard must not mistake a
+  // rejected opt-in for permission to start the address probe.
+  ({SharedPreferences store, Object? before, String attempted})?
+  _rejectedStatus;
+  Completer<void>? _savingStatus;
+
+  Object? _dashboardStatusValue(SharedPreferences shared) {
+    final current = shared.get(_dashboardStatusKey);
+    final rejected = _rejectedStatus;
+    if (rejected != null &&
+        identical(rejected.store, shared) &&
+        current == rejected.attempted) {
+      return rejected.before;
+    }
+    return current;
+  }
+
+  Future<String?> getDashboardStatusCard() async {
+    final shared = await _store.value;
+    if (shared == null) throw StateError('Preferences unavailable');
+    await _savingStatus?.future;
+    return _dashboardStatusValue(shared) as String?;
+  }
+
+  Future<bool> setDashboardStatusCard(String value) async {
+    final shared = await _store.value;
+    if (shared == null || _savingStatus != null) return false;
+    final before = _dashboardStatusValue(shared);
+    final gate = _savingStatus = Completer<void>();
+    var saved = false;
+    try {
+      saved = await shared.setString(_dashboardStatusKey, value);
+      return saved;
+    } finally {
+      _rejectedStatus = saved
+          ? null
+          : (store: shared, before: before, attempted: value);
+      _savingStatus = null;
+      gate.complete();
+    }
+  }
+
   Future<SystemDnsRecord?> getSystemDnsRecord() async {
     try {
       final sharedPreferencesIns = await _store.value;
@@ -189,6 +236,27 @@ class Preferences {
   Future<void> saveBootRecord(BootRecord record) async {
     final sharedPreferencesIns = await _store.value;
     await sharedPreferencesIns?.setString(bootRecordKey, json.encode(record));
+  }
+
+  // Bootstrap opens the store before navigation. Reading the cached value
+  // avoids a first frame on the wrong tab or a late read undoing a new choice.
+  String? requestsChoice(String key) {
+    final value = _store.resolvedOrNull?.get('requests.v1.$key');
+    return value is String ? value : null;
+  }
+
+  Future<void> saveRequestsChoice(String key, String value) async {
+    final store = _store.resolvedOrNull;
+    if (store == null) return;
+    try {
+      if (await store.setString('requests.v1.$key', value)) return;
+    } catch (_) {
+      // Keep this page usable even when the local store is unavailable.
+    }
+    commonPrint.log(
+      'Cannot save requests view choice',
+      logLevel: LogLevel.warning,
+    );
   }
 
   Future<void> clearPreferences() async {
