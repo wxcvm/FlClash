@@ -792,6 +792,56 @@ void main() {
       expect(container.read(pendingDelayTestsProvider), isEmpty);
     });
 
+    for (final recover in [true, false]) {
+      test(
+        recover
+            ? 'late recovery retries nodes skipped by the serial timeout gate'
+            : 'without recovery the serial timeout gate still skips those nodes',
+        () async {
+          final calls = <String, int>{};
+          when(() => core.testDelay(_delayTest(_testUrl))).thenAnswer((
+            invocation,
+          ) async {
+            final name = (invocation.positionalArguments[0] as TestDelayParams)
+                .proxyName;
+            final count = calls.update(
+              name,
+              (value) => value + 1,
+              ifAbsent: () => 1,
+            );
+            return Delay(
+              name: name,
+              url: _testUrl,
+              value: switch (name) {
+                'TCP skipped' when count > 1 => 35,
+                'UDP late' when recover && count > 1 => 28,
+                'UDP sample' || 'UDP late' => -2,
+                _ => delayTimedOutValue,
+              },
+            );
+          });
+          final container = _delayContainer(buildContainer);
+          await actionOf(container).delayTest(const [
+            Proxy(name: 'TCP sample', type: 'ss'),
+            Proxy(name: 'TCP skipped', type: 'ss'),
+            Proxy(name: 'UDP sample', type: 'hysteria2'),
+            Proxy(name: 'UDP late', type: 'hysteria2'),
+          ]);
+
+          expect(calls, {
+            'TCP sample': 2,
+            'TCP skipped': recover ? 2 : 1,
+            'UDP sample': 2,
+            'UDP late': 2,
+          });
+          final delays = container.read(delayDataSourceProvider)[_testUrl]!;
+          expect(delays['TCP skipped'], recover ? 35 : delayTimedOutValue);
+          expect(delays['UDP late'], recover ? 28 : -2);
+          expect(container.read(pendingDelayTestsProvider), isEmpty);
+        },
+      );
+    }
+
     test('network change during all-red retry drops stale results', () async {
       final retry = Completer<Delay>();
       final entered = Completer<void>();

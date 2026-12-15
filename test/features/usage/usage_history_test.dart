@@ -150,7 +150,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       final clear = history.clear();
       delta(history, up: 50);
-      pending!.complete();
+      pending.complete();
       await flush;
       await clear;
       expect(history.days, isEmpty);

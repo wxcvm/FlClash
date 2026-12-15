@@ -1329,13 +1329,20 @@ class ProxiesAction extends _$ProxiesAction {
     final types = <String>{};
     final representatives = failed.where((t) => types.add(t.proxyType)).toSet();
     final queue = {...representatives, ...failed}.iterator;
+    final deferred = <_DelayTestTarget>[];
     if (!targets.any(recovered)) {
       // An all-red batch can mean a shared outage. Bound its retry cost.
       final timedOut = <String>{};
       var samples = 0;
       while (samples < 3 && queue.moveNext()) {
         final target = queue.current;
-        if (!current(target) || timedOut.contains(target.proxyType)) continue;
+        if (!current(target)) continue;
+        if (timedOut.contains(target.proxyType)) {
+          // Skip another serial sample of the same protocol, not its chance
+          // to retry if a later sample proves the batch can recover.
+          deferred.add(target);
+          continue;
+        }
         samples++;
         await retry(target);
         if (recovered(target)) break;
@@ -1346,7 +1353,11 @@ class ProxiesAction extends _$ProxiesAction {
       if (!targets.any(recovered)) return;
     }
 
+    final deferredQueue = deferred.iterator;
     Future<void> worker() async {
+      while (deferredQueue.moveNext()) {
+        await retry(deferredQueue.current);
+      }
       while (queue.moveNext()) {
         await retry(queue.current);
       }
