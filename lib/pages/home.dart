@@ -4,6 +4,7 @@ import 'package:fl_clash/manager/app_manager.dart';
 import 'package:fl_clash/models/common.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/plugins/service.dart';
+import 'package:fl_clash/views/config/android_core.dart';
 import 'package:fl_clash/views/config/android_native_dashboard.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -55,9 +56,13 @@ class HomePage extends ConsumerWidget {
     if (android == null) return normal;
     return ValueListenableBuilder<AndroidNativeStatus?>(
       valueListenable: android.nativeStatus,
-      builder: (context, status, child) => status?.ownsRuntime == true
-          ? const AndroidNativeDashboard(home: true)
-          : child!,
+      builder: (context, status, child) {
+        if (status == null || !status.ownsRuntime) return child!;
+        if (status.engine == 'sing-box') {
+          return const AndroidNativeDashboard(home: true);
+        }
+        return const AndroidCoreView(readOnly: false);
+      },
       child: normal,
     );
   }

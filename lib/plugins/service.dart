@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/android_native_status.dart';
 import 'package:fl_clash/core/event.dart';
 import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/core/spill.dart';
@@ -9,6 +10,8 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+
+export 'package:fl_clash/core/android_native_status.dart';
 
 final _utf8JsonDecoder = utf8.decoder.fuse(json.decoder);
 
@@ -112,7 +115,7 @@ class Service {
     if (nativeOwnsRuntime) {
       throw const CoreMethodException(
         code: 'core_unavailable',
-        message: 'Mihomo is unavailable while sing-box owns the runtime',
+        message: 'Mihomo is unavailable while another core owns the runtime',
       );
     }
     final data = await _coreChannel.invokeMethod<Uint8List>(
@@ -232,12 +235,21 @@ class Service {
       }) ??
       '';
 
-  Future<AndroidNativeStartResult> startNativeCore(String path) async {
+  Future<AndroidNativeStartResult> startNativeCore(String path) =>
+      _startNative('startNativeCore', path);
+
+  Future<AndroidNativeStartResult> startConcordCore(String path) =>
+      _startNative('startConcordCore', path);
+
+  Future<AndroidNativeStartResult> _startNative(
+    String method,
+    String path,
+  ) async {
     final revision = ++_commandRevision;
     _startRequested = true;
     try {
       final data = await methodChannel.invokeMapMethod<Object?, Object?>(
-        'startNativeCore',
+        method,
         {'path': path, 'revision': revision},
       );
       return AndroidNativeStartResult.fromMap(data ?? const {});
@@ -324,40 +336,6 @@ class Service {
   void removeListener(ServiceListener listener) {
     _listeners.remove(listener);
   }
-}
-
-class AndroidNativeStatus {
-  const AndroidNativeStatus({
-    required this.available,
-    required this.engine,
-    required this.nativeOwner,
-    required this.state,
-    this.startedAt = 0,
-    this.mihomoSuspended = false,
-    this.sdk = 0,
-  });
-
-  factory AndroidNativeStatus.fromMap(Map<Object?, Object?> data) =>
-      AndroidNativeStatus(
-        sdk: (data['sdk'] as num?)?.toInt() ?? 0,
-        available: data['available'] == true,
-        engine: data['engine'] as String? ?? 'idle',
-        nativeOwner: data['nativeOwner'] == true,
-        state: data['state'] as String? ?? 'STOPPED',
-        startedAt: (data['startedAt'] as num?)?.toInt() ?? 0,
-        mihomoSuspended: data['mihomoSuspended'] == true,
-      );
-
-  final bool available;
-  final String engine;
-  final bool nativeOwner;
-  final String state;
-  final int startedAt;
-  final bool mihomoSuspended;
-  final int sdk;
-
-  bool get ownsRuntime =>
-      engine == 'sing-box' || nativeOwner || mihomoSuspended;
 }
 
 class AndroidNativeStartResult {

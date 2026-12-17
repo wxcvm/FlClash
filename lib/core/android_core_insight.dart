@@ -1,5 +1,5 @@
 import 'package:fl_clash/common/boot_record.dart';
-import 'package:fl_clash/plugins/service.dart';
+import 'package:fl_clash/core/android_native_status.dart';
 
 /// Explains the actual Android VPN runtime without changing its configuration.
 class AndroidCoreInsight {
@@ -37,7 +37,9 @@ class AndroidCoreInsight {
       );
     }
 
-    final standby = native.available
+    final standby = native.concordInstalled
+        ? '可在内核管理中查看 Concord 实验版的使用条件。'
+        : native.available
         ? 'sing-box 原生内核已安装，但不代表当前正在使用。'
         : '当前安装包未提供 sing-box 原生内核。';
     if (native.state == 'STARTING') {
@@ -56,11 +58,22 @@ class AndroidCoreInsight {
         suggestion: '等待状态稳定，不要把这一过程当成节点不可用。',
       );
     }
+    if (native.state == 'STARTED' &&
+        native.isConcord &&
+        native.nativeOwner &&
+        native.mihomoSuspended) {
+      return const AndroidCoreInsight(
+        engine: 'Concord',
+        status: '已启动',
+        explanation: '当前 VPN 使用独立的 Concord 配置，未修改原订阅。',
+        suggestion: '启动不代表网络已连通。可停止本次会话或切回 Mihomo。',
+      );
+    }
     if (native.ownsRuntime && native.engine != 'sing-box') {
       return const AndroidCoreInsight(
         engine: '切换待完成',
         status: '状态未稳定',
-        explanation: '原生内核仍占有 VPN 运行环境，但当前没有确认 sing-box 正在运行。',
+        explanation: '原生内核仍占有 VPN 运行环境，但尚未确认活动内核。',
         suggestion: '先检查运行状态，不应根据旧的节点测速自动切换。',
       );
     }
@@ -115,16 +128,32 @@ class AndroidCoreActions {
 
   bool get canPrepareNative => canControlMihomo && native!.available;
 
+  bool get canPrepareConcord =>
+      canControlMihomo &&
+      native!.concordInstalled &&
+      native!.concordAdmission == 'ready';
+
   bool get canControlMihomo =>
       settled &&
       !native!.ownsRuntime &&
       ((native!.state == 'STARTED' && native!.engine == 'mihomo') ||
           (native!.state == 'STOPPED' && native!.engine == 'idle'));
 
-  bool get nativeRunning =>
-      settled && native!.state == 'STARTED' && native!.engine == 'sing-box';
+  bool get concordRunning =>
+      settled &&
+      native!.state == 'STARTED' &&
+      native!.isConcord &&
+      native!.nativeOwner &&
+      native!.mihomoSuspended;
 
-  bool get canStopNative => settled && native!.ownsRuntime;
+  bool get nativeRunning =>
+      concordRunning ||
+      (settled && native!.state == 'STARTED' && native!.engine == 'sing-box');
+
+  bool get canStopNative =>
+      !refreshFailed &&
+      native?.ownsRuntime == true &&
+      (settled || native!.state == 'STOPPING');
 }
 
 String androidExitLabel(AppExitReason reason) => switch (reason) {

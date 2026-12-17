@@ -35,6 +35,10 @@ object ServiceState {
 
     internal fun requestNativeStart(config: File): Deferred<NativeStartResult> = machine.requestNativeStart(config)
 
+    internal val concordAdmission: String get() = machine.concordAdmission
+
+    internal fun requestConcordStart(config: File) = machine.requestConcordStart(config)
+
     internal fun requestMihomoStart(): Deferred<Boolean> = machine.requestMihomoStart()
 
     fun requestStop(): Deferred<Boolean> = machine.requestStop()

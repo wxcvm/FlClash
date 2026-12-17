@@ -85,6 +85,37 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets(
+    'Concord is offered independently and only starts on user action',
+    (tester) async {
+      status['available'] = false;
+      status['concordAdmission'] = 'ready';
+      await open(tester);
+      expect(find.text('从独立 YAML 启动 Concord'), findsOneWidget);
+      expect(find.text('从 JSON 文件启动'), findsNothing);
+      expect(find.text('停止 Mihomo'), findsOneWidget);
+      expect(reads, ['nativeCoreStatus']);
+    },
+  );
+
+  testWidgets('an active Concord session never offers a sing-box dashboard', (
+    tester,
+  ) async {
+    status.addAll({
+      'engine': 'concord',
+      'nativeOwner': true,
+      'mihomoSuspended': true,
+      'concordAdmission': 'ready',
+    });
+    await open(tester);
+    expect(find.text('Concord'), findsOneWidget);
+    expect(find.text('停止 Concord'), findsOneWidget);
+    expect(find.text('切回 Mihomo'), findsOneWidget);
+    expect(find.text('节点、流量与日志'), findsNothing);
+    expect(find.text('停止 sing-box'), findsNothing);
+    expect(reads, ['nativeCoreStatus']);
+  });
+
   testWidgets('older Android keeps useful Mihomo controls', (tester) async {
     status['available'] = false;
     status['sdk'] = 28;

@@ -24,14 +24,24 @@ import java.util.concurrent.atomic.AtomicReference
 import org.json.JSONObject
 import java.io.File
 
-/** ARM64 device test. Does not start a VPN or load Mihomo in the test process. */
+/** ARM64 device test. Only explicit live modes may start a VPN. */
 class MihomoProcessProbeInstrumentation : Instrumentation() {
+    private var concordRequested = false
+    private var concordConfirmed = false
+    private var askVpnConsent = false
     private var live = false
     private var handover = false
     private var nativeProxy = false
     private var soakSeconds = 0
     private var mihomoSoakSeconds = 0
     override fun onCreate(arguments: Bundle?) {
+        concordRequested = arguments?.containsKey("concordVpn") == true ||
+            arguments?.containsKey("confirmFullDevice") == true || arguments?.containsKey("askVpnConsent") == true
+        askVpnConsent = arguments?.getString("askVpnConsent") == "true"
+        concordConfirmed = arguments?.getString("concordVpn") == "true" &&
+            arguments.getString("confirmFullDevice") == "true" &&
+            listOf("liveVpn", "nativeProxy", "handover", "soakSeconds", "mihomoSoakSeconds")
+                .none(arguments::containsKey)
         live = arguments?.getString("liveVpn") == "true"
         handover = arguments?.getString("handover") == "true"
         nativeProxy = arguments?.getString("nativeProxy") == "true"
@@ -97,6 +107,13 @@ class MihomoProcessProbeInstrumentation : Instrumentation() {
     override fun onStart() {
         val result = Bundle()
         try {
+            if (concordRequested) {
+                check(concordConfirmed)
+                ConcordVpnAcceptance(this, askVpnConsent).run(result)
+                result.putString("stream", "PASS: live Concord VPN acceptance\n")
+                finish(Activity.RESULT_OK, result)
+                return
+            }
             if (live) {
                 DualCoreVpnAcceptance(this, handover, nativeProxy, soakSeconds, mihomoSoakSeconds).run(result)
                 result.putString("stream", "PASS: live dual-core VPN acceptance\\n")
@@ -171,6 +188,11 @@ class MihomoProcessProbeInstrumentation : Instrumentation() {
             result.putString("stream", "PASS: production lifecycle Binder, actual Mihomo JNI RPC, quickSetup, event subscription, separate PIDs and process restart\n")
             finish(Activity.RESULT_OK, result)
         } catch (error: Throwable) {
+            if (concordRequested) {
+                result.putString("stream", "FAIL: Concord VPN acceptance (${error.javaClass.simpleName})\n")
+                finish(Activity.RESULT_CANCELED, result)
+                return
+            }
             result.putString("stream", if (nativeProxy) "FAIL: native proxy acceptance (${error.javaClass.simpleName}); inspect local diagnostics\n" else "FAIL: ${error.stackTraceToString()}\n")
             finish(Activity.RESULT_CANCELED, result)
         }

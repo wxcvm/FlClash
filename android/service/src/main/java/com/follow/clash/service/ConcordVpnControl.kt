@@ -29,7 +29,10 @@ object ConcordVpnControl {
     private fun component(context: Context) = ComponentName(context, SERVICE)
     fun isAvailable(context: Context): Boolean = Build.VERSION.SDK_INT >= 29 &&
         try {
-            context.packageManager.getServiceInfo(component(context), 0).let { it.enabled && !it.exported }
+            context.packageManager.getServiceInfo(component(context), 0).let {
+                it.enabled && !it.exported && it.processName == "${context.packageName}:concord" &&
+                    it.permission == "android.permission.BIND_VPN_SERVICE"
+            }
         } catch (_: PackageManager.NameNotFoundException) {
             false
         }

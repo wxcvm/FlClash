@@ -7,6 +7,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/profiles/profiles.dart';
 import 'package:fl_clash/views/logs.dart';
+import 'package:fl_clash/core/android_concord_profile.dart';
 import 'package:fl_clash/core/android_core_insight.dart';
 import 'package:fl_clash/core/clash_native_file.dart';
 import 'package:fl_clash/plugins/service.dart';
@@ -195,6 +196,69 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
     }
   }
 
+  Future<String> _concord() async {
+    final original = ref.read(currentProfileProvider);
+    final initial = await _service.getNativeStatus();
+    if (!mounted ||
+        !AndroidCoreActions(initial, refreshFailed: false).canPrepareConcord) {
+      return '当前配置或运行状态不支持 Concord，请刷新后重试';
+    }
+    final source = await picker.pickerFile();
+    if (source == null || !mounted) return '已取消';
+    if (!const {'yaml', 'yml'}.contains(source.extension?.toLowerCase()) ||
+        (source.lengthSync() ?? 0) > maxConcordProfileBytes) {
+      return '请选择不超过 16 MiB 的 Concord YAML 文件';
+    }
+    final confirmed = await dialogs.showMessage(
+      context: context,
+      title: '本次使用 Concord 实验版？',
+      confirmText: '确认切换',
+      message: const TextSpan(
+        text:
+            '仅使用可信的独立 YAML。它将接管整机 VPN，使用文件内的路由、DNS 和节点，不沿用当前订阅或策略组。切换可能中断连接，不会更改默认内核。',
+      ),
+    );
+    if (confirmed != true || !mounted) return '已取消';
+    setState(() => _progress = '正在校验独立配置并切换 VPN…');
+    try {
+      return await withConcordProfile(
+        cache: await appPath.cacheDir.future,
+        bytes: source.readAsByteStream(),
+        onCleanupFailure: () =>
+            commonPrint.log('Concord staging cleanup failed'),
+        submit: (path) async {
+          if (!mounted) return '已取消';
+          final latest = await _service.getNativeStatus();
+          if (!mounted ||
+              latest.startedAt != initial.startedAt ||
+              latest.engine != initial.engine ||
+              ref.read(currentProfileProvider) != original ||
+              !AndroidCoreActions(
+                latest,
+                refreshFailed: _service.nativeStatusUnavailable.value,
+              ).canPrepareConcord) {
+            return '配置或连接已变化，请重新选择';
+          }
+          final outcome = await _service.startConcordCore(path);
+          final active = AndroidCoreActions(
+            _service.nativeStatus.value,
+            refreshFailed: _service.nativeStatusUnavailable.value,
+          );
+          if (outcome.started) {
+            return active.concordRunning
+                ? 'Concord 已启动，网络连通性待验证'
+                : '已发出启动请求，请刷新确认当前内核';
+          }
+          return outcome.restoredMihomo
+              ? 'Concord 启动失败，已恢复 Mihomo'
+              : '未切换到 Concord，请检查配置、VPN 权限和当前连接状态';
+        },
+      );
+    } on FormatException {
+      return '请选择非空且不超过 16 MiB 的 Concord YAML 文件';
+    }
+  }
+
   Future<String> _mihomo(bool start) async {
     final latest = await _service.getNativeStatus();
     if (!mounted ||
@@ -252,6 +316,8 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
           final running =
               actions.canControlMihomo && status?.state == 'STARTED';
           final native = actions.nativeRunning;
+          final concord = status?.isConcord == true;
+          final owned = status?.ownsRuntime == true;
           final exit = _lastExit;
           final available = status?.available == true;
           final sdk = status?.sdk ?? 0;
@@ -333,7 +399,7 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
               generateSection(
                 title: '连接配置',
                 items: [
-                  if (!widget.readOnly)
+                  if (!widget.readOnly && !owned)
                     ListItem.open(
                       leading: const GlyphIcon(AppGlyphs.proxies),
                       title: const Text('当前订阅'),
@@ -392,74 +458,114 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
                       const ListItem(title: Text('等待服务状态稳定')),
                   ],
                 ),
-                generateSection(
-                  title: 'sing-box',
-                  items: [
-                    if (native)
-                      ListItem.open(
-                        leading: const GlyphIcon(AppGlyphs.bolt),
-                        title: const Text('节点、流量与日志'),
-                        subtitle: const Text('查看运行数据与策略组'),
-                        widget: const AndroidNativeDashboard(),
-                      ),
-                    if (actions.canStopNative)
-                      ListItem(
-                        title: Text(native ? '停止 sing-box' : '释放 VPN 并清理会话'),
-                        onTap: enabled ? () => _perform(_stop) : null,
-                      )
-                    else if (failed || !actions.settled)
-                      const ListItem(title: Text('等待服务确认状态'))
-                    else if (!available)
-                      ListItem(
-                        title: Text(
-                          sdk > 0 && sdk < 29
-                              ? '需要 Android 10 或更高版本'
-                              : '未检测到原生组件',
+                if (concord || status?.concordInstalled == true)
+                  generateSection(
+                    title: 'Concord · 实验版',
+                    items: [
+                      if (concord)
+                        ListItem(
+                          title: const Text('停止 Concord'),
+                          subtitle: const Text('结束本次会话并返回普通首页'),
+                          onTap: enabled && actions.canStopNative
+                              ? () => _perform(_stop)
+                              : null,
+                        )
+                      else
+                        ListItem(
+                          leading: const GlyphIcon(AppGlyphs.code),
+                          title: const Text('从独立 YAML 启动 Concord'),
+                          subtitle: Text(
+                            failed || !actions.settled
+                                ? '等待服务确认状态'
+                                : owned
+                                ? '请先停止其他原生内核'
+                                : switch (status?.concordAdmission) {
+                                    'ready' => '手动接管整机 VPN · 不更改默认内核',
+                                    'notReady' => '等待订阅和 VPN 设置同步后刷新',
+                                    'vpnDisabled' =>
+                                      '需要启用 Android VPN，安全模式下不可用',
+                                    'incompatible' =>
+                                      '仅支持整机路由，不支持绕过、系统代理、分应用、DNS 劫持或 MITM。不会自动修改设置。',
+                                    _ => '当前环境不支持 Concord',
+                                  },
+                          ),
+                          onTap: enabled && actions.canPrepareConcord
+                              ? () => _perform(_concord)
+                              : null,
                         ),
-                        subtitle: Text(
-                          sdk > 0 && sdk < 29
-                              ? '当前系统可继续使用 Mihomo'
-                              : '请安装包含双内核的 Android 安装包，再刷新状态。',
-                        ),
-                      )
-                    else ...[
-                      ListItem(
-                        leading: const GlyphIcon(AppGlyphs.checkCircle),
-                        title: const Text('检查订阅兼容性'),
-                        subtitle: const Text('只做配置预检，不切换 VPN'),
-                        onTap: ready && profile != null
-                            ? () => _perform(() => _prepare(checkOnly: true))
-                            : null,
-                      ),
-                      ListItem(
-                        leading: const GlyphIcon(AppGlyphs.bolt),
-                        title: const Text('使用当前订阅切换'),
-                        subtitle: Text(
-                          profile == null ? '请先选择订阅' : '先校验配置，启动失败时尝试恢复 Mihomo',
-                        ),
-                        onTap: ready && profile != null
-                            ? () => _perform(() => _prepare())
-                            : null,
-                      ),
-                      ListItem(
-                        leading: const GlyphIcon(AppGlyphs.listAdd),
-                        title: const Text('仅导入兼容节点'),
-                        subtitle: const Text('全局代理 · 系统 DNS · 确认后切换'),
-                        onTap: ready && profile != null
-                            ? () => _perform(() => _prepare(nodesOnly: true))
-                            : null,
-                      ),
-                      ListItem(
-                        leading: const GlyphIcon(AppGlyphs.code),
-                        title: const Text('从 JSON 文件启动'),
-                        subtitle: const Text('选择包含 TUN 入站的 sing-box 原生配置'),
-                        onTap: ready
-                            ? () => _perform(() => _prepare(fromFile: true))
-                            : null,
-                      ),
                     ],
-                  ],
-                ),
+                  ),
+                if (!concord)
+                  generateSection(
+                    title: 'sing-box',
+                    items: [
+                      if (native)
+                        ListItem.open(
+                          leading: const GlyphIcon(AppGlyphs.bolt),
+                          title: const Text('节点、流量与日志'),
+                          subtitle: const Text('查看运行数据与策略组'),
+                          widget: const AndroidNativeDashboard(),
+                        ),
+                      if (actions.canStopNative)
+                        ListItem(
+                          title: Text(native ? '停止 sing-box' : '释放 VPN 并清理会话'),
+                          onTap: enabled ? () => _perform(_stop) : null,
+                        )
+                      else if (failed || !actions.settled)
+                        const ListItem(title: Text('等待服务确认状态'))
+                      else if (!available)
+                        ListItem(
+                          title: Text(
+                            sdk > 0 && sdk < 29
+                                ? '需要 Android 10 或更高版本'
+                                : '未检测到原生组件',
+                          ),
+                          subtitle: Text(
+                            sdk > 0 && sdk < 29
+                                ? '当前系统可继续使用 Mihomo'
+                                : '请安装包含双内核的 Android 安装包，再刷新状态。',
+                          ),
+                        )
+                      else ...[
+                        ListItem(
+                          leading: const GlyphIcon(AppGlyphs.checkCircle),
+                          title: const Text('检查订阅兼容性'),
+                          subtitle: const Text('只做配置预检，不切换 VPN'),
+                          onTap: ready && profile != null
+                              ? () => _perform(() => _prepare(checkOnly: true))
+                              : null,
+                        ),
+                        ListItem(
+                          leading: const GlyphIcon(AppGlyphs.bolt),
+                          title: const Text('使用当前订阅切换'),
+                          subtitle: Text(
+                            profile == null
+                                ? '请先选择订阅'
+                                : '先校验配置，启动失败时尝试恢复 Mihomo',
+                          ),
+                          onTap: ready && profile != null
+                              ? () => _perform(() => _prepare())
+                              : null,
+                        ),
+                        ListItem(
+                          leading: const GlyphIcon(AppGlyphs.listAdd),
+                          title: const Text('仅导入兼容节点'),
+                          subtitle: const Text('全局代理 · 系统 DNS · 确认后切换'),
+                          onTap: ready && profile != null
+                              ? () => _perform(() => _prepare(nodesOnly: true))
+                              : null,
+                        ),
+                        ListItem(
+                          leading: const GlyphIcon(AppGlyphs.code),
+                          title: const Text('从 JSON 文件启动'),
+                          subtitle: const Text('选择包含 TUN 入站的 sing-box 原生配置'),
+                          onTap: ready
+                              ? () => _perform(() => _prepare(fromFile: true))
+                              : null,
+                        ),
+                      ],
+                    ],
+                  ),
               ],
               generateSection(
                 title: '运行诊断',
@@ -471,8 +577,12 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
                       [
                         if (sdk > 0) 'Android API $sdk',
                         'Mihomo 内置',
-                        if (status != null && !failed)
+                        if (status != null && !failed) ...[
+                          status.concordInstalled
+                              ? 'Concord 实验版已安装'
+                              : 'Concord 不可用',
                           available ? 'sing-box 已安装' : 'sing-box 不可用',
+                        ],
                       ].join(' · '),
                     ),
                   ),
@@ -482,7 +592,7 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
                       title: Text('上次应用退出 · ${androidExitLabel(exit.reason)}'),
                       subtitle: Text(_stamp(exit.timestamp)),
                     ),
-                  if (!native && !widget.readOnly)
+                  if (!owned && !widget.readOnly)
                     ListItem.open(
                       leading: const GlyphIcon(AppGlyphs.code),
                       title: const Text('查看日志'),

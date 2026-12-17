@@ -6,6 +6,7 @@ on:
       - '.github/workflows/fic-concord-arm64-diagnostic.yaml'
       - 'android/**'
       - 'tool/check_android_concord_artifact.py'
+      - 'tool/ci/verify-concord-debug-pair.py'
 permissions:
   contents: read
 concurrency:
@@ -13,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   apk:
-    if: github.ref == 'refs/heads/ci/fic-upstream-20261214' && github.event_name == 'push'
+    if: github.repository == 'wxcvm/FlClash' && github.ref == 'refs/heads/ci/fic-upstream-20261214' && github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     env:
@@ -73,24 +74,38 @@ jobs:
           test "$(git -C concord rev-parse HEAD)" = 1a5fa60285bc2a864a5cd539c55a81f13b31eba0
           flutter pub get --enforce-lockfile
           printf 'flutter.sdk=%s\nsdk.dir=%s\n' "$FLUTTER_ROOT" "$ANDROID_HOME" > android/local.properties
-      - name: Build separate debug APK with both cores
+      - name: Build matching debug app and instrumentation APKs (no device execution)
         working-directory: android
-        run: gradle --no-daemon --max-workers=2 :app:assembleDebug -PflclashPrototypeConcord=true -Ptarget-platform=android-arm64
-      - name: Verify native libraries, debug signature and package identity
+        run: >-
+          gradle --no-daemon --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest
+          -PflclashPrototypeConcord=true -PflclashMihomoIsolated=true -Ptarget-platform=android-arm64
+      - name: Check native libraries, isolation, debug identities and instrumentation
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t apks < <(find build/app/outputs/apk/debug -maxdepth 1 -type f -name '*.apk')
-          test "${#apks[@]}" = 1
-          mkdir -p diagnostic
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          shopt -s nullglob
+          apps=(build/app/outputs/apk/debug/*.apk)
+          tests=(build/app/outputs/apk/androidTest/debug/*.apk)
+          if (( ${#apps[@]} != 1 || ${#tests[@]} != 1 )); then
+            echo 'Expected one app and one test APK' >&2
+            exit 1
+          fi
+          mkdir diagnostic
           apk=diagnostic/FIC-Concord-ARM64-diagnostic.apk
-          cp "${apks[0]}" "$apk"
+          test_apk=diagnostic/FIC-Concord-ARM64-androidTest.apk
+          cp "${apps[0]}" "$apk"
+          cp "${tests[0]}" "$test_apk"
           python3 tool/check_android_concord_artifact.py "$apk" --kind apk --abi arm64-v8a | tee diagnostic/contents.json
-          bt="$ANDROID_HOME/build-tools/36.0.0"
-          "$bt/apksigner" verify --verbose --print-certs "$apk" | tee diagnostic/signature.txt
-          "$bt/aapt" dump badging "$apk" > diagnostic/badging.txt
-          grep -F "package: name='com.follow.clash.dev'" diagnostic/badging.txt
-          sha256sum "$apk" > diagnostic/sha256.txt
+          python3 tool/ci/verify-concord-debug-pair.py "$ANDROID_HOME/build-tools/36.0.0" \
+            "$apk" "$test_apk" "$GITHUB_SHA" | tee diagnostic/pair.json
+          (
+            cd diagnostic
+            sha256sum *.apk > sha256.txt
+            sha256sum --strict --check sha256.txt
+            cat sha256.txt
+          )
+          echo 'Debug app + test APK verified together. No device, VPN or release test was run.' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: fic-concord-arm64-diagnostic

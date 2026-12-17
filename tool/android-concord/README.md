@@ -1,7 +1,8 @@
 # Android Concord VPN source candidate
-The Android service and its diagnostic host bridge are development-only and disabled by default.
-The opt-in Gradle property adds the service source and the Concord AAR dependency.
-Neither existing Android core nor the default UI selection is changed.
+The service is disabled by default. For a manual-selection Android debug build use
+both `-PflclashPrototypeConcord=true` and `-PflclashMihomoIsolated=true`. The
+first bundles the service and AAR; the second isolates the existing core.
+Neither the default core nor a saved subscription is changed.
 The JNI bridge is adapted from concord-net/FlClash dc3f620159197a3bfeb99f6d70185266d314de42.
 It uses a distinct Android/JNI namespace from the installed Mihomo bindings, and the
 same source pin used by that upstream release, concord-net/concord
@@ -15,12 +16,18 @@ The unexported, non-always-on service is isolated in the app's `:concord` proces
 Its private, same-UID Binder broker also checks the original per-session owner token;
 the controller serializes preflight, incumbent teardown, and candidacy, waits for
 process death before recovery, and checks the VPN permission again before handoff.
-Only the internal `ServiceController.startConcordForDiagnostic` entry requests it.
-No current Flutter method, persisted setting, service restart or default selects it.
-The restricted diagnostic accepts full-device routing only; unsupported access control,
-bypass, HTTP system proxy, split routes, and DNS-hijacking override are rejected.
-A subscription renderer, lifecycle/UI integration and real Android verification are
-still needed before this can be selected by users. The pinned core can internally configure its empty
+The Android core manager offers an explicit, one-session Concord action only
+with an admitted paired build on Android 10+. Choose a trusted, self-contained
+Concord YAML file (1 byte to 16 MiB). Confirm the full-device switch. The app
+streams a private copy, submits through ServiceState and removes the staging
+copy after preflight or handoff. No stored profile, ordinary start, recovery or
+default can silently request Concord. The internal diagnostic entry remains separate.
+
+The action refuses disabled VPN, access control, bypass, system proxy, split routes,
+DNS hijacking, MITM and unsupported congestion settings. It does not turn off those
+settings for the user. The current subscription is reserved for Mihomo recovery;
+it is not a Concord renderer. Device verification and a lossless subscription
+renderer remain prerequisites for making this the default. The pinned core can internally configure its empty
 fallback for invalid host configuration, but it returns a failed apply RPC. Never start
 listeners or establish/hand off the Android tunnel on that path. The core consumes an
 adopted descriptor even when it returns zero. Do not retry using the same descriptor.

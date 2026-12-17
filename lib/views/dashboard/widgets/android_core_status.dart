@@ -73,11 +73,15 @@ class AndroidCoreStatusCard extends ConsumerWidget {
                 ],
               ),
               Text(
-                status?.available == true &&
+                status?.concordInstalled == true &&
                         !runtime.nativeStatusUnavailable.value &&
-                        !status!.ownsRuntime &&
-                        hasProfile &&
-                        status.state == 'STARTED'
+                        !status!.ownsRuntime
+                    ? 'Concord 实验版 · 本次手动使用独立 YAML'
+                    : status?.available == true &&
+                          !runtime.nativeStatusUnavailable.value &&
+                          !status!.ownsRuntime &&
+                          hasProfile &&
+                          status.state == 'STARTED'
                     ? '双内核可用 · 检查订阅兼容性或切换到 sing-box'
                     : insight.suggestion,
                 maxLines: 2,

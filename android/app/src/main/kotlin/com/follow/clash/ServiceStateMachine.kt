@@ -32,6 +32,20 @@ internal const val INVALID_CONFIG_MESSAGE = "Invalid configuration."
 internal const val VPN_PERMISSION_MESSAGE = "VPN permission required."
 internal const val START_FAILED_MESSAGE = "Failed to start service."
 
+internal fun isConcordStagingPath(cache: File, profile: File): Boolean = runCatching {
+    val dir = profile.parentFile ?: return false
+    profile.isAbsolute && profile.name == "config.yaml" &&
+        dir.name.startsWith("concord-ui-") && dir.parentFile == cache &&
+        profile.canonicalFile == profile && profile.isFile && profile.length() in 1..16L * 1024 * 1024
+}.getOrDefault(false)
+
+internal fun VpnOptions.supportsConcord(): Boolean {
+    val fullRoutes = if (ipv6) setOf("0.0.0.0/0", "::/0") else setOf("0.0.0.0/0")
+    return enable && !allowBypass && !systemProxy && !accessControlProps.enable && !dnsHijacking &&
+        (routeAddress.isEmpty() || routeAddress.toSet() == fullRoutes) &&
+        congestionController.orEmpty().trim().lowercase() in setOf("", "cubic", "reno", "bbr")
+}
+
 private enum class StartOutcome {
     STARTED,
     FAILED,
@@ -199,24 +213,55 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         return host.scope.async { outcome.await() == StartOutcome.STARTED }
     }
 
-    fun requestNativeStart(config: File): Deferred<NativeStartResult> {
+    val concordAdmission: String
+        get() {
+            val state = sharedState
+            val options = state.vpnOptions
+            return when {
+                host.sdkInt < 29 || !host.concordAvailable -> "unavailable"
+                options == null || state.setupParams == null -> "notReady"
+                !options.enable -> "vpnDisabled"
+                state.mitm || options.nativeConfigPath != null || !options.supportsConcord() -> "incompatible"
+                else -> "ready"
+            }
+        }
+
+    fun requestNativeStart(config: File) = requestManualStart(config, concord = false)
+
+    fun requestConcordStart(config: File): Deferred<NativeStartResult> {
+        if (concordAdmission != "ready" || host.hasNativeOwner ||
+            (host.runtime != null) != isRunRequested ||
+            runState.value !in setOf(RunState.STARTED, RunState.STOPPED)
+        ) {
+            return CompletableDeferred(NativeStartResult(false, false, "Unavailable"))
+        }
+        return requestManualStart(config, concord = true)
+    }
+
+    private fun requestManualStart(config: File, concord: Boolean): Deferred<NativeStartResult> {
+        val original = sharedState
         val request = createRequest(running = true)
+        fun current() = isCurrent(request) && (!concord ||
+            (concordAdmission == "ready" && sharedState.vpnOptions == original.vpnOptions &&
+                sharedState.setupParams == original.setupParams))
         return host.scope.async {
             val result = startPreparationLock.withLock preparation@ {
-                val options = sharedState.vpnOptions?.copy(enable = true, nativeConfigPath = config.path)
+                val state = if (concord) original else sharedState
+                val options = state.vpnOptions?.copy(enable = true, nativeConfigPath = config.path)
                     ?: return@preparation NativeStartResult(false, false, MISSING_CONFIG_MESSAGE)
-                if (!isCurrent(request)) return@preparation NativeStartResult(false, false, "Superseded")
+                if (!current()) return@preparation NativeStartResult(false, false, "Superseded")
                 if (!prepareVpn(options)) return@preparation NativeStartResult(false, false, VPN_PERMISSION_MESSAGE)
                 transitionLock.withLock transition@ {
-                    if (!isCurrent(request)) return@transition NativeStartResult(false, false, "Superseded")
+                    if (!current()) return@transition NativeStartResult(false, false, "Superseded")
                     transitioning(RunState.STARTING) {
                         try {
-                            host.startNativeService(options).also { outcome ->
-                                if (outcome.started) {
-                                    manualNativePath = config.path
-                                    nativeRunToken = request
-                                }
+                            val outcome = if (concord) host.startConcordService(options, ::current)
+                                else host.startNativeService(options)
+                            if (outcome.started) {
+                                manualNativePath = config.path
+                                nativeRunToken = if (concord) null else request
                             }
+                            outcome
                         } catch (error: CancellationException) {
                             throw error
                         } catch (error: Exception) {

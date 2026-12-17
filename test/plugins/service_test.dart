@@ -287,6 +287,57 @@ void main() {
       expect(calls[7].arguments, {'path': '/profile.json'});
     });
 
+    test(
+      'Concord always uses its own command and refreshes confirmed ownership',
+      () async {
+        mockChannel(
+          (call) async => switch (call.method) {
+            'startConcordCore' => {'started': true},
+            'nativeCoreStatus' => {
+              'engine': 'concord',
+              'nativeOwner': true,
+              'mihomoSuspended': true,
+              'state': 'STARTED',
+            },
+            _ => throw StateError('Unexpected call: ${call.method}'),
+          },
+        );
+        final service = Service();
+        final result = await service.startConcordCore(
+          '/cache/concord-ui-X/config.yaml',
+        );
+        expect(result.started, isTrue);
+        expect(service.nativeOwnsRuntime, isTrue);
+        expect(service.nativeStatus.value?.engine, 'concord');
+        expect(calls.map((call) => call.method), [
+          'startConcordCore',
+          'nativeCoreStatus',
+        ]);
+        expect(
+          (calls.first.arguments as Map)['path'],
+          '/cache/concord-ui-X/config.yaml',
+        );
+      },
+    );
+
+    test(
+      'unavailable Concord bridge does not fall back to sing-box or Mihomo',
+      () async {
+        mockChannel(
+          (call) async =>
+              call.method == 'nativeCoreStatus' ? {'engine': 'idle'} : null,
+        );
+        expect(
+          (await Service().startConcordCore('/config.yaml')).started,
+          isFalse,
+        );
+        expect(calls.map((call) => call.method), [
+          'startConcordCore',
+          'nativeCoreStatus',
+        ]);
+      },
+    );
+
     test('native start, switch and stop refresh actual ownership', () async {
       var engine = 'idle';
       mockChannel((call) async {

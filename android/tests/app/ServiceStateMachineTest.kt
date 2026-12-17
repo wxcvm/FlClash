@@ -97,6 +97,9 @@ private class FakeHost(override val scope: CoroutineScope) : ServiceStateHost {
     var startSucceeds = true
     var nativeStartResult = NativeStartResult(true, false, "")
     var nativeStartCalls = 0
+    override var concordAvailable = false
+    var concordStartCalls = 0
+    var beforeConcordHandoff: (() -> Unit)? = null
     override var hasNativeOwner = false
     var vpnPermissionGranted = true
     var localNetworkPermissionGranted = true
@@ -183,6 +186,17 @@ private class FakeHost(override val scope: CoroutineScope) : ServiceStateHost {
         return nativeStartResult
     }
 
+    override suspend fun startConcordService(options: VpnOptions, current: () -> Boolean): NativeStartResult {
+        concordStartCalls++
+        beforeConcordHandoff?.invoke()
+        if (!current()) return NativeStartResult(false, false, "Superseded")
+        if (nativeStartResult.started) {
+            runtime = ServiceRuntime(true, STARTED_AT, options.nativeConfigPath, concord = true)
+            hasNativeOwner = true
+        }
+        return nativeStartResult
+    }
+
     override suspend fun stopService() {
         stopCalls++
         runtime = null
@@ -192,6 +206,152 @@ private class FakeHost(override val scope: CoroutineScope) : ServiceStateHost {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ServiceStateMachineTest {
+    private fun concordState() = configuredState().copy(vpnOptions = vpnOptions().copy(systemProxy = false))
+
+    @Test
+    fun `Concord needs independent capability and full-device settings`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        val valid = concordState()
+        val options = valid.vpnOptions!!
+        machine.syncSharedState(valid)
+        assertEquals("unavailable", machine.concordAdmission)
+        assertFalse(machine.requestConcordStart(File("candidate")).await().started)
+        host.concordAvailable = true
+        val conflicts = listOf(
+            options.copy(allowBypass = true),
+            options.copy(systemProxy = true),
+            options.copy(accessControlProps = options.accessControlProps.copy(enable = true)),
+            options.copy(dnsHijacking = true),
+            options.copy(routeAddress = listOf("10.0.0.0/8")),
+            options.copy(ipv6 = true, routeAddress = listOf("0.0.0.0/0")),
+            options.copy(congestionController = "unknown"),
+            options.copy(nativeConfigPath = "previous.json"),
+            options.copy(enable = false),
+        ).map { valid.copy(vpnOptions = it) } + listOf(
+            valid.copy(setupParams = null), valid.copy(mitm = true), valid.copy(vpnOptions = null),
+        )
+        for (conflict in conflicts) {
+            machine.syncSharedState(conflict)
+            assertFalse(machine.requestConcordStart(File("candidate")).await().started)
+            assertFalse(machine.isRunRequested)
+        }
+        assertEquals(0, host.concordStartCalls)
+        assertEquals(0, host.nativeStartCalls)
+        assertTrue(options.copy(ipv6 = true, routeAddress = listOf("0.0.0.0/0", "::/0")).supportsConcord())
+    }
+
+    @Test
+    fun `manual Concord startup never rewrites ordinary start or sing-box`() = runTest {
+        val host = FakeHost(backgroundScope)
+        host.concordAvailable = true
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(concordState())
+        assertTrue(machine.requestStart().await())
+        assertEquals("mihomo", host.runtime?.engine)
+        assertTrue(machine.requestConcordStart(File("manual.yaml")).await().started)
+        assertEquals("concord", host.runtime?.engine)
+        assertTrue(machine.requestStart().await())
+        assertEquals("concord", host.runtime?.engine)
+        assertEquals(1, host.concordStartCalls)
+        assertEquals(0, host.nativeStartCalls)
+        assertFalse(machine.requestConcordStart(File("duplicate.yaml")).await().started)
+        assertEquals(1, host.concordStartCalls)
+        assertTrue(machine.requestMihomoStart().await())
+        assertEquals("mihomo", host.runtime?.engine)
+        assertEquals(null, host.runtime?.nativeConfigPath)
+        assertTrue(machine.requestNativeStart(File("ordinary.json")).await().started)
+        assertEquals("sing-box", host.runtime?.engine)
+        assertFalse(machine.requestConcordStart(File("other.yaml")).await().started)
+        assertEquals("sing-box", host.runtime?.engine)
+    }
+
+    @Test
+    fun `Concord permission denial and failed preflight preserve incumbent`() = runTest {
+        val host = FakeHost(backgroundScope)
+        host.concordAvailable = true
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(concordState())
+        assertTrue(machine.requestStart().await())
+        val before = host.runtime
+        host.vpnPermissionGranted = false
+        assertFalse(machine.requestConcordStart(File("manual.yaml")).await().started)
+        assertEquals(0, host.concordStartCalls)
+        assertEquals(before, host.runtime)
+        host.vpnPermissionGranted = true
+        host.nativeStartResult = NativeStartResult(false, false, "Rejected")
+        assertFalse(machine.requestConcordStart(File("manual.yaml")).await().started)
+        assertEquals(1, host.concordStartCalls)
+        assertEquals(before, host.runtime)
+        assertEquals(RunState.STARTED, machine.runState.value)
+        assertEquals(0, host.stopCalls)
+    }
+
+    @Test
+    fun `stale Concord settings cannot replace the active route`() = runTest {
+        val host = FakeHost(backgroundScope)
+        host.concordAvailable = true
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(concordState())
+        assertTrue(machine.requestStart().await())
+        host.beforeConcordHandoff = { machine.syncSharedState(configuredState()) }
+        assertFalse(machine.requestConcordStart(File("manual.yaml")).await().started)
+        assertEquals("mihomo", host.runtime?.engine)
+        assertEquals(0, host.nativeStartCalls)
+    }
+
+    @Test
+    fun `new stop cancels Concord at the permission dialog`() = runTest {
+        val host = FakeHost(backgroundScope)
+        host.concordAvailable = true
+        val app = FakeApp(holdVpnPreparation = true)
+        host.app = app
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(concordState())
+        val start = machine.requestConcordStart(File("manual.yaml"))
+        testScheduler.runCurrent()
+        assertTrue(machine.requestStop().await())
+        assertFalse(start.await().started)
+        assertEquals(1, app.cancelledPreparations)
+        assertEquals(0, host.concordStartCalls)
+        assertEquals(RunState.STOPPED, machine.runState.value)
+    }
+
+    @Test
+    fun `lost Concord owner is never retried through sing-box`() = runTest {
+        val host = FakeHost(backgroundScope)
+        host.concordAvailable = true
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(concordState())
+        assertTrue(machine.requestConcordStart(File("manual.yaml")).await().started)
+        host.runtime = null
+        host.hasNativeOwner = false
+        machine.handleServiceLost(machine.captureRequestToken(), vpnOptions().copy(nativeConfigPath = "manual.yaml"))
+        assertEquals(0, host.nativeStartCalls)
+        assertEquals(RunState.STOPPED, machine.runState.value)
+        assertTrue(machine.requestStart().await())
+        assertEquals("mihomo", host.runtime?.engine)
+    }
+
+    @Test
+    fun `only bounded private Concord staging files are accepted`() {
+        val cache = kotlin.io.path.createTempDirectory().toFile().canonicalFile
+        try {
+            val dir = File(cache, "concord-ui-A123").apply { mkdir() }
+            val file = File(dir, "config.yaml").apply { writeText("mode: rule") }
+            assertTrue(isConcordStagingPath(cache, file))
+            assertFalse(isConcordStagingPath(cache, File(cache, "config.yaml").apply { writeText("x") }))
+            assertFalse(isConcordStagingPath(cache, File(dir, "other.yaml").apply { writeText("x") }))
+            assertFalse(isConcordStagingPath(cache, File(dir, "../concord-ui-A123/config.yaml")))
+            file.writeText("")
+            assertFalse(isConcordStagingPath(cache, file))
+            java.io.RandomAccessFile(file, "rw").use { it.setLength(16L * 1024 * 1024 + 1) }
+            assertFalse(isConcordStagingPath(cache, file))
+        } finally {
+            cache.deleteRecursively()
+        }
+    }
+
     @Test
     fun `system VPN restore bypasses tile and forces Mihomo VPN mode`() = runTest {
         val host = FakeHost(backgroundScope)

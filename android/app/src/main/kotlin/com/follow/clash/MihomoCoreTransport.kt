@@ -17,7 +17,7 @@ internal object MihomoCoreTransport {
 
     @Synchronized
     fun get(): MihomoCoreControl {
-        check(!suspendedForNative) { "Mihomo is suspended while sing-box owns the VPN" }
+        check(!suspendedForNative) { "Mihomo is suspended while another core owns the VPN" }
         client?.takeIf { it.alive && it.connected }?.let { return it }
         check(client?.alive != true) { "Previous Mihomo process has not exited" }
         if (client != null) needsInit = true // Unexpected process loss also invalidates Go initialization.

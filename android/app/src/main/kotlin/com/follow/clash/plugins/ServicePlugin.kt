@@ -103,6 +103,7 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             }
             "validateNativeCore" -> validateNativeCore(call, result)
             "startNativeCore" -> startNativeCore(call, result)
+            "startConcordCore" -> startNativeCore(call, result, concord = true)
             "stopNativeCore" -> stopNativeCore(call, result)
             "startMihomoCore" -> startMihomoCore(call, result)
             else -> result.notImplemented()
@@ -179,7 +180,8 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private fun nativeStatus(): Map<String, Any> = mapOf(
         "sdk" to android.os.Build.VERSION.SDK_INT,
         "available" to SingBoxVpnControl.isAvailable(GlobalState.application),
-        "engine" to (ServiceController.runtime?.let { if (it.nativeConfigPath != null) "sing-box" else "mihomo" } ?: "idle"),
+        "concordAdmission" to ServiceState.concordAdmission,
+        "engine" to (ServiceController.runtime?.engine ?: "idle"),
         "nativeOwner" to ServiceController.hasNativeOwner,
         "mihomoSuspended" to ServiceController.mihomoSuspended,
         "startedAt" to (ServiceController.runtime?.startedAtMillis ?: 0L),
@@ -199,25 +201,26 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         }
     }
 
-    private fun startNativeCore(call: MethodCall, result: MethodChannel.Result) {
+    private fun startNativeCore(call: MethodCall, result: MethodChannel.Result, concord: Boolean = false) {
         val path = call.argument<String>("path")
         if (path.isNullOrBlank()) {
-            result.error("INVALID_ARGUMENT", "Select a native JSON config", null)
+            result.error("INVALID_ARGUMENT", "Select a native profile", null)
             return
         }
+        val file = File(path)
         commandRevision = call.argument<Int>("revision") ?: commandRevision
-        val request = ServiceState.requestNativeStart(File(path))
+        val request = if (concord) ServiceState.requestConcordStart(file) else ServiceState.requestNativeStart(file)
         scope.launch {
             runCatching { request.await() }
                 .onSuccess { outcome ->
                     result.success(mapOf(
                         "started" to outcome.started,
                         "restoredMihomo" to outcome.restoredMihomo,
-                        "error" to outcome.error,
-                        "engine" to (ServiceController.runtime?.let { if (it.nativeConfigPath != null) "sing-box" else "mihomo" } ?: "idle"),
+                        "error" to if (concord) "" else outcome.error,
+                        "engine" to (ServiceController.runtime?.engine ?: "idle"),
                     ))
                 }
-                .onFailure { result.error("NATIVE_START", it.message, null) }
+                .onFailure { result.error("NATIVE_START", if (concord) "Concord start failed" else it.message, null) }
         }
     }
 

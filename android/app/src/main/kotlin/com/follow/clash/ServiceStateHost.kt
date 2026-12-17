@@ -20,9 +20,16 @@ internal data class ServiceRuntime(
     val vpn: Boolean,
     val startedAtMillis: Long,
     val nativeConfigPath: String? = null,
+    val concord: Boolean = false,
 ) {
+    val engine: String get() = when {
+        concord -> "concord"
+        nativeConfigPath != null -> "sing-box"
+        else -> "mihomo"
+    }
+
     fun matches(options: VpnOptions?): Boolean =
-        options != null && vpn == options.enable && nativeConfigPath == options.nativeConfigPath
+        !concord && options != null && vpn == options.enable && nativeConfigPath == options.nativeConfigPath
 }
 
 /**
@@ -33,6 +40,7 @@ internal interface ServiceStateHost {
     val scope: CoroutineScope
     val runtime: ServiceRuntime?
     val hasNativeOwner: Boolean get() = false
+    val concordAvailable: Boolean get() = false
     val homeDirPath: String
     val sdkInt: Int
 
@@ -63,6 +71,9 @@ internal interface ServiceStateHost {
     suspend fun startNativeService(options: VpnOptions): NativeStartResult =
         NativeStartResult(startService(options), false, "")
 
+    suspend fun startConcordService(options: VpnOptions, current: () -> Boolean): NativeStartResult =
+        NativeStartResult(false, false, "Unavailable")
+
     suspend fun stopService()
 }
 
@@ -92,6 +103,8 @@ internal object AndroidServiceStateHost : ServiceStateHost {
 
     override val hasNativeOwner: Boolean
         get() = ServiceController.hasNativeOwner
+
+    override val concordAvailable: Boolean get() = ServiceController.concordAvailable
 
     override val homeDirPath: String
         get() = GlobalState.application.filesDir.path
@@ -162,6 +175,9 @@ internal object AndroidServiceStateHost : ServiceStateHost {
 
     override suspend fun startNativeService(options: VpnOptions): NativeStartResult =
         ServiceController.startNativeForUi(options)
+
+    override suspend fun startConcordService(options: VpnOptions, current: () -> Boolean): NativeStartResult =
+        ServiceController.startConcordForUi(options, current)
 
     override suspend fun stopService() = ServiceController.stop()
 }

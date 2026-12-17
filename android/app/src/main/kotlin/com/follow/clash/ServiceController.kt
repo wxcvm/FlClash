@@ -82,7 +82,7 @@ object ServiceController {
                 val call = JSONObject(data)
                 val response = JSONObject().put("id", call.optString("id"))
                     .put("error", JSONObject().put("code", "core_unavailable")
-                        .put("message", "Mihomo is suspended while sing-box owns the VPN"))
+                        .put("message", "Mihomo is suspended while another core owns the VPN"))
                 callback(Result.success(response.toString().encodeToByteArray()))
             }
         }
@@ -215,7 +215,16 @@ object ServiceController {
         startNative(options)
     }
 
-    // Internal diagnostic host bridge only. No saved options, defaults or Flutter entry select Concord.
+    internal val concordAvailable: Boolean
+        get() = MihomoCoreTransport.isolated && ConcordVpnControl.isAvailable(GlobalState.application)
+
+    internal suspend fun startConcordForUi(options: VpnOptions, current: () -> Boolean): NativeStartResult = lock.withLock {
+        val profile = File(requireNotNull(options.nativeConfigPath))
+        val valid = withContext(Dispatchers.IO) { isConcordStagingPath(GlobalState.application.cacheDir, profile) }
+        if (!valid || !concordAvailable || !current()) return@withLock NativeStartResult(false, false, "Unavailable")
+        startNative(options, concord = true, current = current)
+    }
+
     internal suspend fun startConcordForDiagnostic(options: VpnOptions, profile: File): NativeStartResult = lock.withLock {
         startNative(options.copy(nativeConfigPath = profile.path), concord = true)
     }
@@ -285,7 +294,11 @@ object ServiceController {
         }
     }
 
-    private suspend fun startNative(options: VpnOptions, concord: Boolean = false): NativeStartResult {
+    private suspend fun startNative(
+        options: VpnOptions,
+        concord: Boolean = false,
+        current: () -> Boolean = { true },
+    ): NativeStartResult {
         val app = GlobalState.application
         val path = options.nativeConfigPath ?: return NativeStartResult(false, false, "Native profile is missing")
         val available = if (concord) ConcordVpnControl.isAvailable(app) else SingBoxVpnControl.isAvailable(app)
@@ -297,12 +310,7 @@ object ServiceController {
             if (android.net.VpnService.prepare(app) != null) {
                 return NativeStartResult(false, false, "Android VPN consent required before Concord")
             }
-            val fullRoutes = if (options.ipv6) setOf("0.0.0.0/0", "::/0") else setOf("0.0.0.0/0")
-            val cc = options.congestionController.orEmpty().trim().lowercase()
-            if (options.allowBypass || options.systemProxy || options.accessControlProps.enable ||
-                options.dnsHijacking || (options.routeAddress.isNotEmpty() && options.routeAddress.toSet() != fullRoutes) ||
-                cc !in setOf("", "cubic", "reno", "bbr")
-            ) {
+            if (!options.supportsConcord()) {
                 return NativeStartResult(false, false, "Concord prototype requires supported full-device VPN settings")
             }
         }
@@ -335,11 +343,6 @@ object ServiceController {
             return NativeStartResult(false, false, preflight.exceptionOrNull()?.message.orEmpty())
         }
         return withContext(NonCancellable) {
-            if (concord && android.net.VpnService.prepare(app) != null) {
-                candidate.stopIfConnected()
-                candidate.unbind()
-                return@withContext NativeStartResult(false, false, "Android VPN permission changed before Concord handoff")
-            }
             if (MihomoCoreTransport.isolated && !runCatching {
                     withContext(Dispatchers.IO) {
                         MihomoCoreTransport.resumeAfterNative() && MihomoCoreTransport.canSuspend()
@@ -348,6 +351,11 @@ object ServiceController {
                 candidate.stopIfConnected()
                 candidate.unbind()
                 return@withContext NativeStartResult(false, false, "Mihomo cannot hand off; check always-on/lockdown VPN")
+            }
+            if (concord && (!current() || !runCatching { android.net.VpnService.prepare(app) == null }.getOrDefault(false))) {
+                candidate.stopIfConnected()
+                candidate.unbind()
+                return@withContext NativeStartResult(false, false, "Concord handoff is no longer permitted")
             }
             if (!stopForHandoff()) {
                 candidate.stopIfConnected()
@@ -386,6 +394,7 @@ object ServiceController {
                 vpn = true,
                 startedAtMillis = System.currentTimeMillis(),
                 nativeConfigPath = path,
+                concord = concord,
             )
             NativeStartResult(true, false, "")
         }

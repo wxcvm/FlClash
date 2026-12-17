@@ -37,10 +37,10 @@ import org.json.JSONObject
 
 /** Explicitly opt-in, app-only, real forwarding test of the production controller. */
 internal class DualCoreVpnAcceptance(private val runner: Instrumentation, private val handover: Boolean,
-    private val nativeProxy: Boolean, private val soakSeconds: Int, private val mihomoSoakSeconds: Int) {
+    private val nativeProxy: Boolean, private val soakSeconds: Int, private val mihomoSoakSeconds: Int) : VpnAcceptanceProbes() {
     private val context = runner.targetContext
-    private val cm = context.getSystemService(ConnectivityManager::class.java)
-    private val am = context.getSystemService(ActivityManager::class.java)
+    private val cm = requireNotNull(context.getSystemService(ConnectivityManager::class.java))
+    private val am = requireNotNull(context.getSystemService(ActivityManager::class.java))
     private val packageName = context.packageName
     private val reports = JSONArray()
 
@@ -160,25 +160,6 @@ internal class DualCoreVpnAcceptance(private val runner: Instrumentation, privat
         }
     }
 
-    private fun dns(network: Network, address: String = "172.19.0.1", server: String = "172.19.0.2"): Long {
-        val id = ThreadLocalRandom.current().nextInt(65536)
-        val query = ProbeDnsMessage.query(id)
-        val started = SystemClock.elapsedRealtime()
-        DatagramSocket(null).use { socket ->
-            network.bindSocket(socket)
-            socket.bind(InetSocketAddress(0))
-            socket.connect(InetAddress.getByName(server), 53)
-            check(socket.localAddress.hostAddress == address) { "DNS bypassed expected TUN" }
-            socket.soTimeout = 8000
-            socket.send(DatagramPacket(query, query.size))
-            val bytes = ByteArray(4096)
-            val answer = DatagramPacket(bytes, bytes.size)
-            socket.receive(answer)
-            ProbeDnsMessage.verify(bytes, answer.length, id)
-        }
-        return SystemClock.elapsedRealtime() - started
-    }
-
     // Keep the same VPN and core alive throughout. A new socket on each
     // sample distinguishes stale existing connections from new dial failures.
     private suspend fun verifyMihomoSoak() {
@@ -258,14 +239,6 @@ internal class DualCoreVpnAcceptance(private val runner: Instrumentation, privat
         runner.sendStatus(0, Bundle().apply { putString("phase", report.toString()) })
     }
 
-    private suspend fun rpc(request: String): String = withTimeout(10_000) {
-        suspendCancellableCoroutine { continuation ->
-            ServiceController.invokeMethod(request) { response ->
-                continuation.resumeWith(response.map { it.decodeToString() })
-            }.onFailure { continuation.resumeWithException(it) }
-        }
-    }
-
     private fun phase(name: String, address: String, active: String, inactive: String) {
         waitFor("$name process topology") {
             val names = processes().map { it.processName }
@@ -318,8 +291,37 @@ internal class DualCoreVpnAcceptance(private val runner: Instrumentation, privat
         cm.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true &&
             cm.getLinkProperties(network)?.linkAddresses?.any { it.address.hostAddress == address } == true
     }
+}
 
-    private fun https(network: Network, address: String, host: String = "cloudflare-dns.com",
+internal abstract class VpnAcceptanceProbes {
+    protected fun dns(network: Network, address: String = "172.19.0.1", server: String = "172.19.0.2"): Long {
+        val id = ThreadLocalRandom.current().nextInt(65536)
+        val query = ProbeDnsMessage.query(id)
+        val started = SystemClock.elapsedRealtime()
+        DatagramSocket(null).use { socket ->
+            network.bindSocket(socket)
+            socket.bind(InetSocketAddress(0))
+            socket.connect(InetAddress.getByName(server), 53)
+            check(socket.localAddress.hostAddress == address) { "DNS bypassed expected TUN" }
+            socket.soTimeout = 8000
+            socket.send(DatagramPacket(query, query.size))
+            val bytes = ByteArray(4096)
+            val answer = DatagramPacket(bytes, bytes.size)
+            socket.receive(answer)
+            ProbeDnsMessage.verify(bytes, answer.length, id)
+        }
+        return SystemClock.elapsedRealtime() - started
+    }
+
+    protected suspend fun rpc(request: String): String = withTimeout(10_000) {
+        suspendCancellableCoroutine { continuation ->
+            ServiceController.invokeMethod(request) { response ->
+                continuation.resumeWith(response.map { it.decodeToString() })
+            }.onFailure { continuation.resumeWithException(it) }
+        }
+    }
+
+    protected fun https(network: Network, address: String, host: String = "cloudflare-dns.com",
         destination: InetAddress = InetAddress.getByName("1.1.1.1")): Long {
         val started = SystemClock.elapsedRealtime()
         network.socketFactory.createSocket().use { raw ->
