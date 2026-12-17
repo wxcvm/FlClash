@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:fl_clash/common/common.dart';
+
 import 'package:fl_clash/core/android_core_insight.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/state.dart';
@@ -31,9 +33,11 @@ class AndroidCoreStatusCard extends ConsumerWidget {
           status,
           hasProfile: hasProfile,
           refreshFailed: runtime.nativeStatusUnavailable.value,
+          languageCode: Localizations.localeOf(context).languageCode,
         );
         return DashboardCard(
-          semanticLabel: '内核状态：${insight.engine} · ${insight.status}',
+          semanticLabel:
+              '${context.appLocalizations.coreStatus}: ${insight.engine} · ${insight.status}',
           onTap: () => unawaited(
             showSheet<void>(
               context: context,
@@ -44,9 +48,9 @@ class AndroidCoreStatusCard extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 8,
             children: [
-              const DashboardCardHeader(
+              DashboardCardHeader(
                 glyph: AppGlyphs.cpu,
-                title: '内核管理',
+                title: androidCoreManagementTitle(context),
                 chevron: true,
               ),
               Wrap(
@@ -73,17 +77,7 @@ class AndroidCoreStatusCard extends ConsumerWidget {
                 ],
               ),
               Text(
-                status?.concordInstalled == true &&
-                        !runtime.nativeStatusUnavailable.value &&
-                        !status!.ownsRuntime
-                    ? 'Concord 实验版 · 本次手动使用独立 YAML'
-                    : status?.available == true &&
-                          !runtime.nativeStatusUnavailable.value &&
-                          !status!.ownsRuntime &&
-                          hasProfile &&
-                          status.state == 'STARTED'
-                    ? '双内核可用 · 检查订阅兼容性或切换到 sing-box'
-                    : insight.suggestion,
+                insight.suggestion,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),

@@ -19,99 +19,149 @@ class AndroidCoreInsight {
     AndroidNativeStatus? native, {
     required bool hasProfile,
     bool refreshFailed = false,
+    String languageCode = 'zh',
   }) {
+    String t(String chinese, String english) =>
+        languageCode == 'zh' ? chinese : english;
     if (refreshFailed) {
-      return const AndroidCoreInsight(
-        engine: '状态待确认',
-        status: '读取失败',
-        explanation: '无法获取最新内核状态，之前的显示可能已过期。',
-        suggestion: '请刷新状态；不会自行重启 VPN。',
+      return AndroidCoreInsight(
+        engine: t('状态待确认', 'Status unknown'),
+        status: t('读取失败', 'Read failed'),
+        explanation: t(
+          '无法获取最新内核状态，之前的显示可能已过期。',
+          'Unable to read the latest core status. The previous status may be outdated.',
+        ),
+        suggestion: t(
+          '请刷新状态；不会自行重启 VPN。',
+          'Refresh to check. This will not restart your VPN.',
+        ),
       );
     }
     if (native == null) {
-      return const AndroidCoreInsight(
-        engine: '正在读取',
-        status: '检查中',
-        explanation: '正在从 Android VPN 服务读取实际内核状态。',
-        suggestion: '等待状态返回，暂不判断网络是否可用。',
-      );
-    }
-
-    final standby = native.concordInstalled
-        ? '可在内核管理中查看 Concord 实验版的使用条件。'
-        : native.available
-        ? 'sing-box 原生内核已安装，但不代表当前正在使用。'
-        : '当前安装包未提供 sing-box 原生内核。';
-    if (native.state == 'STARTING') {
       return AndroidCoreInsight(
-        engine: '正在启动',
-        status: '切换中',
-        explanation: 'VPN 服务正在启动，当前出口尚不能确定。',
-        suggestion: '等待启动结果，不需要重复导入或切换。$standby',
+        engine: t('正在读取', 'Reading status'),
+        status: t('检查中', 'Checking'),
+        explanation: t(
+          '正在从 Android VPN 服务读取实际内核状态。',
+          'Reading the current core from the Android VPN service.',
+        ),
+        suggestion: t(
+          '等服务确认后再判断当前内核。',
+          'Wait for the service to confirm the current core.',
+        ),
       );
     }
-    if (native.state == 'STOPPING') {
-      return const AndroidCoreInsight(
-        engine: '正在停止',
-        status: '切换中',
-        explanation: 'VPN 服务正在停止，之前的连接可能已结束。',
-        suggestion: '等待状态稳定，不要把这一过程当成节点不可用。',
+    if (native.state == 'STARTING' || native.state == 'STOPPING') {
+      final starting = native.state == 'STARTING';
+      return AndroidCoreInsight(
+        engine: starting ? t('正在启动', 'Starting') : t('正在停止', 'Stopping'),
+        status: t('切换中', 'In progress'),
+        explanation: starting
+            ? t(
+                'VPN 服务正在启动，当前内核尚不能确认。',
+                'The VPN is starting. The active core is not confirmed yet.',
+              )
+            : t(
+                'VPN 服务正在停止，之前的连接可能已结束。',
+                'The VPN is stopping. The previous connection may have ended.',
+              ),
+        suggestion: t('请等连接状态稳定。', 'Wait for the connection to settle.'),
       );
     }
     if (native.state == 'STARTED' &&
         native.isConcord &&
         native.nativeOwner &&
         native.mihomoSuspended) {
-      return const AndroidCoreInsight(
+      return AndroidCoreInsight(
         engine: 'Concord',
-        status: '已启动',
-        explanation: '当前 VPN 使用独立的 Concord 配置，未修改原订阅。',
-        suggestion: '启动不代表网络已连通。可停止本次会话或切回 Mihomo。',
+        status: t('已启动', 'Started'),
+        explanation: t(
+          '当前 VPN 使用已有 Concord 实验会话，未修改订阅。',
+          'The VPN is using an existing Concord experimental session. The subscription is unchanged.',
+        ),
+        suggestion: t(
+          '启动不代表节点可用。可停止会话或切回 Mihomo。',
+          'Startup does not verify connectivity. Stop the session or switch back to Mihomo.',
+        ),
       );
     }
     if (native.ownsRuntime && native.engine != 'sing-box') {
-      return const AndroidCoreInsight(
-        engine: '切换待完成',
-        status: '状态未稳定',
-        explanation: '原生内核仍占有 VPN 运行环境，但尚未确认活动内核。',
-        suggestion: '先检查运行状态，不应根据旧的节点测速自动切换。',
+      return AndroidCoreInsight(
+        engine: t('内核待确认', 'Core unconfirmed'),
+        status: t('状态未稳定', 'Unsettled'),
+        explanation: t(
+          '实验会话仍占用 VPN，实际运行内核尚未确认。',
+          'An experimental session still owns the VPN. The active core is unconfirmed.',
+        ),
+        suggestion: t('请刷新状态确认。', 'Refresh to confirm the status.'),
       );
     }
     if (native.state == 'STARTED' && native.engine == 'sing-box') {
-      return const AndroidCoreInsight(
+      return AndroidCoreInsight(
         engine: 'sing-box',
-        status: '已启动',
-        explanation: '当前 Android VPN 由 sing-box 运行；Mihomo 不是活动内核。',
-        suggestion: '内核启动不代表节点可用，实际连通性仍需网络检测。',
+        status: t('已启动', 'Started'),
+        explanation: t(
+          '当前 VPN 使用已有 sing-box 实验会话。',
+          'The VPN is using an existing sing-box experimental session.',
+        ),
+        suggestion: t(
+          '启动不代表节点可用。可停止会话或切回 Mihomo。',
+          'Startup does not verify connectivity. Stop the session or switch back to Mihomo.',
+        ),
       );
     }
     if (native.state == 'STARTED' && native.engine == 'mihomo') {
       return AndroidCoreInsight(
         engine: 'Mihomo',
-        status: '已启动',
-        explanation: '当前 Android VPN 由 Mihomo 运行。$standby',
+        status: t('已启动', 'Started'),
+        explanation: t(
+          '当前 Android VPN 由 Mihomo 运行。',
+          'The Android VPN is currently running Mihomo.',
+        ),
         suggestion: hasProfile
-            ? '已选择订阅，可按需切换内核；实际连通性仍需网络检测。'
-            : '尚未选择订阅，无法判断节点的协议兼容性。',
+            ? t('Mihomo 正在使用当前订阅。', 'Mihomo is using the current subscription.')
+            : t('尚未选择订阅。', 'No subscription selected.'),
       );
     }
     if (native.state == 'STOPPED') {
       return AndroidCoreInsight(
-        engine: '未运行',
-        status: '已停止',
-        explanation: 'FlClash 的 Android VPN 服务当前没有活动内核。$standby',
+        engine: t('未运行', 'Not running'),
+        status: t('已停止', 'Stopped'),
+        explanation: t(
+          'FlClash 的 Android VPN 服务当前没有活动内核。',
+          'FlClash does not have an active Android VPN core.',
+        ),
         suggestion: hasProfile
-            ? '已有订阅，但目前没有运行中的 FlClash 内核。'
-            : '尚未选择订阅，且 VPN 服务未启动。',
+            ? t(
+                '可用 Mihomo 连接当前订阅。',
+                'Connect using Mihomo and the current subscription.',
+              )
+            : t(
+                '尚未选择订阅。选择后可用 Mihomo 连接。',
+                'Select a subscription to connect with Mihomo.',
+              ),
       );
     }
-    return const AndroidCoreInsight(
-      engine: '状态待确认',
-      status: '尚未稳定',
-      explanation: '服务状态与内核所有权尚未形成一致的运行结果。',
-      suggestion: '刷新状态确认，不自动改变 DNS、节点或 VPN。',
+    return AndroidCoreInsight(
+      engine: t('状态待确认', 'Status unknown'),
+      status: t('尚未稳定', 'Unsettled'),
+      explanation: t(
+        '服务状态与内核所有权不一致。',
+        'The service status does not match the reported core ownership.',
+      ),
+      suggestion: t('请先刷新状态。', 'Refresh the status first.'),
     );
   }
+}
+
+/// Display-only status of an experimental core in ordinary Android settings.
+enum AndroidExperimentalStatus {
+  running,
+  unconfirmed,
+  checking,
+  unsupportedAndroid,
+  notDetected,
+  pendingSubscription,
 }
 
 /// The UI offers only actions supported by confirmed runtime ownership.
@@ -149,6 +199,23 @@ class AndroidCoreActions {
   bool get nativeRunning =>
       concordRunning ||
       (settled && native!.state == 'STARTED' && native!.engine == 'sing-box');
+
+  AndroidExperimentalStatus experimentalStatus({required bool concord}) {
+    if (concord
+        ? concordRunning
+        : nativeRunning && native?.isConcord == false) {
+      return AndroidExperimentalStatus.running;
+    }
+    if (refreshFailed) return AndroidExperimentalStatus.unconfirmed;
+    if (!settled) return AndroidExperimentalStatus.checking;
+    if (native!.sdk > 0 && native!.sdk < 29) {
+      return AndroidExperimentalStatus.unsupportedAndroid;
+    }
+    final installed = concord ? native!.concordInstalled : native!.available;
+    return installed
+        ? AndroidExperimentalStatus.pendingSubscription
+        : AndroidExperimentalStatus.notDetected;
+  }
 
   bool get canStopNative =>
       !refreshFailed &&

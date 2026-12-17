@@ -57,6 +57,7 @@ void main() {
           ),
         ],
         child: HostApp(
+          locale: const Locale('zh'),
           builder: (context, child) => wrapAppScopes(context, child!),
           home: const AndroidCoreView(readOnly: false),
         ),
@@ -69,8 +70,11 @@ void main() {
     're-entry refreshes ownership without restarting either service',
     (tester) async {
       await open(tester);
-      expect(find.text('检查订阅兼容性'), findsOneWidget);
-      expect(find.text('从 JSON 文件启动'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('android-core-singbox-info')),
+        findsOneWidget,
+      );
+      expect(find.text('从 JSON 文件启动'), findsNothing);
       expect(find.text('停止 Mihomo'), findsOneWidget);
       for (var i = 0; i < 5; i++) {
         tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -86,14 +90,23 @@ void main() {
     },
   );
   testWidgets(
-    'Concord is offered independently and only starts on user action',
+    'installed experimental cores are informational and do not start on tap',
     (tester) async {
       status['available'] = false;
       status['concordAdmission'] = 'ready';
       await open(tester);
-      expect(find.text('从独立 YAML 启动 Concord'), findsOneWidget);
+      final concord = find.byKey(const ValueKey('android-core-concord-info'));
+      final singBox = find.byKey(const ValueKey('android-core-singbox-info'));
+      expect(concord, findsOneWidget);
+      expect(singBox, findsOneWidget);
+      expect(find.text('已安装 · 尚不支持当前订阅'), findsOneWidget);
+      expect(find.text('暂不可用 · 未检测到实验组件'), findsOneWidget);
+      expect(find.text('从独立 YAML 启动 Concord'), findsNothing);
       expect(find.text('从 JSON 文件启动'), findsNothing);
       expect(find.text('停止 Mihomo'), findsOneWidget);
+      await tester.tap(concord, warnIfMissed: false);
+      await tester.tap(singBox, warnIfMissed: false);
+      await tester.pumpAndSettle();
       expect(reads, ['nativeCoreStatus']);
     },
   );
@@ -121,7 +134,7 @@ void main() {
     status['sdk'] = 28;
     await open(tester);
     expect(find.text('停止 Mihomo'), findsOneWidget);
-    expect(find.text('需要 Android 10 或更高版本'), findsOneWidget);
+    expect(find.text('需要 Android 10 或更高版本'), findsNWidgets(2));
     expect(find.text('从 JSON 文件启动'), findsNothing);
   });
 }

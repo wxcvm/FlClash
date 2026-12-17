@@ -5,6 +5,15 @@ on:
     paths:
       - '.github/workflows/fic-concord-arm64-diagnostic.yaml'
       - 'android/**'
+      - 'lib/views/config/android_core*.dart'
+      - 'lib/core/android_core_insight.dart'
+      - 'lib/l10n/**'
+      - 'lib/views/dashboard/widgets/android_core_status.dart'
+      - 'test/core/android_core_insight_test.dart'
+      - 'test/core/android_concord_test.dart'
+      - 'test/views/android_core_test.dart'
+      - 'test/views/android_core_information_only_test.dart'
+      - 'arb/intl_*.arb'
       - 'tool/check_android_concord_artifact.py'
       - 'tool/ci/verify-concord-debug-pair.py'
 permissions:
@@ -74,6 +83,10 @@ jobs:
           test "$(git -C concord rev-parse HEAD)" = 1a5fa60285bc2a864a5cd539c55a81f13b31eba0
           flutter pub get --enforce-lockfile
           printf 'flutter.sdk=%s\nsdk.dir=%s\n' "$FLUTTER_ROOT" "$ANDROID_HOME" > android/local.properties
+      - name: Verify Android core page and status at widget level
+        run: |
+          flutter gen-l10n
+          flutter test --no-pub test/core/android_core_insight_test.dart test/core/android_concord_test.dart test/views/android_core_test.dart test/views/android_core_information_only_test.dart
       - name: Build matching debug app and instrumentation APKs (no device execution)
         working-directory: android
         run: >-

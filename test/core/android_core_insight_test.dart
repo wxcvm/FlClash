@@ -1,6 +1,6 @@
 import 'package:fl_clash/core/android_core_insight.dart';
-import 'package:fl_clash/plugins/service.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:fl_clash/core/android_native_status.dart';
+import 'package:test/test.dart';
 
 void main() {
   AndroidNativeStatus status({
@@ -22,8 +22,8 @@ void main() {
     );
     expect(insight.engine, 'Mihomo');
     expect(insight.status, '已启动');
-    expect(insight.explanation, contains('已安装'));
-    expect(insight.suggestion, contains('按需切换内核'));
+    expect(insight.explanation, contains('Mihomo'));
+    expect(insight.suggestion, isNot(contains('切换内核')));
     expect(insight.suggestion, isNot(contains('Karing')));
   });
 
@@ -66,6 +66,104 @@ void main() {
       refreshFailed: true,
     );
     expect(failed.status, '读取失败');
+  });
+
+  test(
+    'the ordinary Android screen distinguishes installed, absent and old bridge',
+    () {
+      const idle = {
+        'engine': 'idle',
+        'state': 'STOPPED',
+        'sdk': 35,
+        'available': true,
+        'concordAdmission': 'ready',
+      };
+      for (final flag in ['ready', 'incompatible', 'notReady', 'vpnDisabled']) {
+        final actions = AndroidCoreActions(
+          AndroidNativeStatus.fromMap({...idle, 'concordAdmission': flag}),
+          refreshFailed: false,
+        );
+        expect(actions.canControlMihomo, isTrue);
+        expect(
+          actions.experimentalStatus(concord: true),
+          AndroidExperimentalStatus.pendingSubscription,
+        );
+        expect(
+          actions.experimentalStatus(concord: false),
+          AndroidExperimentalStatus.pendingSubscription,
+        );
+      }
+      final olderBridge = AndroidCoreActions(
+        AndroidNativeStatus.fromMap({...idle}..remove('concordAdmission')),
+        refreshFailed: false,
+      );
+      expect(
+        olderBridge.experimentalStatus(concord: true),
+        AndroidExperimentalStatus.notDetected,
+      );
+
+      final olderAndroid = AndroidCoreActions(
+        AndroidNativeStatus.fromMap({...idle, 'sdk': 28}),
+        refreshFailed: false,
+      );
+      expect(
+        olderAndroid.experimentalStatus(concord: true),
+        AndroidExperimentalStatus.unsupportedAndroid,
+      );
+
+      final stale = AndroidCoreActions(
+        AndroidNativeStatus.fromMap(idle),
+        refreshFailed: true,
+      );
+      expect(
+        stale.experimentalStatus(concord: true),
+        AndroidExperimentalStatus.unconfirmed,
+      );
+      expect(stale.canStopNative, isFalse);
+
+      final busy = AndroidCoreActions(
+        AndroidNativeStatus.fromMap({...idle, 'state': 'STARTING'}),
+        refreshFailed: false,
+      );
+      expect(
+        busy.experimentalStatus(concord: true),
+        AndroidExperimentalStatus.checking,
+      );
+      expect(busy.canControlMihomo, isFalse);
+    },
+  );
+
+  test('only a matching existing native session reports running', () {
+    for (final engine in ['concord', 'sing-box']) {
+      final snapshot = AndroidNativeStatus(
+        available: true,
+        engine: engine,
+        state: 'STARTED',
+        nativeOwner: true,
+        mihomoSuspended: true,
+        sdk: 35,
+        concordAdmission: 'ready',
+      );
+      final actions = AndroidCoreActions(snapshot, refreshFailed: false);
+      final concord = engine == 'concord';
+      expect(
+        actions.experimentalStatus(concord: concord),
+        AndroidExperimentalStatus.running,
+      );
+      expect(
+        actions.experimentalStatus(concord: !concord),
+        AndroidExperimentalStatus.pendingSubscription,
+      );
+      expect(actions.canControlMihomo, isFalse);
+      expect(actions.canStopNative, isTrue);
+      final english = AndroidCoreInsight.fromStatus(
+        snapshot,
+        hasProfile: true,
+        languageCode: 'en',
+      );
+      expect(english.suggestion, contains('does not verify connectivity'));
+      expect(english.engine, concord ? 'Concord' : 'sing-box');
+    }
   });
 
   test('only confirmed stable runtime allows native preparation', () {
