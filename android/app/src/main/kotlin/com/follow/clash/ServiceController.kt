@@ -14,6 +14,7 @@ import android.os.Build
 import com.follow.clash.common.GlobalState
 import com.follow.clash.common.intent
 import com.follow.clash.core.Core
+import com.follow.clash.service.ConcordVpnControl
 import com.follow.clash.service.ManagedService
 import com.follow.clash.service.MihomoServiceControl
 import com.follow.clash.service.NetworkObserver
@@ -25,6 +26,7 @@ import org.json.JSONObject
 import com.follow.clash.models.SharedState
 import com.follow.clash.service.VpnService
 import com.follow.clash.service.models.VpnOptions
+import com.follow.clash.service.models.tunMtu
 import com.follow.clash.service.models.NotificationParams
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -213,9 +215,18 @@ object ServiceController {
         startNative(options)
     }
 
+    // Internal diagnostic host bridge only. No saved options, defaults or Flutter entry select Concord.
+    internal suspend fun startConcordForDiagnostic(options: VpnOptions, profile: File): NativeStartResult = lock.withLock {
+        startNative(options.copy(nativeConfigPath = profile.path), concord = true)
+    }
+
     private suspend fun <T> nativeCommand(block: (NativeManagedService) -> T): T = lock.withLock {
         check(runtime?.nativeConfigPath != null) { "sing-box VPN is not running" }
-        requireNotNull(binding).useService { block(it as NativeManagedService) }.getOrThrow()
+        requireNotNull(binding).useService {
+            val native = it as NativeManagedService
+            check(!native.concord) { "This operation requires sing-box" }
+            block(native)
+        }.getOrThrow()
     }
 
     internal suspend fun startNativeQuality(tag: String) = nativeCommand { it.startQuality(tag) }
@@ -274,11 +285,26 @@ object ServiceController {
         }
     }
 
-    private suspend fun startNative(options: VpnOptions): NativeStartResult {
+    private suspend fun startNative(options: VpnOptions, concord: Boolean = false): NativeStartResult {
         val app = GlobalState.application
         val path = options.nativeConfigPath ?: return NativeStartResult(false, false, "Native profile is missing")
-        if (!options.enable || !SingBoxVpnControl.isAvailable(app)) {
-            return NativeStartResult(false, false, "Native sing-box VPN is unavailable")
+        val available = if (concord) ConcordVpnControl.isAvailable(app) else SingBoxVpnControl.isAvailable(app)
+        val engine = if (concord) "Concord" else "sing-box"
+        if (!options.enable || !available) {
+            return NativeStartResult(false, false, "Native $engine VPN is unavailable")
+        }
+        if (concord) {
+            if (android.net.VpnService.prepare(app) != null) {
+                return NativeStartResult(false, false, "Android VPN consent required before Concord")
+            }
+            val fullRoutes = if (options.ipv6) setOf("0.0.0.0/0", "::/0") else setOf("0.0.0.0/0")
+            val cc = options.congestionController.orEmpty().trim().lowercase()
+            if (options.allowBypass || options.systemProxy || options.accessControlProps.enable ||
+                options.dnsHijacking || (options.routeAddress.isNotEmpty() && options.routeAddress.toSet() != fullRoutes) ||
+                cc !in setOf("", "cubic", "reno", "bbr")
+            ) {
+                return NativeStartResult(false, false, "Concord prototype requires supported full-device VPN settings")
+            }
         }
         if (hasNativeOwner) {
             return NativeStartResult(false, false, "Stop the current native session first")
@@ -286,15 +312,16 @@ object ServiceController {
         val profile = File(path)
         if (!profile.isFile) return NativeStartResult(false, false, "Native profile is missing")
         if (!canSwitchToNative()) {
-            return NativeStartResult(false, false, "Disable always-on/lockdown VPN before switching to sing-box")
+            return NativeStartResult(false, false, "Disable always-on/lockdown VPN before switching to $engine")
         }
         val previous = runtime
         val previousOptions = ServiceConfig.vpnOptions
         lateinit var candidate: ManagedServiceBinding
         candidate = ManagedServiceBinding(
-            SingBoxVpnControl.bindIntent(app),
+            if (concord) ConcordVpnControl.bindIntent(app) else SingBoxVpnControl.bindIntent(app),
             onDisconnected = { message -> handleServiceDisconnected(candidate, message) },
             nativeProfile = profile,
+            concordOptions = options.takeIf { concord },
         )
         val preflight = candidate.bind().mapCatching {
             candidate.useService { service -> (service as NativeManagedService).validate() }.getOrThrow()
@@ -308,6 +335,11 @@ object ServiceController {
             return NativeStartResult(false, false, preflight.exceptionOrNull()?.message.orEmpty())
         }
         return withContext(NonCancellable) {
+            if (concord && android.net.VpnService.prepare(app) != null) {
+                candidate.stopIfConnected()
+                candidate.unbind()
+                return@withContext NativeStartResult(false, false, "Android VPN permission changed before Concord handoff")
+            }
             if (MihomoCoreTransport.isolated && !runCatching {
                     withContext(Dispatchers.IO) {
                         MihomoCoreTransport.resumeAfterNative() && MihomoCoreTransport.canSuspend()
@@ -467,7 +499,9 @@ object ServiceController {
                 val wasNative = hasNativeOwner
                 val old = runtime
                 val options = ServiceConfig.vpnOptions
-                if (old?.nativeConfigPath != null && options != null && options.nativeConfigPath == old.nativeConfigPath) {
+                if (old?.nativeConfigPath != null && options != null && options.nativeConfigPath == old.nativeConfigPath &&
+                    !disconnectedBinding.concord
+                ) {
                     lostNative = LostNative(disconnectedBinding.nativePid, old.startedAtMillis, options)
                 }
                 release()
@@ -493,6 +527,7 @@ private class ManagedServiceBinding(
     private val intent: Intent,
     private val onDisconnected: (String) -> Unit,
     private val nativeProfile: File? = null,
+    private val concordOptions: VpnOptions? = null,
 ) : ServiceConnection {
     val component: ComponentName?
         get() = intent.component
@@ -502,6 +537,7 @@ private class ManagedServiceBinding(
     // Retain the original native owner, never adopt a replacement binder implicitly.
     @Volatile private var nativeOwner: NativeManagedService? = null
     val nativePid: Int get() = nativeOwner?.pid ?: 0
+    val concord: Boolean get() = concordOptions != null
 
     @Volatile
     private var isBound = false
@@ -554,7 +590,7 @@ private class ManagedServiceBinding(
         runCatching {
             if (nativeProfile != null) {
                 check(nativeOwner == null) { "Native process was replaced; request a new session" }
-                NativeManagedService(requireNotNull(binder), nativeProfile).also { nativeOwner = it }
+                NativeManagedService(requireNotNull(binder), nativeProfile, concordOptions).also { nativeOwner = it }
             } else if (intent.action == MihomoServiceControl.ACTION) {
                 MihomoManagedService(requireNotNull(binder))
             } else when (binder) {
@@ -614,8 +650,10 @@ private class MihomoManagedService(private val remote: IBinder) : ManagedService
 private class NativeManagedService(
     private val remote: IBinder,
     private val profile: File,
+    private val concordOptions: VpnOptions? = null,
 ) : ManagedService {
     private val owner = Binder()
+    val concord: Boolean get() = concordOptions != null
     var pid: Int = 0
         private set
     fun startQuality(tag: String) = SingBoxVpnControl.startQuality(remote, tag)
@@ -628,18 +666,30 @@ private class NativeManagedService(
     fun testOutbound(tag: String) = SingBoxVpnControl.testOutbound(remote, tag)
 
     fun validate() {
-        SingBoxVpnControl.validate(remote, profile, owner)
-        pid = SingBoxVpnControl.pid(remote)
+        if (concord) {
+            ConcordVpnControl.validate(remote, owner, profile)
+            pid = ConcordVpnControl.pid(remote, owner)
+        } else {
+            SingBoxVpnControl.validate(remote, profile, owner)
+            pid = SingBoxVpnControl.pid(remote)
+        }
     }
 
     override fun start() {
         val app = GlobalState.application
-        app.startForegroundService(SingBoxVpnControl.foregroundIntent(app))
-        SingBoxVpnControl.start(remote, owner)
-        check(SingBoxVpnControl.isRunning(remote)) { "Native VPN did not start" }
+        val options = concordOptions
+        if (options != null) {
+            app.startForegroundService(ConcordVpnControl.foregroundIntent(app))
+            ConcordVpnControl.start(remote, owner, options.ipv6, options.tunMtu, options.congestionController)
+            check(ConcordVpnControl.isRunning(remote, owner)) { "Concord VPN did not start" }
+        } else {
+            app.startForegroundService(SingBoxVpnControl.foregroundIntent(app))
+            SingBoxVpnControl.start(remote, owner)
+            check(SingBoxVpnControl.isRunning(remote)) { "Native VPN did not start" }
+        }
     }
 
     override fun stop() {
-        SingBoxVpnControl.stop(remote, owner)
+        if (concord) ConcordVpnControl.stop(remote, owner) else SingBoxVpnControl.stop(remote, owner)
     }
 }

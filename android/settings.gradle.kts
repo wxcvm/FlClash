@@ -27,3 +27,8 @@ include(":app")
 include(":core")
 include(":service")
 include(":common")
+
+// Source/build probe only. Deliberately not an app dependency until Android VPN acceptance passes.
+if (providers.gradleProperty("flclashPrototypeConcord").orNull == "true") {
+    include(":concord")
+}

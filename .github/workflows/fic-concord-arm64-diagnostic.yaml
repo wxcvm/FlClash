@@ -1,0 +1,90 @@
+name: FIC Concord Android ARM64 diagnostic
+on:
+  push:
+    branches: ['ci/fic-upstream-20261214']
+    paths:
+      - '.github/workflows/fic-concord-arm64-diagnostic.yaml'
+      - 'android/**'
+      - 'tool/check_android_concord_artifact.py'
+permissions:
+  contents: read
+concurrency:
+  group: fic-concord-arm64-diagnostic-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/ci/fic-upstream-20261214' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      GOTELEMETRY: 'off'
+      CARGO_BUILD_JOBS: '2'
+      GOFLAGS: '-buildvcs=false -p=2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+          cache-dependency-path: core/go.sum
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.1'
+          cache: true
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.8.0'
+          cache-disabled: true
+      - name: Install pinned Android and Rust toolchains
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager 'platform-tools' 'platforms;android-35' 'platforms;android-36' 'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+          rustup toolchain install 1.100.0 --profile minimal --target aarch64-linux-android
+          rustup override set 1.100.0
+          ndk="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64"
+          test -f "$ndk/lib/libclang.so"
+          printf 'LIBCLANG_PATH=%s/lib\nCLANG_PATH=%s/bin/clang\n' "$ndk" "$ndk" >> "$GITHUB_ENV"
+          cmake --version
+      - name: Verify pins and download locked inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C core/Clash.Meta rev-parse HEAD)" = fea29264f541cba170bb8b7dda84697aa1dbcc3b
+          git init -q concord
+          git -C concord fetch --depth=1 --no-tags https://github.com/concord-net/concord.git 1a5fa60285bc2a864a5cd539c55a81f13b31eba0
+          git -C concord checkout --quiet --detach FETCH_HEAD
+          test "$(git -C concord rev-parse HEAD)" = 1a5fa60285bc2a864a5cd539c55a81f13b31eba0
+          flutter pub get --enforce-lockfile
+          printf 'flutter.sdk=%s\nsdk.dir=%s\n' "$FLUTTER_ROOT" "$ANDROID_HOME" > android/local.properties
+      - name: Build separate debug APK with both cores
+        working-directory: android
+        run: gradle --no-daemon --max-workers=2 :app:assembleDebug -PflclashPrototypeConcord=true -Ptarget-platform=android-arm64
+      - name: Verify native libraries, debug signature and package identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find build/app/outputs/apk/debug -maxdepth 1 -type f -name '*.apk')
+          test "${#apks[@]}" = 1
+          mkdir -p diagnostic
+          apk=diagnostic/FIC-Concord-ARM64-diagnostic.apk
+          cp "${apks[0]}" "$apk"
+          python3 tool/check_android_concord_artifact.py "$apk" --kind apk --abi arm64-v8a | tee diagnostic/contents.json
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          "$bt/apksigner" verify --verbose --print-certs "$apk" | tee diagnostic/signature.txt
+          "$bt/aapt" dump badging "$apk" > diagnostic/badging.txt
+          grep -F "package: name='com.follow.clash.dev'" diagnostic/badging.txt
+          sha256sum "$apk" > diagnostic/sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fic-concord-arm64-diagnostic
+          path: diagnostic/
+          if-no-files-found: error
+          retention-days: 7

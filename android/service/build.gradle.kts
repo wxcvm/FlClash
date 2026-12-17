@@ -6,6 +6,8 @@ plugins {
     id("com.android.library")
 }
 
+val concordEnabled = providers.gradleProperty("flclashPrototypeConcord").orNull == "true"
+
 android {
     namespace = "com.follow.clash.service"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -13,6 +15,7 @@ android {
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
         manifestPlaceholders["flclashMihomoProbeEnabled"] = "false"
+        manifestPlaceholders["flclashConcordEnabled"] = concordEnabled.toString()
         manifestPlaceholders["flclashSingBoxEnabled"] = providers.gradleProperty("flclashSingBoxAar").isPresent.toString()
     }
 
@@ -29,6 +32,7 @@ android {
     }
 
     sourceSets {
+        if (concordEnabled) getByName("main").java.srcDir("src/concord/java")
         if (providers.gradleProperty("flclashMihomoIsolated").orNull == "true") {
             getByName("debug").manifest.srcFile("src/mihomoIsolated/AndroidManifest.xml")
         }
@@ -47,6 +51,7 @@ kotlin {
 dependencies {
     implementation(project(":core"))
     implementation(project(":common"))
+    if (concordEnabled) implementation(project(":concord"))
     implementation(libs.gson)
     implementation(libs.androidx.core)
     testImplementation(libs.junit)

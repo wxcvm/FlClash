@@ -1,0 +1,3 @@
+-keep class com.follow.clash.concord.mobile.** { *; }
+-keep class com.follow.clash.concord.FrameReceiver { *; }
+-keep class com.follow.clash.concord.PlatformHost { *; }
