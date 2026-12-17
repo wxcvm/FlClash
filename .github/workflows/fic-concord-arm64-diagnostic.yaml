@@ -56,9 +56,11 @@ jobs:
           "$sdkmanager_path" --sdk_root="$ANDROID_HOME" 'platform-tools' 'platforms;android-35' 'platforms;android-36' 'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;28.2.13676358'
           rustup toolchain install 1.100.0 --profile minimal --target aarch64-linux-android
           rustup override set 1.100.0
-          ndk="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64"
+          ndk_root="$ANDROID_HOME/ndk/28.2.13676358"
+          ndk="$ndk_root/toolchains/llvm/prebuilt/linux-x86_64"
+          test -x "$ndk/bin/clang"
           test -f "$ndk/lib/libclang.so"
-          printf 'LIBCLANG_PATH=%s/lib\nCLANG_PATH=%s/bin/clang\n' "$ndk" "$ndk" >> "$GITHUB_ENV"
+          printf 'ANDROID_NDK_HOME=%s\nANDROID_NDK_ROOT=%s\nLIBCLANG_PATH=%s/lib\nCLANG_PATH=%s/bin/clang\n' "$ndk_root" "$ndk_root" "$ndk" "$ndk" >> "$GITHUB_ENV"
           cmake --version
       - name: Verify pins and download locked inputs
         shell: bash
