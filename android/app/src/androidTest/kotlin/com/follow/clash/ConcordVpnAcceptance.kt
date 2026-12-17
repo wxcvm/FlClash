@@ -73,7 +73,11 @@ internal class ConcordVpnAcceptance(private val runner: Instrumentation, private
             if (permission != null) {
                 result.putString("checkpoint", "consent")
                 check(askConsent)
-                runner.runOnMainSync { activity.startActivity(permission) }
+                // Android's VPN dialog identifies the requesting app via getCallingPackage().
+                runner.runOnMainSync {
+                    @Suppress("DEPRECATION")
+                    activity.startActivityForResult(permission, 9031)
+                }
                 runBlocking {
                     withTimeout(60_000) {
                         while (VpnService.prepare(context) != null) delay(500)
