@@ -91,7 +91,7 @@ class Migration {
 
   /// One-off setting changes for upgrades, apart from [currentVersion], which
   /// backups carry and an older app refuses when it is newer than its own.
-  static const upgradeVersion = 5;
+  static const upgradeVersion = 6;
 
   static const Map<int, Config Function(Config config)> _upgrades = {
     1: _resetThemeColors,
@@ -99,6 +99,7 @@ class Migration {
     3: _followSystemColors,
     4: _turnOffSidebarBlur,
     5: _fixFormerDefaultHosts,
+    6: _adoptIconAccent,
   };
 
   Future<Config> run() async {
@@ -296,3 +297,34 @@ String? _getStoredDavPassword(Map<String, Object?>? configMap) {
 }
 
 final migration = Migration(store: const _AppMigrationStore());
+
+Config _adoptIconAccent(Config config) {
+  const oldBlue = 0xFF007AFF;
+  const oldRed = 0xFFFF383C;
+  const original = [
+    oldBlue,
+    0xFFCB30E0,
+    0xFFFF2D55,
+    oldRed,
+    0xFFFF8D28,
+    0xFFFFCC00,
+    0xFF34C759,
+    0xFF8E8E93,
+  ];
+  final theme = config.themeProps;
+  final unchanged =
+      theme.primaryColor == oldBlue &&
+      intListEquality.equals(theme.primaryColors, original);
+  final colors = {...theme.primaryColors}..remove(oldRed);
+  return config.copyWith(
+    themeProps: theme.copyWith(
+      primaryColor: unchanged || theme.primaryColor == oldRed
+          ? defaultPrimaryColor
+          : theme.primaryColor,
+      primaryColors: [
+        if (!colors.contains(defaultPrimaryColor)) defaultPrimaryColor,
+        ...colors,
+      ],
+    ),
+  );
+}
