@@ -2281,14 +2281,14 @@ return sources(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String pattern,  String action,  String? replacement,  String? requestHead)?  urlRewrite,TResult Function( String phase,  String pattern,  String? requestHead,  String? responseHead,  String action,  String? name,  String? value,  String? regex,  String? replacement)?  headerRewrite,TResult Function( String phase,  String pattern,  String? requestHead,  String? responseHead,  List<MitmBodyReplacement> replacements,  String? jq)?  bodyRewrite,TResult Function( String pattern,  String? requestHead,  String dataType,  String data,  int? status)?  mapLocal,TResult Function( String name,  String kind,  String? pattern,  String? cronexp,  String? event)?  script,TResult Function( List<MitmHostEntry> entries)?  hosts,TResult Function( List<MitmSourceEntry> entries)?  sources,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String pattern,  String action,  String? replacement,  String? requestHead)?  urlRewrite,TResult Function( String phase,  String pattern,  String? requestHead,  String? responseHead,  String action,  String? name,  String? value,  String? regex,  String? replacement)?  headerRewrite,TResult Function( String phase,  String pattern,  String? requestHead,  String? responseHead,  List<MitmBodyReplacement> replacements,  String? jq)?  bodyRewrite,TResult Function( String pattern,  String? requestHead,  String dataType,  String data,  int? status,  List<MitmHeader> headers,  String contentType)?  mapLocal,TResult Function( String name,  String kind,  String path,  String? pattern,  String? cronexp,  String? event,  bool requiresBody,  int? timeoutMs)?  script,TResult Function( List<MitmHostEntry> entries)?  hosts,TResult Function( List<MitmSourceEntry> entries)?  sources,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case MitmUrlRewriteView() when urlRewrite != null:
 return urlRewrite(_that.pattern,_that.action,_that.replacement,_that.requestHead);case MitmHeaderRewriteView() when headerRewrite != null:
 return headerRewrite(_that.phase,_that.pattern,_that.requestHead,_that.responseHead,_that.action,_that.name,_that.value,_that.regex,_that.replacement);case MitmBodyRewriteView() when bodyRewrite != null:
 return bodyRewrite(_that.phase,_that.pattern,_that.requestHead,_that.responseHead,_that.replacements,_that.jq);case MitmMapLocalView() when mapLocal != null:
-return mapLocal(_that.pattern,_that.requestHead,_that.dataType,_that.data,_that.status);case MitmScriptView() when script != null:
-return script(_that.name,_that.kind,_that.pattern,_that.cronexp,_that.event);case MitmHostsView() when hosts != null:
+return mapLocal(_that.pattern,_that.requestHead,_that.dataType,_that.data,_that.status,_that.headers,_that.contentType);case MitmScriptView() when script != null:
+return script(_that.name,_that.kind,_that.path,_that.pattern,_that.cronexp,_that.event,_that.requiresBody,_that.timeoutMs);case MitmHostsView() when hosts != null:
 return hosts(_that.entries);case MitmSourcesView() when sources != null:
 return sources(_that.entries);case _:
   return orElse();
@@ -2308,14 +2308,14 @@ return sources(_that.entries);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String pattern,  String action,  String? replacement,  String? requestHead)  urlRewrite,required TResult Function( String phase,  String pattern,  String? requestHead,  String? responseHead,  String action,  String? name,  String? value,  String? regex,  String? replacement)  headerRewrite,required TResult Function( String phase,  String pattern,  String? requestHead,  String? responseHead,  List<MitmBodyReplacement> replacements,  String? jq)  bodyRewrite,required TResult Function( String pattern,  String? requestHead,  String dataType,  String data,  int? status)  mapLocal,required TResult Function( String name,  String kind,  String? pattern,  String? cronexp,  String? event)  script,required TResult Function( List<MitmHostEntry> entries)  hosts,required TResult Function( List<MitmSourceEntry> entries)  sources,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String pattern,  String action,  String? replacement,  String? requestHead)  urlRewrite,required TResult Function( String phase,  String pattern,  String? requestHead,  String? responseHead,  String action,  String? name,  String? value,  String? regex,  String? replacement)  headerRewrite,required TResult Function( String phase,  String pattern,  String? requestHead,  String? responseHead,  List<MitmBodyReplacement> replacements,  String? jq)  bodyRewrite,required TResult Function( String pattern,  String? requestHead,  String dataType,  String data,  int? status,  List<MitmHeader> headers,  String contentType)  mapLocal,required TResult Function( String name,  String kind,  String path,  String? pattern,  String? cronexp,  String? event,  bool requiresBody,  int? timeoutMs)  script,required TResult Function( List<MitmHostEntry> entries)  hosts,required TResult Function( List<MitmSourceEntry> entries)  sources,}) {final _that = this;
 switch (_that) {
 case MitmUrlRewriteView():
 return urlRewrite(_that.pattern,_that.action,_that.replacement,_that.requestHead);case MitmHeaderRewriteView():
 return headerRewrite(_that.phase,_that.pattern,_that.requestHead,_that.responseHead,_that.action,_that.name,_that.value,_that.regex,_that.replacement);case MitmBodyRewriteView():
 return bodyRewrite(_that.phase,_that.pattern,_that.requestHead,_that.responseHead,_that.replacements,_that.jq);case MitmMapLocalView():
-return mapLocal(_that.pattern,_that.requestHead,_that.dataType,_that.data,_that.status);case MitmScriptView():
-return script(_that.name,_that.kind,_that.pattern,_that.cronexp,_that.event);case MitmHostsView():
+return mapLocal(_that.pattern,_that.requestHead,_that.dataType,_that.data,_that.status,_that.headers,_that.contentType);case MitmScriptView():
+return script(_that.name,_that.kind,_that.path,_that.pattern,_that.cronexp,_that.event,_that.requiresBody,_that.timeoutMs);case MitmHostsView():
 return hosts(_that.entries);case MitmSourcesView():
 return sources(_that.entries);}
 }
@@ -2331,14 +2331,14 @@ return sources(_that.entries);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String pattern,  String action,  String? replacement,  String? requestHead)?  urlRewrite,TResult? Function( String phase,  String pattern,  String? requestHead,  String? responseHead,  String action,  String? name,  String? value,  String? regex,  String? replacement)?  headerRewrite,TResult? Function( String phase,  String pattern,  String? requestHead,  String? responseHead,  List<MitmBodyReplacement> replacements,  String? jq)?  bodyRewrite,TResult? Function( String pattern,  String? requestHead,  String dataType,  String data,  int? status)?  mapLocal,TResult? Function( String name,  String kind,  String? pattern,  String? cronexp,  String? event)?  script,TResult? Function( List<MitmHostEntry> entries)?  hosts,TResult? Function( List<MitmSourceEntry> entries)?  sources,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String pattern,  String action,  String? replacement,  String? requestHead)?  urlRewrite,TResult? Function( String phase,  String pattern,  String? requestHead,  String? responseHead,  String action,  String? name,  String? value,  String? regex,  String? replacement)?  headerRewrite,TResult? Function( String phase,  String pattern,  String? requestHead,  String? responseHead,  List<MitmBodyReplacement> replacements,  String? jq)?  bodyRewrite,TResult? Function( String pattern,  String? requestHead,  String dataType,  String data,  int? status,  List<MitmHeader> headers,  String contentType)?  mapLocal,TResult? Function( String name,  String kind,  String path,  String? pattern,  String? cronexp,  String? event,  bool requiresBody,  int? timeoutMs)?  script,TResult? Function( List<MitmHostEntry> entries)?  hosts,TResult? Function( List<MitmSourceEntry> entries)?  sources,}) {final _that = this;
 switch (_that) {
 case MitmUrlRewriteView() when urlRewrite != null:
 return urlRewrite(_that.pattern,_that.action,_that.replacement,_that.requestHead);case MitmHeaderRewriteView() when headerRewrite != null:
 return headerRewrite(_that.phase,_that.pattern,_that.requestHead,_that.responseHead,_that.action,_that.name,_that.value,_that.regex,_that.replacement);case MitmBodyRewriteView() when bodyRewrite != null:
 return bodyRewrite(_that.phase,_that.pattern,_that.requestHead,_that.responseHead,_that.replacements,_that.jq);case MitmMapLocalView() when mapLocal != null:
-return mapLocal(_that.pattern,_that.requestHead,_that.dataType,_that.data,_that.status);case MitmScriptView() when script != null:
-return script(_that.name,_that.kind,_that.pattern,_that.cronexp,_that.event);case MitmHostsView() when hosts != null:
+return mapLocal(_that.pattern,_that.requestHead,_that.dataType,_that.data,_that.status,_that.headers,_that.contentType);case MitmScriptView() when script != null:
+return script(_that.name,_that.kind,_that.path,_that.pattern,_that.cronexp,_that.event,_that.requiresBody,_that.timeoutMs);case MitmHostsView() when hosts != null:
 return hosts(_that.entries);case MitmSourcesView() when sources != null:
 return sources(_that.entries);case _:
   return null;
@@ -2615,7 +2615,7 @@ as String?,
 @JsonSerializable()
 
 class MitmMapLocalView implements MitmLineView {
-  const MitmMapLocalView({required this.pattern, this.requestHead, required this.dataType, this.data = '', this.status,  String? $type}): $type = $type ?? 'mapLocal';
+  const MitmMapLocalView({required this.pattern, this.requestHead, required this.dataType, this.data = '', this.status,  List<MitmHeader> headers = const [], this.contentType = '',  String? $type}): _headers = headers,$type = $type ?? 'mapLocal';
   factory MitmMapLocalView.fromJson(Map<String, dynamic> json) => _$MitmMapLocalViewFromJson(json);
 
  final  String pattern;
@@ -2623,6 +2623,14 @@ class MitmMapLocalView implements MitmLineView {
  final  String dataType;
 @JsonKey() final  String data;
  final  int? status;
+ final  List<MitmHeader> _headers;
+@JsonKey() List<MitmHeader> get headers {
+  if (_headers is EqualUnmodifiableListView) return _headers;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_headers);
+}
+
+@JsonKey() final  String contentType;
 
 @JsonKey(name: 'type')
 final String $type;
@@ -2641,18 +2649,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is MitmMapLocalView&&(identical(other.pattern, pattern) || other.pattern == pattern)&&(identical(other.requestHead, requestHead) || other.requestHead == requestHead)&&(identical(other.dataType, dataType) || other.dataType == dataType)&&(identical(other.data, data) || other.data == data)&&(identical(other.status, status) || other.status == status));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MitmMapLocalView&&(identical(other.pattern, pattern) || other.pattern == pattern)&&(identical(other.requestHead, requestHead) || other.requestHead == requestHead)&&(identical(other.dataType, dataType) || other.dataType == dataType)&&(identical(other.data, data) || other.data == data)&&(identical(other.status, status) || other.status == status)&&const DeepCollectionEquality().equals(other.headers, _headers)&&(identical(other.contentType, contentType) || other.contentType == contentType));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,pattern,requestHead,dataType,data,status);
+    return Object.hash(runtimeType,pattern,requestHead,dataType,data,status,const DeepCollectionEquality().hash(_headers),contentType);
 }
 
 @override
 String toString() {
-    return 'MitmLineView.mapLocal(pattern: $pattern, requestHead: $requestHead, dataType: $dataType, data: $data, status: $status)';
+    return 'MitmLineView.mapLocal(pattern: $pattern, requestHead: $requestHead, dataType: $dataType, data: $data, status: $status, headers: $headers, contentType: $contentType)';
 }
 
 
@@ -2663,7 +2671,7 @@ abstract mixin class $MitmMapLocalViewCopyWith<$Res> implements $MitmLineViewCop
   factory $MitmMapLocalViewCopyWith(MitmMapLocalView value, $Res Function(MitmMapLocalView) _then) = _$MitmMapLocalViewCopyWithImpl;
 @useResult
 $Res call({
- String pattern, String? requestHead, String dataType, String data, int? status
+ String pattern, String? requestHead, String dataType, String data, int? status, List<MitmHeader> headers, String contentType
 });
 
 
@@ -2680,14 +2688,16 @@ class _$MitmMapLocalViewCopyWithImpl<$Res>
 
 /// Create a copy of MitmLineView
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? pattern = null,Object? requestHead = freezed,Object? dataType = null,Object? data = null,Object? status = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? pattern = null,Object? requestHead = freezed,Object? dataType = null,Object? data = null,Object? status = freezed,Object? headers = null,Object? contentType = null,}) {
   return _then(MitmMapLocalView(
 pattern: null == pattern ? _self.pattern : pattern // ignore: cast_nullable_to_non_nullable
 as String,requestHead: freezed == requestHead ? _self.requestHead : requestHead // ignore: cast_nullable_to_non_nullable
 as String?,dataType: null == dataType ? _self.dataType : dataType // ignore: cast_nullable_to_non_nullable
 as String,data: null == data ? _self.data : data // ignore: cast_nullable_to_non_nullable
 as String,status: freezed == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,headers: null == headers ? _self._headers : headers // ignore: cast_nullable_to_non_nullable
+as List<MitmHeader>,contentType: null == contentType ? _self.contentType : contentType // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 
@@ -2698,14 +2708,17 @@ as int?,
 @JsonSerializable()
 
 class MitmScriptView implements MitmLineView {
-  const MitmScriptView({required this.name, required this.kind, this.pattern, this.cronexp, this.event,  String? $type}): $type = $type ?? 'script';
+  const MitmScriptView({required this.name, required this.kind, this.path = '', this.pattern, this.cronexp, this.event, this.requiresBody = false, this.timeoutMs,  String? $type}): $type = $type ?? 'script';
   factory MitmScriptView.fromJson(Map<String, dynamic> json) => _$MitmScriptViewFromJson(json);
 
  final  String name;
  final  String kind;
+@JsonKey() final  String path;
  final  String? pattern;
  final  String? cronexp;
  final  String? event;
+@JsonKey() final  bool requiresBody;
+ final  int? timeoutMs;
 
 @JsonKey(name: 'type')
 final String $type;
@@ -2724,18 +2737,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is MitmScriptView&&(identical(other.name, name) || other.name == name)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.pattern, pattern) || other.pattern == pattern)&&(identical(other.cronexp, cronexp) || other.cronexp == cronexp)&&(identical(other.event, event) || other.event == event));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MitmScriptView&&(identical(other.name, name) || other.name == name)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.path, path) || other.path == path)&&(identical(other.pattern, pattern) || other.pattern == pattern)&&(identical(other.cronexp, cronexp) || other.cronexp == cronexp)&&(identical(other.event, event) || other.event == event)&&(identical(other.requiresBody, requiresBody) || other.requiresBody == requiresBody)&&(identical(other.timeoutMs, timeoutMs) || other.timeoutMs == timeoutMs));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,name,kind,pattern,cronexp,event);
+    return Object.hash(runtimeType,name,kind,path,pattern,cronexp,event,requiresBody,timeoutMs);
 }
 
 @override
 String toString() {
-    return 'MitmLineView.script(name: $name, kind: $kind, pattern: $pattern, cronexp: $cronexp, event: $event)';
+    return 'MitmLineView.script(name: $name, kind: $kind, path: $path, pattern: $pattern, cronexp: $cronexp, event: $event, requiresBody: $requiresBody, timeoutMs: $timeoutMs)';
 }
 
 
@@ -2746,7 +2759,7 @@ abstract mixin class $MitmScriptViewCopyWith<$Res> implements $MitmLineViewCopyW
   factory $MitmScriptViewCopyWith(MitmScriptView value, $Res Function(MitmScriptView) _then) = _$MitmScriptViewCopyWithImpl;
 @useResult
 $Res call({
- String name, String kind, String? pattern, String? cronexp, String? event
+ String name, String kind, String path, String? pattern, String? cronexp, String? event, bool requiresBody, int? timeoutMs
 });
 
 
@@ -2763,14 +2776,17 @@ class _$MitmScriptViewCopyWithImpl<$Res>
 
 /// Create a copy of MitmLineView
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? name = null,Object? kind = null,Object? pattern = freezed,Object? cronexp = freezed,Object? event = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? name = null,Object? kind = null,Object? path = null,Object? pattern = freezed,Object? cronexp = freezed,Object? event = freezed,Object? requiresBody = null,Object? timeoutMs = freezed,}) {
   return _then(MitmScriptView(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as String,path: null == path ? _self.path : path // ignore: cast_nullable_to_non_nullable
 as String,pattern: freezed == pattern ? _self.pattern : pattern // ignore: cast_nullable_to_non_nullable
 as String?,cronexp: freezed == cronexp ? _self.cronexp : cronexp // ignore: cast_nullable_to_non_nullable
 as String?,event: freezed == event ? _self.event : event // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,requiresBody: null == requiresBody ? _self.requiresBody : requiresBody // ignore: cast_nullable_to_non_nullable
+as bool,timeoutMs: freezed == timeoutMs ? _self.timeoutMs : timeoutMs // ignore: cast_nullable_to_non_nullable
+as int?,
   ));
 }
 
@@ -3205,6 +3221,279 @@ class __$MitmBodyReplacementCopyWithImpl<$Res>
   return _then(_MitmBodyReplacement(
 regex: null == regex ? _self.regex : regex // ignore: cast_nullable_to_non_nullable
 as String,replacement: null == replacement ? _self.replacement : replacement // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$MitmHeader {
+
+ String get name; String get value;
+/// Create a copy of MitmHeader
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MitmHeaderCopyWith<MitmHeader> get copyWith => _$MitmHeaderCopyWithImpl<MitmHeader>(this as MitmHeader, _$identity);
+
+  /// Serializes this MitmHeader to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as MitmHeader;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MitmHeader&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.value, _this.value) || other.value == _this.value));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as MitmHeader;
+  return Object.hash(runtimeType,_this.name,_this.value);
+}
+
+@override
+String toString() {
+  final _this = this as MitmHeader;
+  return 'MitmHeader(name: ${_this.name}, value: ${_this.value})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MitmHeaderCopyWith<$Res>  {
+  factory $MitmHeaderCopyWith(MitmHeader value, $Res Function(MitmHeader) _then) = _$MitmHeaderCopyWithImpl;
+@useResult
+$Res call({
+ String name, String value
+});
+
+
+
+
+}
+/// @nodoc
+class _$MitmHeaderCopyWithImpl<$Res>
+    implements $MitmHeaderCopyWith<$Res> {
+  _$MitmHeaderCopyWithImpl(this._self, this._then);
+
+  final MitmHeader _self;
+  final $Res Function(MitmHeader) _then;
+
+/// Create a copy of MitmHeader
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? value = null,}) {
+  return _then(MitmHeader(
+name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,value: null == value ? _self.value : value // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [MitmHeader].
+extension MitmHeaderPatterns on MitmHeader {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _MitmHeader value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _MitmHeader() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _MitmHeader value)  $default,){
+final _that = this;
+switch (_that) {
+case _MitmHeader():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _MitmHeader value)?  $default,){
+final _that = this;
+switch (_that) {
+case _MitmHeader() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  String value)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _MitmHeader() when $default != null:
+return $default(_that.name,_that.value);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  String value)  $default,) {final _that = this;
+switch (_that) {
+case _MitmHeader():
+return $default(_that.name,_that.value);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  String value)?  $default,) {final _that = this;
+switch (_that) {
+case _MitmHeader() when $default != null:
+return $default(_that.name,_that.value);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _MitmHeader implements MitmHeader {
+  const _MitmHeader({required this.name, required this.value});
+  factory _MitmHeader.fromJson(Map<String, dynamic> json) => _$MitmHeaderFromJson(json);
+
+@override final  String name;
+@override final  String value;
+
+/// Create a copy of MitmHeader
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$MitmHeaderCopyWith<_MitmHeader> get copyWith => __$MitmHeaderCopyWithImpl<_MitmHeader>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$MitmHeaderToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _MitmHeader&&(identical(other.name, name) || other.name == name)&&(identical(other.value, value) || other.value == value));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,name,value);
+}
+
+@override
+String toString() {
+    return 'MitmHeader(name: $name, value: $value)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$MitmHeaderCopyWith<$Res> implements $MitmHeaderCopyWith<$Res> {
+  factory _$MitmHeaderCopyWith(_MitmHeader value, $Res Function(_MitmHeader) _then) = __$MitmHeaderCopyWithImpl;
+@override @useResult
+$Res call({
+ String name, String value
+});
+
+
+
+
+}
+/// @nodoc
+class __$MitmHeaderCopyWithImpl<$Res>
+    implements _$MitmHeaderCopyWith<$Res> {
+  __$MitmHeaderCopyWithImpl(this._self, this._then);
+
+  final _MitmHeader _self;
+  final $Res Function(_MitmHeader) _then;
+
+/// Create a copy of MitmHeader
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? value = null,}) {
+  return _then(_MitmHeader(
+name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,value: null == value ? _self.value : value // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }
@@ -9281,7 +9570,7 @@ as int?,
 /// @nodoc
 mixin _$OutboundIpParams {
 
-@JsonKey(name: 'proxy-name') String get proxyName; List<String> get urls; int get timeout;
+@JsonKey(includeIfNull: false) String? get reuse;@JsonKey(name: 'proxy-name') String get proxyName; List<String> get urls; int get timeout;
 /// Create a copy of OutboundIpParams
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -9295,20 +9584,20 @@ $OutboundIpParamsCopyWith<OutboundIpParams> get copyWith => _$OutboundIpParamsCo
 @override
 bool operator ==(Object other) {
   final _this = this as OutboundIpParams;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutboundIpParams&&(identical(other.proxyName, _this.proxyName) || other.proxyName == _this.proxyName)&&const DeepCollectionEquality().equals(other.urls, _this.urls)&&(identical(other.timeout, _this.timeout) || other.timeout == _this.timeout));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutboundIpParams&&(identical(other.reuse, _this.reuse) || other.reuse == _this.reuse)&&(identical(other.proxyName, _this.proxyName) || other.proxyName == _this.proxyName)&&const DeepCollectionEquality().equals(other.urls, _this.urls)&&(identical(other.timeout, _this.timeout) || other.timeout == _this.timeout));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as OutboundIpParams;
-  return Object.hash(runtimeType,_this.proxyName,const DeepCollectionEquality().hash(_this.urls),_this.timeout);
+  return Object.hash(runtimeType,_this.reuse,_this.proxyName,const DeepCollectionEquality().hash(_this.urls),_this.timeout);
 }
 
 @override
 String toString() {
   final _this = this as OutboundIpParams;
-  return 'OutboundIpParams(proxyName: ${_this.proxyName}, urls: ${_this.urls}, timeout: ${_this.timeout})';
+  return 'OutboundIpParams(reuse: ${_this.reuse}, proxyName: ${_this.proxyName}, urls: ${_this.urls}, timeout: ${_this.timeout})';
 }
 
 
@@ -9319,7 +9608,7 @@ abstract mixin class $OutboundIpParamsCopyWith<$Res>  {
   factory $OutboundIpParamsCopyWith(OutboundIpParams value, $Res Function(OutboundIpParams) _then) = _$OutboundIpParamsCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'proxy-name') String proxyName, List<String> urls, int timeout
+@JsonKey(includeIfNull: false) String? reuse,@JsonKey(name: 'proxy-name') String proxyName, List<String> urls, int timeout
 });
 
 
@@ -9336,9 +9625,10 @@ class _$OutboundIpParamsCopyWithImpl<$Res>
 
 /// Create a copy of OutboundIpParams
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? proxyName = null,Object? urls = null,Object? timeout = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? reuse = freezed,Object? proxyName = null,Object? urls = null,Object? timeout = null,}) {
   return _then(OutboundIpParams(
-proxyName: null == proxyName ? _self.proxyName : proxyName // ignore: cast_nullable_to_non_nullable
+reuse: freezed == reuse ? _self.reuse : reuse // ignore: cast_nullable_to_non_nullable
+as String?,proxyName: null == proxyName ? _self.proxyName : proxyName // ignore: cast_nullable_to_non_nullable
 as String,urls: null == urls ? _self.urls : urls // ignore: cast_nullable_to_non_nullable
 as List<String>,timeout: null == timeout ? _self.timeout : timeout // ignore: cast_nullable_to_non_nullable
 as int,
@@ -9426,10 +9716,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'proxy-name')  String proxyName,  List<String> urls,  int timeout)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(includeIfNull: false)  String? reuse, @JsonKey(name: 'proxy-name')  String proxyName,  List<String> urls,  int timeout)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _OutboundIpParams() when $default != null:
-return $default(_that.proxyName,_that.urls,_that.timeout);case _:
+return $default(_that.reuse,_that.proxyName,_that.urls,_that.timeout);case _:
   return orElse();
 
 }
@@ -9447,10 +9737,10 @@ return $default(_that.proxyName,_that.urls,_that.timeout);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'proxy-name')  String proxyName,  List<String> urls,  int timeout)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(includeIfNull: false)  String? reuse, @JsonKey(name: 'proxy-name')  String proxyName,  List<String> urls,  int timeout)  $default,) {final _that = this;
 switch (_that) {
 case _OutboundIpParams():
-return $default(_that.proxyName,_that.urls,_that.timeout);case _:
+return $default(_that.reuse,_that.proxyName,_that.urls,_that.timeout);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -9467,10 +9757,10 @@ return $default(_that.proxyName,_that.urls,_that.timeout);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'proxy-name')  String proxyName,  List<String> urls,  int timeout)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(includeIfNull: false)  String? reuse, @JsonKey(name: 'proxy-name')  String proxyName,  List<String> urls,  int timeout)?  $default,) {final _that = this;
 switch (_that) {
 case _OutboundIpParams() when $default != null:
-return $default(_that.proxyName,_that.urls,_that.timeout);case _:
+return $default(_that.reuse,_that.proxyName,_that.urls,_that.timeout);case _:
   return null;
 
 }
@@ -9482,9 +9772,10 @@ return $default(_that.proxyName,_that.urls,_that.timeout);case _:
 @JsonSerializable()
 
 class _OutboundIpParams implements OutboundIpParams {
-  const _OutboundIpParams({@JsonKey(name: 'proxy-name') this.proxyName = '',  List<String> urls = const [], required this.timeout}): _urls = urls;
+  const _OutboundIpParams({@JsonKey(includeIfNull: false) this.reuse, @JsonKey(name: 'proxy-name') this.proxyName = '',  List<String> urls = const [], required this.timeout}): _urls = urls;
   factory _OutboundIpParams.fromJson(Map<String, dynamic> json) => _$OutboundIpParamsFromJson(json);
 
+@override@JsonKey(includeIfNull: false) final  String? reuse;
 @override@JsonKey(name: 'proxy-name') final  String proxyName;
  final  List<String> _urls;
 @override@JsonKey() List<String> get urls {
@@ -9508,18 +9799,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _OutboundIpParams&&(identical(other.proxyName, proxyName) || other.proxyName == proxyName)&&const DeepCollectionEquality().equals(other.urls, _urls)&&(identical(other.timeout, timeout) || other.timeout == timeout));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _OutboundIpParams&&(identical(other.reuse, reuse) || other.reuse == reuse)&&(identical(other.proxyName, proxyName) || other.proxyName == proxyName)&&const DeepCollectionEquality().equals(other.urls, _urls)&&(identical(other.timeout, timeout) || other.timeout == timeout));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,proxyName,const DeepCollectionEquality().hash(_urls),timeout);
+    return Object.hash(runtimeType,reuse,proxyName,const DeepCollectionEquality().hash(_urls),timeout);
 }
 
 @override
 String toString() {
-    return 'OutboundIpParams(proxyName: $proxyName, urls: $urls, timeout: $timeout)';
+    return 'OutboundIpParams(reuse: $reuse, proxyName: $proxyName, urls: $urls, timeout: $timeout)';
 }
 
 
@@ -9530,7 +9821,7 @@ abstract mixin class _$OutboundIpParamsCopyWith<$Res> implements $OutboundIpPara
   factory _$OutboundIpParamsCopyWith(_OutboundIpParams value, $Res Function(_OutboundIpParams) _then) = __$OutboundIpParamsCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'proxy-name') String proxyName, List<String> urls, int timeout
+@JsonKey(includeIfNull: false) String? reuse,@JsonKey(name: 'proxy-name') String proxyName, List<String> urls, int timeout
 });
 
 
@@ -9547,9 +9838,10 @@ class __$OutboundIpParamsCopyWithImpl<$Res>
 
 /// Create a copy of OutboundIpParams
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? proxyName = null,Object? urls = null,Object? timeout = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? reuse = freezed,Object? proxyName = null,Object? urls = null,Object? timeout = null,}) {
   return _then(_OutboundIpParams(
-proxyName: null == proxyName ? _self.proxyName : proxyName // ignore: cast_nullable_to_non_nullable
+reuse: freezed == reuse ? _self.reuse : reuse // ignore: cast_nullable_to_non_nullable
+as String?,proxyName: null == proxyName ? _self.proxyName : proxyName // ignore: cast_nullable_to_non_nullable
 as String,urls: null == urls ? _self._urls : urls // ignore: cast_nullable_to_non_nullable
 as List<String>,timeout: null == timeout ? _self.timeout : timeout // ignore: cast_nullable_to_non_nullable
 as int,
@@ -9563,7 +9855,7 @@ as int,
 /// @nodoc
 mixin _$OutboundIpResult {
 
- String get url; String get body; int get delay; List<String> get chains; String? get error;@JsonKey(name: 'core-epoch') int get coreEpoch;@JsonKey(name: 'route-version') int get routeVersion; List<RouteHit> get hits;@JsonKey(name: 'node-hits') List<RouteHit> get nodeHits;
+ String get url; String get body; int get delay; List<String> get chains; String? get error;@JsonKey(includeIfNull: false) String? get route; bool get reused;@JsonKey(name: 'core-epoch') int get coreEpoch;@JsonKey(name: 'route-version') int get routeVersion; List<RouteHit> get hits;@JsonKey(name: 'node-hits') List<RouteHit> get nodeHits;
 /// Create a copy of OutboundIpResult
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -9577,20 +9869,20 @@ $OutboundIpResultCopyWith<OutboundIpResult> get copyWith => _$OutboundIpResultCo
 @override
 bool operator ==(Object other) {
   final _this = this as OutboundIpResult;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutboundIpResult&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.body, _this.body) || other.body == _this.body)&&(identical(other.delay, _this.delay) || other.delay == _this.delay)&&const DeepCollectionEquality().equals(other.chains, _this.chains)&&(identical(other.error, _this.error) || other.error == _this.error)&&(identical(other.coreEpoch, _this.coreEpoch) || other.coreEpoch == _this.coreEpoch)&&(identical(other.routeVersion, _this.routeVersion) || other.routeVersion == _this.routeVersion)&&const DeepCollectionEquality().equals(other.hits, _this.hits)&&const DeepCollectionEquality().equals(other.nodeHits, _this.nodeHits));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OutboundIpResult&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.body, _this.body) || other.body == _this.body)&&(identical(other.delay, _this.delay) || other.delay == _this.delay)&&const DeepCollectionEquality().equals(other.chains, _this.chains)&&(identical(other.error, _this.error) || other.error == _this.error)&&(identical(other.route, _this.route) || other.route == _this.route)&&(identical(other.reused, _this.reused) || other.reused == _this.reused)&&(identical(other.coreEpoch, _this.coreEpoch) || other.coreEpoch == _this.coreEpoch)&&(identical(other.routeVersion, _this.routeVersion) || other.routeVersion == _this.routeVersion)&&const DeepCollectionEquality().equals(other.hits, _this.hits)&&const DeepCollectionEquality().equals(other.nodeHits, _this.nodeHits));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as OutboundIpResult;
-  return Object.hash(runtimeType,_this.url,_this.body,_this.delay,const DeepCollectionEquality().hash(_this.chains),_this.error,_this.coreEpoch,_this.routeVersion,const DeepCollectionEquality().hash(_this.hits),const DeepCollectionEquality().hash(_this.nodeHits));
+  return Object.hash(runtimeType,_this.url,_this.body,_this.delay,const DeepCollectionEquality().hash(_this.chains),_this.error,_this.route,_this.reused,_this.coreEpoch,_this.routeVersion,const DeepCollectionEquality().hash(_this.hits),const DeepCollectionEquality().hash(_this.nodeHits));
 }
 
 @override
 String toString() {
   final _this = this as OutboundIpResult;
-  return 'OutboundIpResult(url: ${_this.url}, body: ${_this.body}, delay: ${_this.delay}, chains: ${_this.chains}, error: ${_this.error}, coreEpoch: ${_this.coreEpoch}, routeVersion: ${_this.routeVersion}, hits: ${_this.hits}, nodeHits: ${_this.nodeHits})';
+  return 'OutboundIpResult(url: ${_this.url}, body: ${_this.body}, delay: ${_this.delay}, chains: ${_this.chains}, error: ${_this.error}, route: ${_this.route}, reused: ${_this.reused}, coreEpoch: ${_this.coreEpoch}, routeVersion: ${_this.routeVersion}, hits: ${_this.hits}, nodeHits: ${_this.nodeHits})';
 }
 
 
@@ -9601,7 +9893,7 @@ abstract mixin class $OutboundIpResultCopyWith<$Res>  {
   factory $OutboundIpResultCopyWith(OutboundIpResult value, $Res Function(OutboundIpResult) _then) = _$OutboundIpResultCopyWithImpl;
 @useResult
 $Res call({
- String url, String body, int delay, List<String> chains, String? error,@JsonKey(name: 'core-epoch') int coreEpoch,@JsonKey(name: 'route-version') int routeVersion, List<RouteHit> hits,@JsonKey(name: 'node-hits') List<RouteHit> nodeHits
+ String url, String body, int delay, List<String> chains, String? error,@JsonKey(includeIfNull: false) String? route, bool reused,@JsonKey(name: 'core-epoch') int coreEpoch,@JsonKey(name: 'route-version') int routeVersion, List<RouteHit> hits,@JsonKey(name: 'node-hits') List<RouteHit> nodeHits
 });
 
 
@@ -9618,14 +9910,16 @@ class _$OutboundIpResultCopyWithImpl<$Res>
 
 /// Create a copy of OutboundIpResult
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? url = null,Object? body = null,Object? delay = null,Object? chains = null,Object? error = freezed,Object? coreEpoch = null,Object? routeVersion = null,Object? hits = null,Object? nodeHits = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? url = null,Object? body = null,Object? delay = null,Object? chains = null,Object? error = freezed,Object? route = freezed,Object? reused = null,Object? coreEpoch = null,Object? routeVersion = null,Object? hits = null,Object? nodeHits = null,}) {
   return _then(OutboundIpResult(
 url: null == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
 as String,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,delay: null == delay ? _self.delay : delay // ignore: cast_nullable_to_non_nullable
 as int,chains: null == chains ? _self.chains : chains // ignore: cast_nullable_to_non_nullable
 as List<String>,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as String?,coreEpoch: null == coreEpoch ? _self.coreEpoch : coreEpoch // ignore: cast_nullable_to_non_nullable
+as String?,route: freezed == route ? _self.route : route // ignore: cast_nullable_to_non_nullable
+as String?,reused: null == reused ? _self.reused : reused // ignore: cast_nullable_to_non_nullable
+as bool,coreEpoch: null == coreEpoch ? _self.coreEpoch : coreEpoch // ignore: cast_nullable_to_non_nullable
 as int,routeVersion: null == routeVersion ? _self.routeVersion : routeVersion // ignore: cast_nullable_to_non_nullable
 as int,hits: null == hits ? _self.hits : hits // ignore: cast_nullable_to_non_nullable
 as List<RouteHit>,nodeHits: null == nodeHits ? _self.nodeHits : nodeHits // ignore: cast_nullable_to_non_nullable
@@ -9714,10 +10008,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String url,  String body,  int delay,  List<String> chains,  String? error, @JsonKey(name: 'core-epoch')  int coreEpoch, @JsonKey(name: 'route-version')  int routeVersion,  List<RouteHit> hits, @JsonKey(name: 'node-hits')  List<RouteHit> nodeHits)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String url,  String body,  int delay,  List<String> chains,  String? error, @JsonKey(includeIfNull: false)  String? route,  bool reused, @JsonKey(name: 'core-epoch')  int coreEpoch, @JsonKey(name: 'route-version')  int routeVersion,  List<RouteHit> hits, @JsonKey(name: 'node-hits')  List<RouteHit> nodeHits)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _OutboundIpResult() when $default != null:
-return $default(_that.url,_that.body,_that.delay,_that.chains,_that.error,_that.coreEpoch,_that.routeVersion,_that.hits,_that.nodeHits);case _:
+return $default(_that.url,_that.body,_that.delay,_that.chains,_that.error,_that.route,_that.reused,_that.coreEpoch,_that.routeVersion,_that.hits,_that.nodeHits);case _:
   return orElse();
 
 }
@@ -9735,10 +10029,10 @@ return $default(_that.url,_that.body,_that.delay,_that.chains,_that.error,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String url,  String body,  int delay,  List<String> chains,  String? error, @JsonKey(name: 'core-epoch')  int coreEpoch, @JsonKey(name: 'route-version')  int routeVersion,  List<RouteHit> hits, @JsonKey(name: 'node-hits')  List<RouteHit> nodeHits)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String url,  String body,  int delay,  List<String> chains,  String? error, @JsonKey(includeIfNull: false)  String? route,  bool reused, @JsonKey(name: 'core-epoch')  int coreEpoch, @JsonKey(name: 'route-version')  int routeVersion,  List<RouteHit> hits, @JsonKey(name: 'node-hits')  List<RouteHit> nodeHits)  $default,) {final _that = this;
 switch (_that) {
 case _OutboundIpResult():
-return $default(_that.url,_that.body,_that.delay,_that.chains,_that.error,_that.coreEpoch,_that.routeVersion,_that.hits,_that.nodeHits);case _:
+return $default(_that.url,_that.body,_that.delay,_that.chains,_that.error,_that.route,_that.reused,_that.coreEpoch,_that.routeVersion,_that.hits,_that.nodeHits);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -9755,10 +10049,10 @@ return $default(_that.url,_that.body,_that.delay,_that.chains,_that.error,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String url,  String body,  int delay,  List<String> chains,  String? error, @JsonKey(name: 'core-epoch')  int coreEpoch, @JsonKey(name: 'route-version')  int routeVersion,  List<RouteHit> hits, @JsonKey(name: 'node-hits')  List<RouteHit> nodeHits)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String url,  String body,  int delay,  List<String> chains,  String? error, @JsonKey(includeIfNull: false)  String? route,  bool reused, @JsonKey(name: 'core-epoch')  int coreEpoch, @JsonKey(name: 'route-version')  int routeVersion,  List<RouteHit> hits, @JsonKey(name: 'node-hits')  List<RouteHit> nodeHits)?  $default,) {final _that = this;
 switch (_that) {
 case _OutboundIpResult() when $default != null:
-return $default(_that.url,_that.body,_that.delay,_that.chains,_that.error,_that.coreEpoch,_that.routeVersion,_that.hits,_that.nodeHits);case _:
+return $default(_that.url,_that.body,_that.delay,_that.chains,_that.error,_that.route,_that.reused,_that.coreEpoch,_that.routeVersion,_that.hits,_that.nodeHits);case _:
   return null;
 
 }
@@ -9770,7 +10064,7 @@ return $default(_that.url,_that.body,_that.delay,_that.chains,_that.error,_that.
 @JsonSerializable()
 
 class _OutboundIpResult implements OutboundIpResult {
-  const _OutboundIpResult({this.url = '', this.body = '', this.delay = 0,  List<String> chains = const [], this.error, @JsonKey(name: 'core-epoch') this.coreEpoch = 0, @JsonKey(name: 'route-version') this.routeVersion = 0,  List<RouteHit> hits = const [], @JsonKey(name: 'node-hits')  List<RouteHit> nodeHits = const []}): _chains = chains,_hits = hits,_nodeHits = nodeHits;
+  const _OutboundIpResult({this.url = '', this.body = '', this.delay = 0,  List<String> chains = const [], this.error, @JsonKey(includeIfNull: false) this.route, this.reused = false, @JsonKey(name: 'core-epoch') this.coreEpoch = 0, @JsonKey(name: 'route-version') this.routeVersion = 0,  List<RouteHit> hits = const [], @JsonKey(name: 'node-hits')  List<RouteHit> nodeHits = const []}): _chains = chains,_hits = hits,_nodeHits = nodeHits;
   factory _OutboundIpResult.fromJson(Map<String, dynamic> json) => _$OutboundIpResultFromJson(json);
 
 @override@JsonKey() final  String url;
@@ -9784,6 +10078,8 @@ class _OutboundIpResult implements OutboundIpResult {
 }
 
 @override final  String? error;
+@override@JsonKey(includeIfNull: false) final  String? route;
+@override@JsonKey() final  bool reused;
 @override@JsonKey(name: 'core-epoch') final  int coreEpoch;
 @override@JsonKey(name: 'route-version') final  int routeVersion;
  final  List<RouteHit> _hits;
@@ -9814,18 +10110,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _OutboundIpResult&&(identical(other.url, url) || other.url == url)&&(identical(other.body, body) || other.body == body)&&(identical(other.delay, delay) || other.delay == delay)&&const DeepCollectionEquality().equals(other.chains, _chains)&&(identical(other.error, error) || other.error == error)&&(identical(other.coreEpoch, coreEpoch) || other.coreEpoch == coreEpoch)&&(identical(other.routeVersion, routeVersion) || other.routeVersion == routeVersion)&&const DeepCollectionEquality().equals(other.hits, _hits)&&const DeepCollectionEquality().equals(other.nodeHits, _nodeHits));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _OutboundIpResult&&(identical(other.url, url) || other.url == url)&&(identical(other.body, body) || other.body == body)&&(identical(other.delay, delay) || other.delay == delay)&&const DeepCollectionEquality().equals(other.chains, _chains)&&(identical(other.error, error) || other.error == error)&&(identical(other.route, route) || other.route == route)&&(identical(other.reused, reused) || other.reused == reused)&&(identical(other.coreEpoch, coreEpoch) || other.coreEpoch == coreEpoch)&&(identical(other.routeVersion, routeVersion) || other.routeVersion == routeVersion)&&const DeepCollectionEquality().equals(other.hits, _hits)&&const DeepCollectionEquality().equals(other.nodeHits, _nodeHits));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,url,body,delay,const DeepCollectionEquality().hash(_chains),error,coreEpoch,routeVersion,const DeepCollectionEquality().hash(_hits),const DeepCollectionEquality().hash(_nodeHits));
+    return Object.hash(runtimeType,url,body,delay,const DeepCollectionEquality().hash(_chains),error,route,reused,coreEpoch,routeVersion,const DeepCollectionEquality().hash(_hits),const DeepCollectionEquality().hash(_nodeHits));
 }
 
 @override
 String toString() {
-    return 'OutboundIpResult(url: $url, body: $body, delay: $delay, chains: $chains, error: $error, coreEpoch: $coreEpoch, routeVersion: $routeVersion, hits: $hits, nodeHits: $nodeHits)';
+    return 'OutboundIpResult(url: $url, body: $body, delay: $delay, chains: $chains, error: $error, route: $route, reused: $reused, coreEpoch: $coreEpoch, routeVersion: $routeVersion, hits: $hits, nodeHits: $nodeHits)';
 }
 
 
@@ -9836,7 +10132,7 @@ abstract mixin class _$OutboundIpResultCopyWith<$Res> implements $OutboundIpResu
   factory _$OutboundIpResultCopyWith(_OutboundIpResult value, $Res Function(_OutboundIpResult) _then) = __$OutboundIpResultCopyWithImpl;
 @override @useResult
 $Res call({
- String url, String body, int delay, List<String> chains, String? error,@JsonKey(name: 'core-epoch') int coreEpoch,@JsonKey(name: 'route-version') int routeVersion, List<RouteHit> hits,@JsonKey(name: 'node-hits') List<RouteHit> nodeHits
+ String url, String body, int delay, List<String> chains, String? error,@JsonKey(includeIfNull: false) String? route, bool reused,@JsonKey(name: 'core-epoch') int coreEpoch,@JsonKey(name: 'route-version') int routeVersion, List<RouteHit> hits,@JsonKey(name: 'node-hits') List<RouteHit> nodeHits
 });
 
 
@@ -9853,14 +10149,16 @@ class __$OutboundIpResultCopyWithImpl<$Res>
 
 /// Create a copy of OutboundIpResult
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? url = null,Object? body = null,Object? delay = null,Object? chains = null,Object? error = freezed,Object? coreEpoch = null,Object? routeVersion = null,Object? hits = null,Object? nodeHits = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? url = null,Object? body = null,Object? delay = null,Object? chains = null,Object? error = freezed,Object? route = freezed,Object? reused = null,Object? coreEpoch = null,Object? routeVersion = null,Object? hits = null,Object? nodeHits = null,}) {
   return _then(_OutboundIpResult(
 url: null == url ? _self.url : url // ignore: cast_nullable_to_non_nullable
 as String,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,delay: null == delay ? _self.delay : delay // ignore: cast_nullable_to_non_nullable
 as int,chains: null == chains ? _self._chains : chains // ignore: cast_nullable_to_non_nullable
 as List<String>,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as String?,coreEpoch: null == coreEpoch ? _self.coreEpoch : coreEpoch // ignore: cast_nullable_to_non_nullable
+as String?,route: freezed == route ? _self.route : route // ignore: cast_nullable_to_non_nullable
+as String?,reused: null == reused ? _self.reused : reused // ignore: cast_nullable_to_non_nullable
+as bool,coreEpoch: null == coreEpoch ? _self.coreEpoch : coreEpoch // ignore: cast_nullable_to_non_nullable
 as int,routeVersion: null == routeVersion ? _self.routeVersion : routeVersion // ignore: cast_nullable_to_non_nullable
 as int,hits: null == hits ? _self._hits : hits // ignore: cast_nullable_to_non_nullable
 as List<RouteHit>,nodeHits: null == nodeHits ? _self._nodeHits : nodeHits // ignore: cast_nullable_to_non_nullable
@@ -10466,7 +10764,7 @@ as List<RouteHit>,
 /// @nodoc
 mixin _$CoreMemoryStats {
 
- int get rss;@JsonKey(name: 'heap-inuse') int get heapInuse;@JsonKey(name: 'heap-idle') int get heapIdle;@JsonKey(name: 'stack-inuse') int get stackInuse;@JsonKey(name: 'runtime-other') int get runtimeOther;
+ int get rss;@JsonKey(name: 'heap-inuse') int get heapInuse;@JsonKey(name: 'heap-idle') int get heapIdle;@JsonKey(name: 'stack-inuse') int get stackInuse;@JsonKey(name: 'runtime-other') int get runtimeOther; int? get sharedIdleBytes; ({int limit, int used,})? get bodyBytes; ({int limit, int used,})? get captureBytes; ({int limit, int used,})? get quickJsBytes; ({int limit, int used,})? get quickJsSlots; ({int limit, int used,})? get jqTreeBytes; ({int limit, int used,})? get jqSlots; ({int? natSlots, int? open, int? udpFlows,})? get connections; ({int limit, int used,})? get mainCache; int? get mainCount; int? get mainTableBytes; int? get programEstimatedBytes; int? get providerCount; int? get providerEstimatedBytes; int? get cachedLeafCount; int? get cachedLeafDerBytes; int? get recordEstimatedBytes; int? get udpStateEstimatedBytes; int? get cacheEntries; int? get cacheStorageEstimatedBytes; ({int limit, int used,})? get fakeIpV4; ({int limit, int used,})? get fakeIpV6; int? get fakeIpStorageEstimatedBytes; int? get ipSourceBytes; int? get asnSourceBytes; int? get siteEstimatedBytes; int? get siteCount; int? get rssAnonBytes; int? get rssFileBytes; int? get rssShmemBytes; int? get physicalFootprintBytes; int? get privateCommitBytes; int? get nativeHeapInUseBytes; int? get nativeHeapReservedBytes; int? get goBytes; ({int? aliveTasks, int? globalQueueDepth, int? workers,})? get runtime; ({int? dnsHijacked, int? icmpEcho, int? rxDropped, int? rxPackets, int? tcpAccepted, int? tcpActive, int? tcpRefused, int? txErrors, int? udpOversize, int? udpPackets, int? udpReplies, int? udpSessions,})? get tun;
 /// Create a copy of CoreMemoryStats
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -10480,20 +10778,20 @@ $CoreMemoryStatsCopyWith<CoreMemoryStats> get copyWith => _$CoreMemoryStatsCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as CoreMemoryStats;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CoreMemoryStats&&(identical(other.rss, _this.rss) || other.rss == _this.rss)&&(identical(other.heapInuse, _this.heapInuse) || other.heapInuse == _this.heapInuse)&&(identical(other.heapIdle, _this.heapIdle) || other.heapIdle == _this.heapIdle)&&(identical(other.stackInuse, _this.stackInuse) || other.stackInuse == _this.stackInuse)&&(identical(other.runtimeOther, _this.runtimeOther) || other.runtimeOther == _this.runtimeOther));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CoreMemoryStats&&(identical(other.rss, _this.rss) || other.rss == _this.rss)&&(identical(other.heapInuse, _this.heapInuse) || other.heapInuse == _this.heapInuse)&&(identical(other.heapIdle, _this.heapIdle) || other.heapIdle == _this.heapIdle)&&(identical(other.stackInuse, _this.stackInuse) || other.stackInuse == _this.stackInuse)&&(identical(other.runtimeOther, _this.runtimeOther) || other.runtimeOther == _this.runtimeOther)&&(identical(other.sharedIdleBytes, _this.sharedIdleBytes) || other.sharedIdleBytes == _this.sharedIdleBytes)&&(identical(other.bodyBytes, _this.bodyBytes) || other.bodyBytes == _this.bodyBytes)&&(identical(other.captureBytes, _this.captureBytes) || other.captureBytes == _this.captureBytes)&&(identical(other.quickJsBytes, _this.quickJsBytes) || other.quickJsBytes == _this.quickJsBytes)&&(identical(other.quickJsSlots, _this.quickJsSlots) || other.quickJsSlots == _this.quickJsSlots)&&(identical(other.jqTreeBytes, _this.jqTreeBytes) || other.jqTreeBytes == _this.jqTreeBytes)&&(identical(other.jqSlots, _this.jqSlots) || other.jqSlots == _this.jqSlots)&&(identical(other.connections, _this.connections) || other.connections == _this.connections)&&(identical(other.mainCache, _this.mainCache) || other.mainCache == _this.mainCache)&&(identical(other.mainCount, _this.mainCount) || other.mainCount == _this.mainCount)&&(identical(other.mainTableBytes, _this.mainTableBytes) || other.mainTableBytes == _this.mainTableBytes)&&(identical(other.programEstimatedBytes, _this.programEstimatedBytes) || other.programEstimatedBytes == _this.programEstimatedBytes)&&(identical(other.providerCount, _this.providerCount) || other.providerCount == _this.providerCount)&&(identical(other.providerEstimatedBytes, _this.providerEstimatedBytes) || other.providerEstimatedBytes == _this.providerEstimatedBytes)&&(identical(other.cachedLeafCount, _this.cachedLeafCount) || other.cachedLeafCount == _this.cachedLeafCount)&&(identical(other.cachedLeafDerBytes, _this.cachedLeafDerBytes) || other.cachedLeafDerBytes == _this.cachedLeafDerBytes)&&(identical(other.recordEstimatedBytes, _this.recordEstimatedBytes) || other.recordEstimatedBytes == _this.recordEstimatedBytes)&&(identical(other.udpStateEstimatedBytes, _this.udpStateEstimatedBytes) || other.udpStateEstimatedBytes == _this.udpStateEstimatedBytes)&&(identical(other.cacheEntries, _this.cacheEntries) || other.cacheEntries == _this.cacheEntries)&&(identical(other.cacheStorageEstimatedBytes, _this.cacheStorageEstimatedBytes) || other.cacheStorageEstimatedBytes == _this.cacheStorageEstimatedBytes)&&(identical(other.fakeIpV4, _this.fakeIpV4) || other.fakeIpV4 == _this.fakeIpV4)&&(identical(other.fakeIpV6, _this.fakeIpV6) || other.fakeIpV6 == _this.fakeIpV6)&&(identical(other.fakeIpStorageEstimatedBytes, _this.fakeIpStorageEstimatedBytes) || other.fakeIpStorageEstimatedBytes == _this.fakeIpStorageEstimatedBytes)&&(identical(other.ipSourceBytes, _this.ipSourceBytes) || other.ipSourceBytes == _this.ipSourceBytes)&&(identical(other.asnSourceBytes, _this.asnSourceBytes) || other.asnSourceBytes == _this.asnSourceBytes)&&(identical(other.siteEstimatedBytes, _this.siteEstimatedBytes) || other.siteEstimatedBytes == _this.siteEstimatedBytes)&&(identical(other.siteCount, _this.siteCount) || other.siteCount == _this.siteCount)&&(identical(other.rssAnonBytes, _this.rssAnonBytes) || other.rssAnonBytes == _this.rssAnonBytes)&&(identical(other.rssFileBytes, _this.rssFileBytes) || other.rssFileBytes == _this.rssFileBytes)&&(identical(other.rssShmemBytes, _this.rssShmemBytes) || other.rssShmemBytes == _this.rssShmemBytes)&&(identical(other.physicalFootprintBytes, _this.physicalFootprintBytes) || other.physicalFootprintBytes == _this.physicalFootprintBytes)&&(identical(other.privateCommitBytes, _this.privateCommitBytes) || other.privateCommitBytes == _this.privateCommitBytes)&&(identical(other.nativeHeapInUseBytes, _this.nativeHeapInUseBytes) || other.nativeHeapInUseBytes == _this.nativeHeapInUseBytes)&&(identical(other.nativeHeapReservedBytes, _this.nativeHeapReservedBytes) || other.nativeHeapReservedBytes == _this.nativeHeapReservedBytes)&&(identical(other.goBytes, _this.goBytes) || other.goBytes == _this.goBytes)&&(identical(other.runtime, _this.runtime) || other.runtime == _this.runtime)&&(identical(other.tun, _this.tun) || other.tun == _this.tun));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as CoreMemoryStats;
-  return Object.hash(runtimeType,_this.rss,_this.heapInuse,_this.heapIdle,_this.stackInuse,_this.runtimeOther);
+  return Object.hashAll([runtimeType,_this.rss,_this.heapInuse,_this.heapIdle,_this.stackInuse,_this.runtimeOther,_this.sharedIdleBytes,_this.bodyBytes,_this.captureBytes,_this.quickJsBytes,_this.quickJsSlots,_this.jqTreeBytes,_this.jqSlots,_this.connections,_this.mainCache,_this.mainCount,_this.mainTableBytes,_this.programEstimatedBytes,_this.providerCount,_this.providerEstimatedBytes,_this.cachedLeafCount,_this.cachedLeafDerBytes,_this.recordEstimatedBytes,_this.udpStateEstimatedBytes,_this.cacheEntries,_this.cacheStorageEstimatedBytes,_this.fakeIpV4,_this.fakeIpV6,_this.fakeIpStorageEstimatedBytes,_this.ipSourceBytes,_this.asnSourceBytes,_this.siteEstimatedBytes,_this.siteCount,_this.rssAnonBytes,_this.rssFileBytes,_this.rssShmemBytes,_this.physicalFootprintBytes,_this.privateCommitBytes,_this.nativeHeapInUseBytes,_this.nativeHeapReservedBytes,_this.goBytes,_this.runtime,_this.tun]);
 }
 
 @override
 String toString() {
   final _this = this as CoreMemoryStats;
-  return 'CoreMemoryStats(rss: ${_this.rss}, heapInuse: ${_this.heapInuse}, heapIdle: ${_this.heapIdle}, stackInuse: ${_this.stackInuse}, runtimeOther: ${_this.runtimeOther})';
+  return 'CoreMemoryStats(rss: ${_this.rss}, heapInuse: ${_this.heapInuse}, heapIdle: ${_this.heapIdle}, stackInuse: ${_this.stackInuse}, runtimeOther: ${_this.runtimeOther}, sharedIdleBytes: ${_this.sharedIdleBytes}, bodyBytes: ${_this.bodyBytes}, captureBytes: ${_this.captureBytes}, quickJsBytes: ${_this.quickJsBytes}, quickJsSlots: ${_this.quickJsSlots}, jqTreeBytes: ${_this.jqTreeBytes}, jqSlots: ${_this.jqSlots}, connections: ${_this.connections}, mainCache: ${_this.mainCache}, mainCount: ${_this.mainCount}, mainTableBytes: ${_this.mainTableBytes}, programEstimatedBytes: ${_this.programEstimatedBytes}, providerCount: ${_this.providerCount}, providerEstimatedBytes: ${_this.providerEstimatedBytes}, cachedLeafCount: ${_this.cachedLeafCount}, cachedLeafDerBytes: ${_this.cachedLeafDerBytes}, recordEstimatedBytes: ${_this.recordEstimatedBytes}, udpStateEstimatedBytes: ${_this.udpStateEstimatedBytes}, cacheEntries: ${_this.cacheEntries}, cacheStorageEstimatedBytes: ${_this.cacheStorageEstimatedBytes}, fakeIpV4: ${_this.fakeIpV4}, fakeIpV6: ${_this.fakeIpV6}, fakeIpStorageEstimatedBytes: ${_this.fakeIpStorageEstimatedBytes}, ipSourceBytes: ${_this.ipSourceBytes}, asnSourceBytes: ${_this.asnSourceBytes}, siteEstimatedBytes: ${_this.siteEstimatedBytes}, siteCount: ${_this.siteCount}, rssAnonBytes: ${_this.rssAnonBytes}, rssFileBytes: ${_this.rssFileBytes}, rssShmemBytes: ${_this.rssShmemBytes}, physicalFootprintBytes: ${_this.physicalFootprintBytes}, privateCommitBytes: ${_this.privateCommitBytes}, nativeHeapInUseBytes: ${_this.nativeHeapInUseBytes}, nativeHeapReservedBytes: ${_this.nativeHeapReservedBytes}, goBytes: ${_this.goBytes}, runtime: ${_this.runtime}, tun: ${_this.tun})';
 }
 
 
@@ -10504,7 +10802,7 @@ abstract mixin class $CoreMemoryStatsCopyWith<$Res>  {
   factory $CoreMemoryStatsCopyWith(CoreMemoryStats value, $Res Function(CoreMemoryStats) _then) = _$CoreMemoryStatsCopyWithImpl;
 @useResult
 $Res call({
- int rss,@JsonKey(name: 'heap-inuse') int heapInuse,@JsonKey(name: 'heap-idle') int heapIdle,@JsonKey(name: 'stack-inuse') int stackInuse,@JsonKey(name: 'runtime-other') int runtimeOther
+ int rss,@JsonKey(name: 'heap-inuse') int heapInuse,@JsonKey(name: 'heap-idle') int heapIdle,@JsonKey(name: 'stack-inuse') int stackInuse,@JsonKey(name: 'runtime-other') int runtimeOther, int? sharedIdleBytes, ({int limit, int used,})? bodyBytes, ({int limit, int used,})? captureBytes, ({int limit, int used,})? quickJsBytes, ({int limit, int used,})? quickJsSlots, ({int limit, int used,})? jqTreeBytes, ({int limit, int used,})? jqSlots, ({int? natSlots, int? open, int? udpFlows,})? connections, ({int limit, int used,})? mainCache, int? mainCount, int? mainTableBytes, int? programEstimatedBytes, int? providerCount, int? providerEstimatedBytes, int? cachedLeafCount, int? cachedLeafDerBytes, int? recordEstimatedBytes, int? udpStateEstimatedBytes, int? cacheEntries, int? cacheStorageEstimatedBytes, ({int limit, int used,})? fakeIpV4, ({int limit, int used,})? fakeIpV6, int? fakeIpStorageEstimatedBytes, int? ipSourceBytes, int? asnSourceBytes, int? siteEstimatedBytes, int? siteCount, int? rssAnonBytes, int? rssFileBytes, int? rssShmemBytes, int? physicalFootprintBytes, int? privateCommitBytes, int? nativeHeapInUseBytes, int? nativeHeapReservedBytes, int? goBytes, ({int? aliveTasks, int? globalQueueDepth, int? workers,})? runtime, ({int? dnsHijacked, int? icmpEcho, int? rxDropped, int? rxPackets, int? tcpAccepted, int? tcpActive, int? tcpRefused, int? txErrors, int? udpOversize, int? udpPackets, int? udpReplies, int? udpSessions,})? tun
 });
 
 
@@ -10521,14 +10819,51 @@ class _$CoreMemoryStatsCopyWithImpl<$Res>
 
 /// Create a copy of CoreMemoryStats
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? rss = null,Object? heapInuse = null,Object? heapIdle = null,Object? stackInuse = null,Object? runtimeOther = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? rss = null,Object? heapInuse = null,Object? heapIdle = null,Object? stackInuse = null,Object? runtimeOther = null,Object? sharedIdleBytes = freezed,Object? bodyBytes = freezed,Object? captureBytes = freezed,Object? quickJsBytes = freezed,Object? quickJsSlots = freezed,Object? jqTreeBytes = freezed,Object? jqSlots = freezed,Object? connections = freezed,Object? mainCache = freezed,Object? mainCount = freezed,Object? mainTableBytes = freezed,Object? programEstimatedBytes = freezed,Object? providerCount = freezed,Object? providerEstimatedBytes = freezed,Object? cachedLeafCount = freezed,Object? cachedLeafDerBytes = freezed,Object? recordEstimatedBytes = freezed,Object? udpStateEstimatedBytes = freezed,Object? cacheEntries = freezed,Object? cacheStorageEstimatedBytes = freezed,Object? fakeIpV4 = freezed,Object? fakeIpV6 = freezed,Object? fakeIpStorageEstimatedBytes = freezed,Object? ipSourceBytes = freezed,Object? asnSourceBytes = freezed,Object? siteEstimatedBytes = freezed,Object? siteCount = freezed,Object? rssAnonBytes = freezed,Object? rssFileBytes = freezed,Object? rssShmemBytes = freezed,Object? physicalFootprintBytes = freezed,Object? privateCommitBytes = freezed,Object? nativeHeapInUseBytes = freezed,Object? nativeHeapReservedBytes = freezed,Object? goBytes = freezed,Object? runtime = freezed,Object? tun = freezed,}) {
   return _then(CoreMemoryStats(
 rss: null == rss ? _self.rss : rss // ignore: cast_nullable_to_non_nullable
 as int,heapInuse: null == heapInuse ? _self.heapInuse : heapInuse // ignore: cast_nullable_to_non_nullable
 as int,heapIdle: null == heapIdle ? _self.heapIdle : heapIdle // ignore: cast_nullable_to_non_nullable
 as int,stackInuse: null == stackInuse ? _self.stackInuse : stackInuse // ignore: cast_nullable_to_non_nullable
 as int,runtimeOther: null == runtimeOther ? _self.runtimeOther : runtimeOther // ignore: cast_nullable_to_non_nullable
-as int,
+as int,sharedIdleBytes: freezed == sharedIdleBytes ? _self.sharedIdleBytes : sharedIdleBytes // ignore: cast_nullable_to_non_nullable
+as int?,bodyBytes: freezed == bodyBytes ? _self.bodyBytes : bodyBytes // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,captureBytes: freezed == captureBytes ? _self.captureBytes : captureBytes // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,quickJsBytes: freezed == quickJsBytes ? _self.quickJsBytes : quickJsBytes // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,quickJsSlots: freezed == quickJsSlots ? _self.quickJsSlots : quickJsSlots // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,jqTreeBytes: freezed == jqTreeBytes ? _self.jqTreeBytes : jqTreeBytes // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,jqSlots: freezed == jqSlots ? _self.jqSlots : jqSlots // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,connections: freezed == connections ? _self.connections : connections // ignore: cast_nullable_to_non_nullable
+as ({int? natSlots, int? open, int? udpFlows,})?,mainCache: freezed == mainCache ? _self.mainCache : mainCache // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,mainCount: freezed == mainCount ? _self.mainCount : mainCount // ignore: cast_nullable_to_non_nullable
+as int?,mainTableBytes: freezed == mainTableBytes ? _self.mainTableBytes : mainTableBytes // ignore: cast_nullable_to_non_nullable
+as int?,programEstimatedBytes: freezed == programEstimatedBytes ? _self.programEstimatedBytes : programEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,providerCount: freezed == providerCount ? _self.providerCount : providerCount // ignore: cast_nullable_to_non_nullable
+as int?,providerEstimatedBytes: freezed == providerEstimatedBytes ? _self.providerEstimatedBytes : providerEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,cachedLeafCount: freezed == cachedLeafCount ? _self.cachedLeafCount : cachedLeafCount // ignore: cast_nullable_to_non_nullable
+as int?,cachedLeafDerBytes: freezed == cachedLeafDerBytes ? _self.cachedLeafDerBytes : cachedLeafDerBytes // ignore: cast_nullable_to_non_nullable
+as int?,recordEstimatedBytes: freezed == recordEstimatedBytes ? _self.recordEstimatedBytes : recordEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,udpStateEstimatedBytes: freezed == udpStateEstimatedBytes ? _self.udpStateEstimatedBytes : udpStateEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,cacheEntries: freezed == cacheEntries ? _self.cacheEntries : cacheEntries // ignore: cast_nullable_to_non_nullable
+as int?,cacheStorageEstimatedBytes: freezed == cacheStorageEstimatedBytes ? _self.cacheStorageEstimatedBytes : cacheStorageEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,fakeIpV4: freezed == fakeIpV4 ? _self.fakeIpV4 : fakeIpV4 // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,fakeIpV6: freezed == fakeIpV6 ? _self.fakeIpV6 : fakeIpV6 // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,fakeIpStorageEstimatedBytes: freezed == fakeIpStorageEstimatedBytes ? _self.fakeIpStorageEstimatedBytes : fakeIpStorageEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,ipSourceBytes: freezed == ipSourceBytes ? _self.ipSourceBytes : ipSourceBytes // ignore: cast_nullable_to_non_nullable
+as int?,asnSourceBytes: freezed == asnSourceBytes ? _self.asnSourceBytes : asnSourceBytes // ignore: cast_nullable_to_non_nullable
+as int?,siteEstimatedBytes: freezed == siteEstimatedBytes ? _self.siteEstimatedBytes : siteEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,siteCount: freezed == siteCount ? _self.siteCount : siteCount // ignore: cast_nullable_to_non_nullable
+as int?,rssAnonBytes: freezed == rssAnonBytes ? _self.rssAnonBytes : rssAnonBytes // ignore: cast_nullable_to_non_nullable
+as int?,rssFileBytes: freezed == rssFileBytes ? _self.rssFileBytes : rssFileBytes // ignore: cast_nullable_to_non_nullable
+as int?,rssShmemBytes: freezed == rssShmemBytes ? _self.rssShmemBytes : rssShmemBytes // ignore: cast_nullable_to_non_nullable
+as int?,physicalFootprintBytes: freezed == physicalFootprintBytes ? _self.physicalFootprintBytes : physicalFootprintBytes // ignore: cast_nullable_to_non_nullable
+as int?,privateCommitBytes: freezed == privateCommitBytes ? _self.privateCommitBytes : privateCommitBytes // ignore: cast_nullable_to_non_nullable
+as int?,nativeHeapInUseBytes: freezed == nativeHeapInUseBytes ? _self.nativeHeapInUseBytes : nativeHeapInUseBytes // ignore: cast_nullable_to_non_nullable
+as int?,nativeHeapReservedBytes: freezed == nativeHeapReservedBytes ? _self.nativeHeapReservedBytes : nativeHeapReservedBytes // ignore: cast_nullable_to_non_nullable
+as int?,goBytes: freezed == goBytes ? _self.goBytes : goBytes // ignore: cast_nullable_to_non_nullable
+as int?,runtime: freezed == runtime ? _self.runtime : runtime // ignore: cast_nullable_to_non_nullable
+as ({int? aliveTasks, int? globalQueueDepth, int? workers,})?,tun: freezed == tun ? _self.tun : tun // ignore: cast_nullable_to_non_nullable
+as ({int? dnsHijacked, int? icmpEcho, int? rxDropped, int? rxPackets, int? tcpAccepted, int? tcpActive, int? tcpRefused, int? txErrors, int? udpOversize, int? udpPackets, int? udpReplies, int? udpSessions,})?,
   ));
 }
 
@@ -10613,10 +10948,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int rss, @JsonKey(name: 'heap-inuse')  int heapInuse, @JsonKey(name: 'heap-idle')  int heapIdle, @JsonKey(name: 'stack-inuse')  int stackInuse, @JsonKey(name: 'runtime-other')  int runtimeOther)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int rss, @JsonKey(name: 'heap-inuse')  int heapInuse, @JsonKey(name: 'heap-idle')  int heapIdle, @JsonKey(name: 'stack-inuse')  int stackInuse, @JsonKey(name: 'runtime-other')  int runtimeOther,  int? sharedIdleBytes,  ({int limit, int used,})? bodyBytes,  ({int limit, int used,})? captureBytes,  ({int limit, int used,})? quickJsBytes,  ({int limit, int used,})? quickJsSlots,  ({int limit, int used,})? jqTreeBytes,  ({int limit, int used,})? jqSlots,  ({int? natSlots, int? open, int? udpFlows,})? connections,  ({int limit, int used,})? mainCache,  int? mainCount,  int? mainTableBytes,  int? programEstimatedBytes,  int? providerCount,  int? providerEstimatedBytes,  int? cachedLeafCount,  int? cachedLeafDerBytes,  int? recordEstimatedBytes,  int? udpStateEstimatedBytes,  int? cacheEntries,  int? cacheStorageEstimatedBytes,  ({int limit, int used,})? fakeIpV4,  ({int limit, int used,})? fakeIpV6,  int? fakeIpStorageEstimatedBytes,  int? ipSourceBytes,  int? asnSourceBytes,  int? siteEstimatedBytes,  int? siteCount,  int? rssAnonBytes,  int? rssFileBytes,  int? rssShmemBytes,  int? physicalFootprintBytes,  int? privateCommitBytes,  int? nativeHeapInUseBytes,  int? nativeHeapReservedBytes,  int? goBytes,  ({int? aliveTasks, int? globalQueueDepth, int? workers,})? runtime,  ({int? dnsHijacked, int? icmpEcho, int? rxDropped, int? rxPackets, int? tcpAccepted, int? tcpActive, int? tcpRefused, int? txErrors, int? udpOversize, int? udpPackets, int? udpReplies, int? udpSessions,})? tun)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CoreMemoryStats() when $default != null:
-return $default(_that.rss,_that.heapInuse,_that.heapIdle,_that.stackInuse,_that.runtimeOther);case _:
+return $default(_that.rss,_that.heapInuse,_that.heapIdle,_that.stackInuse,_that.runtimeOther,_that.sharedIdleBytes,_that.bodyBytes,_that.captureBytes,_that.quickJsBytes,_that.quickJsSlots,_that.jqTreeBytes,_that.jqSlots,_that.connections,_that.mainCache,_that.mainCount,_that.mainTableBytes,_that.programEstimatedBytes,_that.providerCount,_that.providerEstimatedBytes,_that.cachedLeafCount,_that.cachedLeafDerBytes,_that.recordEstimatedBytes,_that.udpStateEstimatedBytes,_that.cacheEntries,_that.cacheStorageEstimatedBytes,_that.fakeIpV4,_that.fakeIpV6,_that.fakeIpStorageEstimatedBytes,_that.ipSourceBytes,_that.asnSourceBytes,_that.siteEstimatedBytes,_that.siteCount,_that.rssAnonBytes,_that.rssFileBytes,_that.rssShmemBytes,_that.physicalFootprintBytes,_that.privateCommitBytes,_that.nativeHeapInUseBytes,_that.nativeHeapReservedBytes,_that.goBytes,_that.runtime,_that.tun);case _:
   return orElse();
 
 }
@@ -10634,10 +10969,10 @@ return $default(_that.rss,_that.heapInuse,_that.heapIdle,_that.stackInuse,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int rss, @JsonKey(name: 'heap-inuse')  int heapInuse, @JsonKey(name: 'heap-idle')  int heapIdle, @JsonKey(name: 'stack-inuse')  int stackInuse, @JsonKey(name: 'runtime-other')  int runtimeOther)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int rss, @JsonKey(name: 'heap-inuse')  int heapInuse, @JsonKey(name: 'heap-idle')  int heapIdle, @JsonKey(name: 'stack-inuse')  int stackInuse, @JsonKey(name: 'runtime-other')  int runtimeOther,  int? sharedIdleBytes,  ({int limit, int used,})? bodyBytes,  ({int limit, int used,})? captureBytes,  ({int limit, int used,})? quickJsBytes,  ({int limit, int used,})? quickJsSlots,  ({int limit, int used,})? jqTreeBytes,  ({int limit, int used,})? jqSlots,  ({int? natSlots, int? open, int? udpFlows,})? connections,  ({int limit, int used,})? mainCache,  int? mainCount,  int? mainTableBytes,  int? programEstimatedBytes,  int? providerCount,  int? providerEstimatedBytes,  int? cachedLeafCount,  int? cachedLeafDerBytes,  int? recordEstimatedBytes,  int? udpStateEstimatedBytes,  int? cacheEntries,  int? cacheStorageEstimatedBytes,  ({int limit, int used,})? fakeIpV4,  ({int limit, int used,})? fakeIpV6,  int? fakeIpStorageEstimatedBytes,  int? ipSourceBytes,  int? asnSourceBytes,  int? siteEstimatedBytes,  int? siteCount,  int? rssAnonBytes,  int? rssFileBytes,  int? rssShmemBytes,  int? physicalFootprintBytes,  int? privateCommitBytes,  int? nativeHeapInUseBytes,  int? nativeHeapReservedBytes,  int? goBytes,  ({int? aliveTasks, int? globalQueueDepth, int? workers,})? runtime,  ({int? dnsHijacked, int? icmpEcho, int? rxDropped, int? rxPackets, int? tcpAccepted, int? tcpActive, int? tcpRefused, int? txErrors, int? udpOversize, int? udpPackets, int? udpReplies, int? udpSessions,})? tun)  $default,) {final _that = this;
 switch (_that) {
 case _CoreMemoryStats():
-return $default(_that.rss,_that.heapInuse,_that.heapIdle,_that.stackInuse,_that.runtimeOther);case _:
+return $default(_that.rss,_that.heapInuse,_that.heapIdle,_that.stackInuse,_that.runtimeOther,_that.sharedIdleBytes,_that.bodyBytes,_that.captureBytes,_that.quickJsBytes,_that.quickJsSlots,_that.jqTreeBytes,_that.jqSlots,_that.connections,_that.mainCache,_that.mainCount,_that.mainTableBytes,_that.programEstimatedBytes,_that.providerCount,_that.providerEstimatedBytes,_that.cachedLeafCount,_that.cachedLeafDerBytes,_that.recordEstimatedBytes,_that.udpStateEstimatedBytes,_that.cacheEntries,_that.cacheStorageEstimatedBytes,_that.fakeIpV4,_that.fakeIpV6,_that.fakeIpStorageEstimatedBytes,_that.ipSourceBytes,_that.asnSourceBytes,_that.siteEstimatedBytes,_that.siteCount,_that.rssAnonBytes,_that.rssFileBytes,_that.rssShmemBytes,_that.physicalFootprintBytes,_that.privateCommitBytes,_that.nativeHeapInUseBytes,_that.nativeHeapReservedBytes,_that.goBytes,_that.runtime,_that.tun);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -10654,10 +10989,10 @@ return $default(_that.rss,_that.heapInuse,_that.heapIdle,_that.stackInuse,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int rss, @JsonKey(name: 'heap-inuse')  int heapInuse, @JsonKey(name: 'heap-idle')  int heapIdle, @JsonKey(name: 'stack-inuse')  int stackInuse, @JsonKey(name: 'runtime-other')  int runtimeOther)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int rss, @JsonKey(name: 'heap-inuse')  int heapInuse, @JsonKey(name: 'heap-idle')  int heapIdle, @JsonKey(name: 'stack-inuse')  int stackInuse, @JsonKey(name: 'runtime-other')  int runtimeOther,  int? sharedIdleBytes,  ({int limit, int used,})? bodyBytes,  ({int limit, int used,})? captureBytes,  ({int limit, int used,})? quickJsBytes,  ({int limit, int used,})? quickJsSlots,  ({int limit, int used,})? jqTreeBytes,  ({int limit, int used,})? jqSlots,  ({int? natSlots, int? open, int? udpFlows,})? connections,  ({int limit, int used,})? mainCache,  int? mainCount,  int? mainTableBytes,  int? programEstimatedBytes,  int? providerCount,  int? providerEstimatedBytes,  int? cachedLeafCount,  int? cachedLeafDerBytes,  int? recordEstimatedBytes,  int? udpStateEstimatedBytes,  int? cacheEntries,  int? cacheStorageEstimatedBytes,  ({int limit, int used,})? fakeIpV4,  ({int limit, int used,})? fakeIpV6,  int? fakeIpStorageEstimatedBytes,  int? ipSourceBytes,  int? asnSourceBytes,  int? siteEstimatedBytes,  int? siteCount,  int? rssAnonBytes,  int? rssFileBytes,  int? rssShmemBytes,  int? physicalFootprintBytes,  int? privateCommitBytes,  int? nativeHeapInUseBytes,  int? nativeHeapReservedBytes,  int? goBytes,  ({int? aliveTasks, int? globalQueueDepth, int? workers,})? runtime,  ({int? dnsHijacked, int? icmpEcho, int? rxDropped, int? rxPackets, int? tcpAccepted, int? tcpActive, int? tcpRefused, int? txErrors, int? udpOversize, int? udpPackets, int? udpReplies, int? udpSessions,})? tun)?  $default,) {final _that = this;
 switch (_that) {
 case _CoreMemoryStats() when $default != null:
-return $default(_that.rss,_that.heapInuse,_that.heapIdle,_that.stackInuse,_that.runtimeOther);case _:
+return $default(_that.rss,_that.heapInuse,_that.heapIdle,_that.stackInuse,_that.runtimeOther,_that.sharedIdleBytes,_that.bodyBytes,_that.captureBytes,_that.quickJsBytes,_that.quickJsSlots,_that.jqTreeBytes,_that.jqSlots,_that.connections,_that.mainCache,_that.mainCount,_that.mainTableBytes,_that.programEstimatedBytes,_that.providerCount,_that.providerEstimatedBytes,_that.cachedLeafCount,_that.cachedLeafDerBytes,_that.recordEstimatedBytes,_that.udpStateEstimatedBytes,_that.cacheEntries,_that.cacheStorageEstimatedBytes,_that.fakeIpV4,_that.fakeIpV6,_that.fakeIpStorageEstimatedBytes,_that.ipSourceBytes,_that.asnSourceBytes,_that.siteEstimatedBytes,_that.siteCount,_that.rssAnonBytes,_that.rssFileBytes,_that.rssShmemBytes,_that.physicalFootprintBytes,_that.privateCommitBytes,_that.nativeHeapInUseBytes,_that.nativeHeapReservedBytes,_that.goBytes,_that.runtime,_that.tun);case _:
   return null;
 
 }
@@ -10669,7 +11004,7 @@ return $default(_that.rss,_that.heapInuse,_that.heapIdle,_that.stackInuse,_that.
 @JsonSerializable()
 
 class _CoreMemoryStats implements CoreMemoryStats {
-  const _CoreMemoryStats({this.rss = 0, @JsonKey(name: 'heap-inuse') this.heapInuse = 0, @JsonKey(name: 'heap-idle') this.heapIdle = 0, @JsonKey(name: 'stack-inuse') this.stackInuse = 0, @JsonKey(name: 'runtime-other') this.runtimeOther = 0});
+  const _CoreMemoryStats({this.rss = 0, @JsonKey(name: 'heap-inuse') this.heapInuse = 0, @JsonKey(name: 'heap-idle') this.heapIdle = 0, @JsonKey(name: 'stack-inuse') this.stackInuse = 0, @JsonKey(name: 'runtime-other') this.runtimeOther = 0, this.sharedIdleBytes, this.bodyBytes, this.captureBytes, this.quickJsBytes, this.quickJsSlots, this.jqTreeBytes, this.jqSlots, this.connections, this.mainCache, this.mainCount, this.mainTableBytes, this.programEstimatedBytes, this.providerCount, this.providerEstimatedBytes, this.cachedLeafCount, this.cachedLeafDerBytes, this.recordEstimatedBytes, this.udpStateEstimatedBytes, this.cacheEntries, this.cacheStorageEstimatedBytes, this.fakeIpV4, this.fakeIpV6, this.fakeIpStorageEstimatedBytes, this.ipSourceBytes, this.asnSourceBytes, this.siteEstimatedBytes, this.siteCount, this.rssAnonBytes, this.rssFileBytes, this.rssShmemBytes, this.physicalFootprintBytes, this.privateCommitBytes, this.nativeHeapInUseBytes, this.nativeHeapReservedBytes, this.goBytes, this.runtime, this.tun});
   factory _CoreMemoryStats.fromJson(Map<String, dynamic> json) => _$CoreMemoryStatsFromJson(json);
 
 @override@JsonKey() final  int rss;
@@ -10677,6 +11012,43 @@ class _CoreMemoryStats implements CoreMemoryStats {
 @override@JsonKey(name: 'heap-idle') final  int heapIdle;
 @override@JsonKey(name: 'stack-inuse') final  int stackInuse;
 @override@JsonKey(name: 'runtime-other') final  int runtimeOther;
+@override final  int? sharedIdleBytes;
+@override final  ({int limit, int used,})? bodyBytes;
+@override final  ({int limit, int used,})? captureBytes;
+@override final  ({int limit, int used,})? quickJsBytes;
+@override final  ({int limit, int used,})? quickJsSlots;
+@override final  ({int limit, int used,})? jqTreeBytes;
+@override final  ({int limit, int used,})? jqSlots;
+@override final  ({int? natSlots, int? open, int? udpFlows,})? connections;
+@override final  ({int limit, int used,})? mainCache;
+@override final  int? mainCount;
+@override final  int? mainTableBytes;
+@override final  int? programEstimatedBytes;
+@override final  int? providerCount;
+@override final  int? providerEstimatedBytes;
+@override final  int? cachedLeafCount;
+@override final  int? cachedLeafDerBytes;
+@override final  int? recordEstimatedBytes;
+@override final  int? udpStateEstimatedBytes;
+@override final  int? cacheEntries;
+@override final  int? cacheStorageEstimatedBytes;
+@override final  ({int limit, int used,})? fakeIpV4;
+@override final  ({int limit, int used,})? fakeIpV6;
+@override final  int? fakeIpStorageEstimatedBytes;
+@override final  int? ipSourceBytes;
+@override final  int? asnSourceBytes;
+@override final  int? siteEstimatedBytes;
+@override final  int? siteCount;
+@override final  int? rssAnonBytes;
+@override final  int? rssFileBytes;
+@override final  int? rssShmemBytes;
+@override final  int? physicalFootprintBytes;
+@override final  int? privateCommitBytes;
+@override final  int? nativeHeapInUseBytes;
+@override final  int? nativeHeapReservedBytes;
+@override final  int? goBytes;
+@override final  ({int? aliveTasks, int? globalQueueDepth, int? workers,})? runtime;
+@override final  ({int? dnsHijacked, int? icmpEcho, int? rxDropped, int? rxPackets, int? tcpAccepted, int? tcpActive, int? tcpRefused, int? txErrors, int? udpOversize, int? udpPackets, int? udpReplies, int? udpSessions,})? tun;
 
 /// Create a copy of CoreMemoryStats
 /// with the given fields replaced by the non-null parameter values.
@@ -10691,18 +11063,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CoreMemoryStats&&(identical(other.rss, rss) || other.rss == rss)&&(identical(other.heapInuse, heapInuse) || other.heapInuse == heapInuse)&&(identical(other.heapIdle, heapIdle) || other.heapIdle == heapIdle)&&(identical(other.stackInuse, stackInuse) || other.stackInuse == stackInuse)&&(identical(other.runtimeOther, runtimeOther) || other.runtimeOther == runtimeOther));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CoreMemoryStats&&(identical(other.rss, rss) || other.rss == rss)&&(identical(other.heapInuse, heapInuse) || other.heapInuse == heapInuse)&&(identical(other.heapIdle, heapIdle) || other.heapIdle == heapIdle)&&(identical(other.stackInuse, stackInuse) || other.stackInuse == stackInuse)&&(identical(other.runtimeOther, runtimeOther) || other.runtimeOther == runtimeOther)&&(identical(other.sharedIdleBytes, sharedIdleBytes) || other.sharedIdleBytes == sharedIdleBytes)&&(identical(other.bodyBytes, bodyBytes) || other.bodyBytes == bodyBytes)&&(identical(other.captureBytes, captureBytes) || other.captureBytes == captureBytes)&&(identical(other.quickJsBytes, quickJsBytes) || other.quickJsBytes == quickJsBytes)&&(identical(other.quickJsSlots, quickJsSlots) || other.quickJsSlots == quickJsSlots)&&(identical(other.jqTreeBytes, jqTreeBytes) || other.jqTreeBytes == jqTreeBytes)&&(identical(other.jqSlots, jqSlots) || other.jqSlots == jqSlots)&&(identical(other.connections, connections) || other.connections == connections)&&(identical(other.mainCache, mainCache) || other.mainCache == mainCache)&&(identical(other.mainCount, mainCount) || other.mainCount == mainCount)&&(identical(other.mainTableBytes, mainTableBytes) || other.mainTableBytes == mainTableBytes)&&(identical(other.programEstimatedBytes, programEstimatedBytes) || other.programEstimatedBytes == programEstimatedBytes)&&(identical(other.providerCount, providerCount) || other.providerCount == providerCount)&&(identical(other.providerEstimatedBytes, providerEstimatedBytes) || other.providerEstimatedBytes == providerEstimatedBytes)&&(identical(other.cachedLeafCount, cachedLeafCount) || other.cachedLeafCount == cachedLeafCount)&&(identical(other.cachedLeafDerBytes, cachedLeafDerBytes) || other.cachedLeafDerBytes == cachedLeafDerBytes)&&(identical(other.recordEstimatedBytes, recordEstimatedBytes) || other.recordEstimatedBytes == recordEstimatedBytes)&&(identical(other.udpStateEstimatedBytes, udpStateEstimatedBytes) || other.udpStateEstimatedBytes == udpStateEstimatedBytes)&&(identical(other.cacheEntries, cacheEntries) || other.cacheEntries == cacheEntries)&&(identical(other.cacheStorageEstimatedBytes, cacheStorageEstimatedBytes) || other.cacheStorageEstimatedBytes == cacheStorageEstimatedBytes)&&(identical(other.fakeIpV4, fakeIpV4) || other.fakeIpV4 == fakeIpV4)&&(identical(other.fakeIpV6, fakeIpV6) || other.fakeIpV6 == fakeIpV6)&&(identical(other.fakeIpStorageEstimatedBytes, fakeIpStorageEstimatedBytes) || other.fakeIpStorageEstimatedBytes == fakeIpStorageEstimatedBytes)&&(identical(other.ipSourceBytes, ipSourceBytes) || other.ipSourceBytes == ipSourceBytes)&&(identical(other.asnSourceBytes, asnSourceBytes) || other.asnSourceBytes == asnSourceBytes)&&(identical(other.siteEstimatedBytes, siteEstimatedBytes) || other.siteEstimatedBytes == siteEstimatedBytes)&&(identical(other.siteCount, siteCount) || other.siteCount == siteCount)&&(identical(other.rssAnonBytes, rssAnonBytes) || other.rssAnonBytes == rssAnonBytes)&&(identical(other.rssFileBytes, rssFileBytes) || other.rssFileBytes == rssFileBytes)&&(identical(other.rssShmemBytes, rssShmemBytes) || other.rssShmemBytes == rssShmemBytes)&&(identical(other.physicalFootprintBytes, physicalFootprintBytes) || other.physicalFootprintBytes == physicalFootprintBytes)&&(identical(other.privateCommitBytes, privateCommitBytes) || other.privateCommitBytes == privateCommitBytes)&&(identical(other.nativeHeapInUseBytes, nativeHeapInUseBytes) || other.nativeHeapInUseBytes == nativeHeapInUseBytes)&&(identical(other.nativeHeapReservedBytes, nativeHeapReservedBytes) || other.nativeHeapReservedBytes == nativeHeapReservedBytes)&&(identical(other.goBytes, goBytes) || other.goBytes == goBytes)&&(identical(other.runtime, runtime) || other.runtime == runtime)&&(identical(other.tun, tun) || other.tun == tun));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,rss,heapInuse,heapIdle,stackInuse,runtimeOther);
+    return Object.hashAll([runtimeType,rss,heapInuse,heapIdle,stackInuse,runtimeOther,sharedIdleBytes,bodyBytes,captureBytes,quickJsBytes,quickJsSlots,jqTreeBytes,jqSlots,connections,mainCache,mainCount,mainTableBytes,programEstimatedBytes,providerCount,providerEstimatedBytes,cachedLeafCount,cachedLeafDerBytes,recordEstimatedBytes,udpStateEstimatedBytes,cacheEntries,cacheStorageEstimatedBytes,fakeIpV4,fakeIpV6,fakeIpStorageEstimatedBytes,ipSourceBytes,asnSourceBytes,siteEstimatedBytes,siteCount,rssAnonBytes,rssFileBytes,rssShmemBytes,physicalFootprintBytes,privateCommitBytes,nativeHeapInUseBytes,nativeHeapReservedBytes,goBytes,runtime,tun]);
 }
 
 @override
 String toString() {
-    return 'CoreMemoryStats(rss: $rss, heapInuse: $heapInuse, heapIdle: $heapIdle, stackInuse: $stackInuse, runtimeOther: $runtimeOther)';
+    return 'CoreMemoryStats(rss: $rss, heapInuse: $heapInuse, heapIdle: $heapIdle, stackInuse: $stackInuse, runtimeOther: $runtimeOther, sharedIdleBytes: $sharedIdleBytes, bodyBytes: $bodyBytes, captureBytes: $captureBytes, quickJsBytes: $quickJsBytes, quickJsSlots: $quickJsSlots, jqTreeBytes: $jqTreeBytes, jqSlots: $jqSlots, connections: $connections, mainCache: $mainCache, mainCount: $mainCount, mainTableBytes: $mainTableBytes, programEstimatedBytes: $programEstimatedBytes, providerCount: $providerCount, providerEstimatedBytes: $providerEstimatedBytes, cachedLeafCount: $cachedLeafCount, cachedLeafDerBytes: $cachedLeafDerBytes, recordEstimatedBytes: $recordEstimatedBytes, udpStateEstimatedBytes: $udpStateEstimatedBytes, cacheEntries: $cacheEntries, cacheStorageEstimatedBytes: $cacheStorageEstimatedBytes, fakeIpV4: $fakeIpV4, fakeIpV6: $fakeIpV6, fakeIpStorageEstimatedBytes: $fakeIpStorageEstimatedBytes, ipSourceBytes: $ipSourceBytes, asnSourceBytes: $asnSourceBytes, siteEstimatedBytes: $siteEstimatedBytes, siteCount: $siteCount, rssAnonBytes: $rssAnonBytes, rssFileBytes: $rssFileBytes, rssShmemBytes: $rssShmemBytes, physicalFootprintBytes: $physicalFootprintBytes, privateCommitBytes: $privateCommitBytes, nativeHeapInUseBytes: $nativeHeapInUseBytes, nativeHeapReservedBytes: $nativeHeapReservedBytes, goBytes: $goBytes, runtime: $runtime, tun: $tun)';
 }
 
 
@@ -10713,7 +11085,7 @@ abstract mixin class _$CoreMemoryStatsCopyWith<$Res> implements $CoreMemoryStats
   factory _$CoreMemoryStatsCopyWith(_CoreMemoryStats value, $Res Function(_CoreMemoryStats) _then) = __$CoreMemoryStatsCopyWithImpl;
 @override @useResult
 $Res call({
- int rss,@JsonKey(name: 'heap-inuse') int heapInuse,@JsonKey(name: 'heap-idle') int heapIdle,@JsonKey(name: 'stack-inuse') int stackInuse,@JsonKey(name: 'runtime-other') int runtimeOther
+ int rss,@JsonKey(name: 'heap-inuse') int heapInuse,@JsonKey(name: 'heap-idle') int heapIdle,@JsonKey(name: 'stack-inuse') int stackInuse,@JsonKey(name: 'runtime-other') int runtimeOther, int? sharedIdleBytes, ({int limit, int used,})? bodyBytes, ({int limit, int used,})? captureBytes, ({int limit, int used,})? quickJsBytes, ({int limit, int used,})? quickJsSlots, ({int limit, int used,})? jqTreeBytes, ({int limit, int used,})? jqSlots, ({int? natSlots, int? open, int? udpFlows,})? connections, ({int limit, int used,})? mainCache, int? mainCount, int? mainTableBytes, int? programEstimatedBytes, int? providerCount, int? providerEstimatedBytes, int? cachedLeafCount, int? cachedLeafDerBytes, int? recordEstimatedBytes, int? udpStateEstimatedBytes, int? cacheEntries, int? cacheStorageEstimatedBytes, ({int limit, int used,})? fakeIpV4, ({int limit, int used,})? fakeIpV6, int? fakeIpStorageEstimatedBytes, int? ipSourceBytes, int? asnSourceBytes, int? siteEstimatedBytes, int? siteCount, int? rssAnonBytes, int? rssFileBytes, int? rssShmemBytes, int? physicalFootprintBytes, int? privateCommitBytes, int? nativeHeapInUseBytes, int? nativeHeapReservedBytes, int? goBytes, ({int? aliveTasks, int? globalQueueDepth, int? workers,})? runtime, ({int? dnsHijacked, int? icmpEcho, int? rxDropped, int? rxPackets, int? tcpAccepted, int? tcpActive, int? tcpRefused, int? txErrors, int? udpOversize, int? udpPackets, int? udpReplies, int? udpSessions,})? tun
 });
 
 
@@ -10730,14 +11102,51 @@ class __$CoreMemoryStatsCopyWithImpl<$Res>
 
 /// Create a copy of CoreMemoryStats
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? rss = null,Object? heapInuse = null,Object? heapIdle = null,Object? stackInuse = null,Object? runtimeOther = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? rss = null,Object? heapInuse = null,Object? heapIdle = null,Object? stackInuse = null,Object? runtimeOther = null,Object? sharedIdleBytes = freezed,Object? bodyBytes = freezed,Object? captureBytes = freezed,Object? quickJsBytes = freezed,Object? quickJsSlots = freezed,Object? jqTreeBytes = freezed,Object? jqSlots = freezed,Object? connections = freezed,Object? mainCache = freezed,Object? mainCount = freezed,Object? mainTableBytes = freezed,Object? programEstimatedBytes = freezed,Object? providerCount = freezed,Object? providerEstimatedBytes = freezed,Object? cachedLeafCount = freezed,Object? cachedLeafDerBytes = freezed,Object? recordEstimatedBytes = freezed,Object? udpStateEstimatedBytes = freezed,Object? cacheEntries = freezed,Object? cacheStorageEstimatedBytes = freezed,Object? fakeIpV4 = freezed,Object? fakeIpV6 = freezed,Object? fakeIpStorageEstimatedBytes = freezed,Object? ipSourceBytes = freezed,Object? asnSourceBytes = freezed,Object? siteEstimatedBytes = freezed,Object? siteCount = freezed,Object? rssAnonBytes = freezed,Object? rssFileBytes = freezed,Object? rssShmemBytes = freezed,Object? physicalFootprintBytes = freezed,Object? privateCommitBytes = freezed,Object? nativeHeapInUseBytes = freezed,Object? nativeHeapReservedBytes = freezed,Object? goBytes = freezed,Object? runtime = freezed,Object? tun = freezed,}) {
   return _then(_CoreMemoryStats(
 rss: null == rss ? _self.rss : rss // ignore: cast_nullable_to_non_nullable
 as int,heapInuse: null == heapInuse ? _self.heapInuse : heapInuse // ignore: cast_nullable_to_non_nullable
 as int,heapIdle: null == heapIdle ? _self.heapIdle : heapIdle // ignore: cast_nullable_to_non_nullable
 as int,stackInuse: null == stackInuse ? _self.stackInuse : stackInuse // ignore: cast_nullable_to_non_nullable
 as int,runtimeOther: null == runtimeOther ? _self.runtimeOther : runtimeOther // ignore: cast_nullable_to_non_nullable
-as int,
+as int,sharedIdleBytes: freezed == sharedIdleBytes ? _self.sharedIdleBytes : sharedIdleBytes // ignore: cast_nullable_to_non_nullable
+as int?,bodyBytes: freezed == bodyBytes ? _self.bodyBytes : bodyBytes // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,captureBytes: freezed == captureBytes ? _self.captureBytes : captureBytes // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,quickJsBytes: freezed == quickJsBytes ? _self.quickJsBytes : quickJsBytes // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,quickJsSlots: freezed == quickJsSlots ? _self.quickJsSlots : quickJsSlots // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,jqTreeBytes: freezed == jqTreeBytes ? _self.jqTreeBytes : jqTreeBytes // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,jqSlots: freezed == jqSlots ? _self.jqSlots : jqSlots // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,connections: freezed == connections ? _self.connections : connections // ignore: cast_nullable_to_non_nullable
+as ({int? natSlots, int? open, int? udpFlows,})?,mainCache: freezed == mainCache ? _self.mainCache : mainCache // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,mainCount: freezed == mainCount ? _self.mainCount : mainCount // ignore: cast_nullable_to_non_nullable
+as int?,mainTableBytes: freezed == mainTableBytes ? _self.mainTableBytes : mainTableBytes // ignore: cast_nullable_to_non_nullable
+as int?,programEstimatedBytes: freezed == programEstimatedBytes ? _self.programEstimatedBytes : programEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,providerCount: freezed == providerCount ? _self.providerCount : providerCount // ignore: cast_nullable_to_non_nullable
+as int?,providerEstimatedBytes: freezed == providerEstimatedBytes ? _self.providerEstimatedBytes : providerEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,cachedLeafCount: freezed == cachedLeafCount ? _self.cachedLeafCount : cachedLeafCount // ignore: cast_nullable_to_non_nullable
+as int?,cachedLeafDerBytes: freezed == cachedLeafDerBytes ? _self.cachedLeafDerBytes : cachedLeafDerBytes // ignore: cast_nullable_to_non_nullable
+as int?,recordEstimatedBytes: freezed == recordEstimatedBytes ? _self.recordEstimatedBytes : recordEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,udpStateEstimatedBytes: freezed == udpStateEstimatedBytes ? _self.udpStateEstimatedBytes : udpStateEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,cacheEntries: freezed == cacheEntries ? _self.cacheEntries : cacheEntries // ignore: cast_nullable_to_non_nullable
+as int?,cacheStorageEstimatedBytes: freezed == cacheStorageEstimatedBytes ? _self.cacheStorageEstimatedBytes : cacheStorageEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,fakeIpV4: freezed == fakeIpV4 ? _self.fakeIpV4 : fakeIpV4 // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,fakeIpV6: freezed == fakeIpV6 ? _self.fakeIpV6 : fakeIpV6 // ignore: cast_nullable_to_non_nullable
+as ({int limit, int used,})?,fakeIpStorageEstimatedBytes: freezed == fakeIpStorageEstimatedBytes ? _self.fakeIpStorageEstimatedBytes : fakeIpStorageEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,ipSourceBytes: freezed == ipSourceBytes ? _self.ipSourceBytes : ipSourceBytes // ignore: cast_nullable_to_non_nullable
+as int?,asnSourceBytes: freezed == asnSourceBytes ? _self.asnSourceBytes : asnSourceBytes // ignore: cast_nullable_to_non_nullable
+as int?,siteEstimatedBytes: freezed == siteEstimatedBytes ? _self.siteEstimatedBytes : siteEstimatedBytes // ignore: cast_nullable_to_non_nullable
+as int?,siteCount: freezed == siteCount ? _self.siteCount : siteCount // ignore: cast_nullable_to_non_nullable
+as int?,rssAnonBytes: freezed == rssAnonBytes ? _self.rssAnonBytes : rssAnonBytes // ignore: cast_nullable_to_non_nullable
+as int?,rssFileBytes: freezed == rssFileBytes ? _self.rssFileBytes : rssFileBytes // ignore: cast_nullable_to_non_nullable
+as int?,rssShmemBytes: freezed == rssShmemBytes ? _self.rssShmemBytes : rssShmemBytes // ignore: cast_nullable_to_non_nullable
+as int?,physicalFootprintBytes: freezed == physicalFootprintBytes ? _self.physicalFootprintBytes : physicalFootprintBytes // ignore: cast_nullable_to_non_nullable
+as int?,privateCommitBytes: freezed == privateCommitBytes ? _self.privateCommitBytes : privateCommitBytes // ignore: cast_nullable_to_non_nullable
+as int?,nativeHeapInUseBytes: freezed == nativeHeapInUseBytes ? _self.nativeHeapInUseBytes : nativeHeapInUseBytes // ignore: cast_nullable_to_non_nullable
+as int?,nativeHeapReservedBytes: freezed == nativeHeapReservedBytes ? _self.nativeHeapReservedBytes : nativeHeapReservedBytes // ignore: cast_nullable_to_non_nullable
+as int?,goBytes: freezed == goBytes ? _self.goBytes : goBytes // ignore: cast_nullable_to_non_nullable
+as int?,runtime: freezed == runtime ? _self.runtime : runtime // ignore: cast_nullable_to_non_nullable
+as ({int? aliveTasks, int? globalQueueDepth, int? workers,})?,tun: freezed == tun ? _self.tun : tun // ignore: cast_nullable_to_non_nullable
+as ({int? dnsHijacked, int? icmpEcho, int? rxDropped, int? rxPackets, int? tcpAccepted, int? tcpActive, int? tcpRefused, int? txErrors, int? udpOversize, int? udpPackets, int? udpReplies, int? udpSessions,})?,
   ));
 }
 

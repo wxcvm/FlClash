@@ -265,6 +265,12 @@ MitmMapLocalView _$MitmMapLocalViewFromJson(Map<String, dynamic> json) =>
       dataType: json['dataType'] as String,
       data: json['data'] as String? ?? '',
       status: (json['status'] as num?)?.toInt(),
+      headers:
+          (json['headers'] as List<dynamic>?)
+              ?.map((e) => MitmHeader.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const [],
+      contentType: json['contentType'] as String? ?? '',
       $type: json['type'] as String?,
     );
 
@@ -275,6 +281,8 @@ Map<String, dynamic> _$MitmMapLocalViewToJson(MitmMapLocalView instance) =>
       'dataType': instance.dataType,
       'data': instance.data,
       'status': instance.status,
+      'headers': instance.headers,
+      'contentType': instance.contentType,
       'type': instance.$type,
     };
 
@@ -282,9 +290,12 @@ MitmScriptView _$MitmScriptViewFromJson(Map<String, dynamic> json) =>
     MitmScriptView(
       name: json['name'] as String,
       kind: json['kind'] as String,
+      path: json['path'] as String? ?? '',
       pattern: json['pattern'] as String?,
       cronexp: json['cronexp'] as String?,
       event: json['event'] as String?,
+      requiresBody: json['requiresBody'] as bool? ?? false,
+      timeoutMs: (json['timeoutMs'] as num?)?.toInt(),
       $type: json['type'] as String?,
     );
 
@@ -292,9 +303,12 @@ Map<String, dynamic> _$MitmScriptViewToJson(MitmScriptView instance) =>
     <String, dynamic>{
       'name': instance.name,
       'kind': instance.kind,
+      'path': instance.path,
       'pattern': instance.pattern,
       'cronexp': instance.cronexp,
       'event': instance.event,
+      'requiresBody': instance.requiresBody,
+      'timeoutMs': instance.timeoutMs,
       'type': instance.$type,
     };
 
@@ -336,6 +350,12 @@ Map<String, dynamic> _$MitmBodyReplacementToJson(
   'regex': instance.regex,
   'replacement': instance.replacement,
 };
+
+_MitmHeader _$MitmHeaderFromJson(Map<String, dynamic> json) =>
+    _MitmHeader(name: json['name'] as String, value: json['value'] as String);
+
+Map<String, dynamic> _$MitmHeaderToJson(_MitmHeader instance) =>
+    <String, dynamic>{'name': instance.name, 'value': instance.value};
 
 _MitmHostEntry _$MitmHostEntryFromJson(Map<String, dynamic> json) =>
     _MitmHostEntry(
@@ -768,6 +788,7 @@ Map<String, dynamic> _$DelayToJson(_Delay instance) => <String, dynamic>{
 
 _OutboundIpParams _$OutboundIpParamsFromJson(Map<String, dynamic> json) =>
     _OutboundIpParams(
+      reuse: json['reuse'] as String?,
       proxyName: json['proxy-name'] as String? ?? '',
       urls:
           (json['urls'] as List<dynamic>?)?.map((e) => e as String).toList() ??
@@ -777,6 +798,7 @@ _OutboundIpParams _$OutboundIpParamsFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$OutboundIpParamsToJson(_OutboundIpParams instance) =>
     <String, dynamic>{
+      'reuse': ?instance.reuse,
       'proxy-name': instance.proxyName,
       'urls': instance.urls,
       'timeout': instance.timeout,
@@ -793,6 +815,8 @@ _OutboundIpResult _$OutboundIpResultFromJson(Map<String, dynamic> json) =>
               .toList() ??
           const [],
       error: json['error'] as String?,
+      route: json['route'] as String?,
+      reused: json['reused'] as bool? ?? false,
       coreEpoch: (json['core-epoch'] as num?)?.toInt() ?? 0,
       routeVersion: (json['route-version'] as num?)?.toInt() ?? 0,
       hits:
@@ -814,6 +838,8 @@ Map<String, dynamic> _$OutboundIpResultToJson(_OutboundIpResult instance) =>
       'delay': instance.delay,
       'chains': instance.chains,
       'error': instance.error,
+      'route': ?instance.route,
+      'reused': instance.reused,
       'core-epoch': instance.coreEpoch,
       'route-version': instance.routeVersion,
       'hits': instance.hits,
@@ -879,6 +905,130 @@ _CoreMemoryStats _$CoreMemoryStatsFromJson(Map<String, dynamic> json) =>
       heapIdle: (json['heap-idle'] as num?)?.toInt() ?? 0,
       stackInuse: (json['stack-inuse'] as num?)?.toInt() ?? 0,
       runtimeOther: (json['runtime-other'] as num?)?.toInt() ?? 0,
+      sharedIdleBytes: (json['sharedIdleBytes'] as num?)?.toInt(),
+      bodyBytes: _$recordConvertNullable(
+        json['bodyBytes'],
+        ($jsonValue) => (
+          limit: ($jsonValue['limit'] as num).toInt(),
+          used: ($jsonValue['used'] as num).toInt(),
+        ),
+      ),
+      captureBytes: _$recordConvertNullable(
+        json['captureBytes'],
+        ($jsonValue) => (
+          limit: ($jsonValue['limit'] as num).toInt(),
+          used: ($jsonValue['used'] as num).toInt(),
+        ),
+      ),
+      quickJsBytes: _$recordConvertNullable(
+        json['quickJsBytes'],
+        ($jsonValue) => (
+          limit: ($jsonValue['limit'] as num).toInt(),
+          used: ($jsonValue['used'] as num).toInt(),
+        ),
+      ),
+      quickJsSlots: _$recordConvertNullable(
+        json['quickJsSlots'],
+        ($jsonValue) => (
+          limit: ($jsonValue['limit'] as num).toInt(),
+          used: ($jsonValue['used'] as num).toInt(),
+        ),
+      ),
+      jqTreeBytes: _$recordConvertNullable(
+        json['jqTreeBytes'],
+        ($jsonValue) => (
+          limit: ($jsonValue['limit'] as num).toInt(),
+          used: ($jsonValue['used'] as num).toInt(),
+        ),
+      ),
+      jqSlots: _$recordConvertNullable(
+        json['jqSlots'],
+        ($jsonValue) => (
+          limit: ($jsonValue['limit'] as num).toInt(),
+          used: ($jsonValue['used'] as num).toInt(),
+        ),
+      ),
+      connections: _$recordConvertNullable(
+        json['connections'],
+        ($jsonValue) => (
+          natSlots: ($jsonValue['natSlots'] as num?)?.toInt(),
+          open: ($jsonValue['open'] as num?)?.toInt(),
+          udpFlows: ($jsonValue['udpFlows'] as num?)?.toInt(),
+        ),
+      ),
+      mainCache: _$recordConvertNullable(
+        json['mainCache'],
+        ($jsonValue) => (
+          limit: ($jsonValue['limit'] as num).toInt(),
+          used: ($jsonValue['used'] as num).toInt(),
+        ),
+      ),
+      mainCount: (json['mainCount'] as num?)?.toInt(),
+      mainTableBytes: (json['mainTableBytes'] as num?)?.toInt(),
+      programEstimatedBytes: (json['programEstimatedBytes'] as num?)?.toInt(),
+      providerCount: (json['providerCount'] as num?)?.toInt(),
+      providerEstimatedBytes: (json['providerEstimatedBytes'] as num?)?.toInt(),
+      cachedLeafCount: (json['cachedLeafCount'] as num?)?.toInt(),
+      cachedLeafDerBytes: (json['cachedLeafDerBytes'] as num?)?.toInt(),
+      recordEstimatedBytes: (json['recordEstimatedBytes'] as num?)?.toInt(),
+      udpStateEstimatedBytes: (json['udpStateEstimatedBytes'] as num?)?.toInt(),
+      cacheEntries: (json['cacheEntries'] as num?)?.toInt(),
+      cacheStorageEstimatedBytes: (json['cacheStorageEstimatedBytes'] as num?)
+          ?.toInt(),
+      fakeIpV4: _$recordConvertNullable(
+        json['fakeIpV4'],
+        ($jsonValue) => (
+          limit: ($jsonValue['limit'] as num).toInt(),
+          used: ($jsonValue['used'] as num).toInt(),
+        ),
+      ),
+      fakeIpV6: _$recordConvertNullable(
+        json['fakeIpV6'],
+        ($jsonValue) => (
+          limit: ($jsonValue['limit'] as num).toInt(),
+          used: ($jsonValue['used'] as num).toInt(),
+        ),
+      ),
+      fakeIpStorageEstimatedBytes: (json['fakeIpStorageEstimatedBytes'] as num?)
+          ?.toInt(),
+      ipSourceBytes: (json['ipSourceBytes'] as num?)?.toInt(),
+      asnSourceBytes: (json['asnSourceBytes'] as num?)?.toInt(),
+      siteEstimatedBytes: (json['siteEstimatedBytes'] as num?)?.toInt(),
+      siteCount: (json['siteCount'] as num?)?.toInt(),
+      rssAnonBytes: (json['rssAnonBytes'] as num?)?.toInt(),
+      rssFileBytes: (json['rssFileBytes'] as num?)?.toInt(),
+      rssShmemBytes: (json['rssShmemBytes'] as num?)?.toInt(),
+      physicalFootprintBytes: (json['physicalFootprintBytes'] as num?)?.toInt(),
+      privateCommitBytes: (json['privateCommitBytes'] as num?)?.toInt(),
+      nativeHeapInUseBytes: (json['nativeHeapInUseBytes'] as num?)?.toInt(),
+      nativeHeapReservedBytes: (json['nativeHeapReservedBytes'] as num?)
+          ?.toInt(),
+      goBytes: (json['goBytes'] as num?)?.toInt(),
+      runtime: _$recordConvertNullable(
+        json['runtime'],
+        ($jsonValue) => (
+          aliveTasks: ($jsonValue['aliveTasks'] as num?)?.toInt(),
+          globalQueueDepth: ($jsonValue['globalQueueDepth'] as num?)?.toInt(),
+          workers: ($jsonValue['workers'] as num?)?.toInt(),
+        ),
+      ),
+      tun: _$recordConvertNullable(
+        json['tun'],
+        ($jsonValue) => (
+          dnsHijacked: ($jsonValue['dnsHijacked'] as num?)?.toInt(),
+          icmpEcho: ($jsonValue['icmpEcho'] as num?)?.toInt(),
+          rxDropped: ($jsonValue['rxDropped'] as num?)?.toInt(),
+          rxPackets: ($jsonValue['rxPackets'] as num?)?.toInt(),
+          tcpAccepted: ($jsonValue['tcpAccepted'] as num?)?.toInt(),
+          tcpActive: ($jsonValue['tcpActive'] as num?)?.toInt(),
+          tcpRefused: ($jsonValue['tcpRefused'] as num?)?.toInt(),
+          txErrors: ($jsonValue['txErrors'] as num?)?.toInt(),
+          udpOversize: ($jsonValue['udpOversize'] as num?)?.toInt(),
+          udpPackets: ($jsonValue['udpPackets'] as num?)?.toInt(),
+          udpReplies: ($jsonValue['udpReplies'] as num?)?.toInt(),
+          udpSessions: ($jsonValue['udpSessions'] as num?)?.toInt(),
+        ),
+      ),
     );
 
 Map<String, dynamic> _$CoreMemoryStatsToJson(_CoreMemoryStats instance) =>
@@ -888,7 +1038,121 @@ Map<String, dynamic> _$CoreMemoryStatsToJson(_CoreMemoryStats instance) =>
       'heap-idle': instance.heapIdle,
       'stack-inuse': instance.stackInuse,
       'runtime-other': instance.runtimeOther,
+      'sharedIdleBytes': instance.sharedIdleBytes,
+      'bodyBytes': instance.bodyBytes == null
+          ? null
+          : <String, dynamic>{
+              'limit': instance.bodyBytes!.limit,
+              'used': instance.bodyBytes!.used,
+            },
+      'captureBytes': instance.captureBytes == null
+          ? null
+          : <String, dynamic>{
+              'limit': instance.captureBytes!.limit,
+              'used': instance.captureBytes!.used,
+            },
+      'quickJsBytes': instance.quickJsBytes == null
+          ? null
+          : <String, dynamic>{
+              'limit': instance.quickJsBytes!.limit,
+              'used': instance.quickJsBytes!.used,
+            },
+      'quickJsSlots': instance.quickJsSlots == null
+          ? null
+          : <String, dynamic>{
+              'limit': instance.quickJsSlots!.limit,
+              'used': instance.quickJsSlots!.used,
+            },
+      'jqTreeBytes': instance.jqTreeBytes == null
+          ? null
+          : <String, dynamic>{
+              'limit': instance.jqTreeBytes!.limit,
+              'used': instance.jqTreeBytes!.used,
+            },
+      'jqSlots': instance.jqSlots == null
+          ? null
+          : <String, dynamic>{
+              'limit': instance.jqSlots!.limit,
+              'used': instance.jqSlots!.used,
+            },
+      'connections': instance.connections == null
+          ? null
+          : <String, dynamic>{
+              'natSlots': instance.connections!.natSlots,
+              'open': instance.connections!.open,
+              'udpFlows': instance.connections!.udpFlows,
+            },
+      'mainCache': instance.mainCache == null
+          ? null
+          : <String, dynamic>{
+              'limit': instance.mainCache!.limit,
+              'used': instance.mainCache!.used,
+            },
+      'mainCount': instance.mainCount,
+      'mainTableBytes': instance.mainTableBytes,
+      'programEstimatedBytes': instance.programEstimatedBytes,
+      'providerCount': instance.providerCount,
+      'providerEstimatedBytes': instance.providerEstimatedBytes,
+      'cachedLeafCount': instance.cachedLeafCount,
+      'cachedLeafDerBytes': instance.cachedLeafDerBytes,
+      'recordEstimatedBytes': instance.recordEstimatedBytes,
+      'udpStateEstimatedBytes': instance.udpStateEstimatedBytes,
+      'cacheEntries': instance.cacheEntries,
+      'cacheStorageEstimatedBytes': instance.cacheStorageEstimatedBytes,
+      'fakeIpV4': instance.fakeIpV4 == null
+          ? null
+          : <String, dynamic>{
+              'limit': instance.fakeIpV4!.limit,
+              'used': instance.fakeIpV4!.used,
+            },
+      'fakeIpV6': instance.fakeIpV6 == null
+          ? null
+          : <String, dynamic>{
+              'limit': instance.fakeIpV6!.limit,
+              'used': instance.fakeIpV6!.used,
+            },
+      'fakeIpStorageEstimatedBytes': instance.fakeIpStorageEstimatedBytes,
+      'ipSourceBytes': instance.ipSourceBytes,
+      'asnSourceBytes': instance.asnSourceBytes,
+      'siteEstimatedBytes': instance.siteEstimatedBytes,
+      'siteCount': instance.siteCount,
+      'rssAnonBytes': instance.rssAnonBytes,
+      'rssFileBytes': instance.rssFileBytes,
+      'rssShmemBytes': instance.rssShmemBytes,
+      'physicalFootprintBytes': instance.physicalFootprintBytes,
+      'privateCommitBytes': instance.privateCommitBytes,
+      'nativeHeapInUseBytes': instance.nativeHeapInUseBytes,
+      'nativeHeapReservedBytes': instance.nativeHeapReservedBytes,
+      'goBytes': instance.goBytes,
+      'runtime': instance.runtime == null
+          ? null
+          : <String, dynamic>{
+              'aliveTasks': instance.runtime!.aliveTasks,
+              'globalQueueDepth': instance.runtime!.globalQueueDepth,
+              'workers': instance.runtime!.workers,
+            },
+      'tun': instance.tun == null
+          ? null
+          : <String, dynamic>{
+              'dnsHijacked': instance.tun!.dnsHijacked,
+              'icmpEcho': instance.tun!.icmpEcho,
+              'rxDropped': instance.tun!.rxDropped,
+              'rxPackets': instance.tun!.rxPackets,
+              'tcpAccepted': instance.tun!.tcpAccepted,
+              'tcpActive': instance.tun!.tcpActive,
+              'tcpRefused': instance.tun!.tcpRefused,
+              'txErrors': instance.tun!.txErrors,
+              'udpOversize': instance.tun!.udpOversize,
+              'udpPackets': instance.tun!.udpPackets,
+              'udpReplies': instance.tun!.udpReplies,
+              'udpSessions': instance.tun!.udpSessions,
+            },
     };
+
+$Rec? _$recordConvertNullable<$Rec>(
+  Object? value,
+  $Rec Function(Map) convert,
+) => value == null ? null : convert(value as Map<String, dynamic>);
 
 _ExternalProvider _$ExternalProviderFromJson(Map<String, dynamic> json) =>
     _ExternalProvider(

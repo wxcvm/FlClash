@@ -349,9 +349,19 @@ jobs:
           chmod +x gradlew
           # No JVM unit test loads the Core or the Flutter build, but `:core` compiles against
           # the gomobile AAR, so one ABI of it is built.
-          ./gradlew :common:testDebugUnitTest :service:testDebugUnitTest :app:testDebugUnitTest \
-            -Ptarget-platform=android-arm64 \
-            -x :app:compileFlutterBuildDebug -x :app:copyFlutterAssetsDebug
+          # A transient Maven 429 disables that repository for the rest of this Gradle invocation.
+          set -o pipefail
+          for delay in 0 30 90; do
+            sleep "$delay"
+            if ./gradlew :common:testDebugUnitTest :service:testDebugUnitTest :app:testDebugUnitTest \
+              -Ptarget-platform=android-arm64 \
+              -x :app:compileFlutterBuildDebug -x :app:copyFlutterAssetsDebug \
+              2>&1 | tee "$RUNNER_TEMP/android-unit.log"; then
+              exit 0
+            fi
+            grep -q 'Received status code 429 from server' "$RUNNER_TEMP/android-unit.log" || exit 1
+          done
+          exit 1
 
   rust:
     name: Rust

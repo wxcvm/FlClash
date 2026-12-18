@@ -2191,6 +2191,9 @@ abstract class PatchClashConfig with _$PatchClashConfig {
     @Default(ExternalControllerStatus.close)
     @JsonKey(name: 'external-controller')
     ExternalControllerStatus externalController,
+    @Default(false)
+    @JsonKey(name: 'external-controller-cors')
+    bool externalControllerCors,
     @Default('') String secret,
     @Default({}) Map<String, String> hosts,
     @Default(true) @JsonKey(name: 'geo-auto-update') bool geoAutoUpdate,
