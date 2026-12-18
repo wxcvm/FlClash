@@ -20,6 +20,19 @@ bool _validTag(String tag) =>
 typedef NativeReleaseFetch = Future<Map<String, dynamic>> Function(Uri url);
 typedef NativeArchiveFetch = Future<void> Function(Uri url, File destination);
 
+String? _concordAsset(String tag, Abi abi) {
+  final target = switch (abi) {
+    Abi.windowsX64 => 'x86_64-pc-windows-msvc.exe',
+    Abi.windowsArm64 => 'aarch64-pc-windows-msvc.exe',
+    Abi.linuxX64 => 'x86_64-unknown-linux-gnu',
+    Abi.linuxArm64 => 'aarch64-unknown-linux-gnu',
+    Abi.macosX64 => 'x86_64-apple-darwin',
+    Abi.macosArm64 => 'aarch64-apple-darwin',
+    _ => null,
+  };
+  return target == null ? null : 'concord-$tag-$target';
+}
+
 /// Resolves release asset names for the supported desktop platforms.
 String? nativeWindowsAssetName(NativeCoreKind kind, String tag, Abi abi) {
   if (!_validTag(tag)) return null;
@@ -29,6 +42,7 @@ String? nativeWindowsAssetName(NativeCoreKind kind, String tag, Abi abi) {
     _ => null,
   };
   if (architecture == null) return null;
+  if (kind == NativeCoreKind.concord) return _concordAsset(tag, abi);
   if (kind == NativeCoreKind.singBox) {
     final version = tag.startsWith('v') ? tag.substring(1) : tag;
     return 'sing-box-$version-windows-$architecture.zip';
@@ -55,6 +69,7 @@ String? nativeReleaseAssetName(NativeCoreKind kind, String tag, Abi abi) {
     _ => null,
   };
   if (platform == null) return null;
+  if (kind == NativeCoreKind.concord) return _concordAsset(tag, abi);
   if (kind == NativeCoreKind.singBox) {
     final version = tag.startsWith('v') ? tag.substring(1) : tag;
     return 'sing-box-$version-$platform.tar.gz';
@@ -77,6 +92,7 @@ String _nativeExecutableName(NativeCoreKind kind, Abi abi) {
 }
 
 String _repository(NativeCoreKind kind) => switch (kind) {
+  NativeCoreKind.concord => 'concord-net/concord',
   NativeCoreKind.singBox => 'SagerNet/sing-box',
   NativeCoreKind.xray => 'XTLS/Xray-core',
   NativeCoreKind.hysteria2 => 'HyNetworks/hysteria',
@@ -111,6 +127,12 @@ final class NativeCoreRelease {
         rawTag.startsWith('app/')) {
       tag = rawTag.substring(4);
     }
+    if (kind == NativeCoreKind.concord && rawTag is String) {
+      if (!RegExp(r'^v[0-9]+\.[0-9]+\.[0-9]+(?:\+[0-9]+)?$').hasMatch(rawTag)) {
+        throw const FormatException('Invalid Concord release version');
+      }
+      tag = rawTag.replaceAll('+', '.');
+    }
     if (tag is! String || !_validTag(tag)) {
       throw const FormatException('Invalid upstream release version');
     }
@@ -142,7 +164,7 @@ final class NativeCoreRelease {
         tag: tag,
         downloadUrl: Uri.parse(
           'https://github.com/${_repository(kind)}/releases/download/'
-          '$rawTag/$name',
+          '${rawTag.toString().replaceAll('+', '%2B')}/$name',
         ),
         sha256Hex: digest.substring('sha256:'.length).toLowerCase(),
         size: size,
@@ -245,8 +267,9 @@ final class NativeCoreInstaller {
         if (digest.toString().toLowerCase() != release.sha256Hex) {
           throw const FormatException('Downloaded archive SHA-256 mismatch');
         }
-        if (release.kind == NativeCoreKind.hysteria2) {
-          // Official Hysteria releases are raw binaries, not archives.
+        if (release.kind == NativeCoreKind.hysteria2 ||
+            release.kind == NativeCoreKind.concord) {
+          // These release assets are raw binaries, not archives.
           await zip.rename(p.join(stage.path, filename));
         } else {
           final archiveBytes = await zip.readAsBytes();

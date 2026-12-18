@@ -150,3 +150,51 @@ NativeNodePlan planNativeNodes(String yaml, {required bool ipv6}) {
     first: names.first,
   );
 }
+
+/// Give Concord a separate home and a loopback-only entry. Do not inherit
+/// Mihomo's controller, TUN, DNS listener or service credentials.
+Future<File> createConcordCandidate(
+  String yaml,
+  Directory directory,
+  int port,
+) async {
+  final contents = await Isolate.run(() {
+    final source = loadYaml(yaml);
+    if (source is! YamlMap || port < 1 || port > 65535) {
+      throw const FormatException('Invalid Concord profile or port');
+    }
+    if (source['proxies'] is! List && source['proxy-providers'] is! Map) {
+      throw const FormatException(
+        'Concord requires proxies or proxy-providers',
+      );
+    }
+    final dns = source['dns'];
+    return jsonEncode({
+      for (final key in [
+        'mode',
+        'ipv6',
+        'log-level',
+        'unified-delay',
+        'tcp-concurrent',
+        'hosts',
+        'proxies',
+        'proxy-groups',
+        'proxy-providers',
+        'rule-providers',
+        'rules',
+        'sub-rules',
+        'sniffer',
+        'geodata-mode',
+        'geox-url',
+      ])
+        if (source.containsKey(key)) key: source[key],
+      if (dns is Map) 'dns': {...dns}..remove('listen'),
+      'mixed-port': port,
+      'allow-lan': false,
+      'bind-address': '127.0.0.1',
+    });
+  });
+  return File(
+    '${directory.path}/subscription.yaml',
+  ).writeAsString(contents, flush: true);
+}

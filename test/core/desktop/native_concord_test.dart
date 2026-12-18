@@ -1,0 +1,167 @@
+import 'dart:convert';
+import 'dart:ffi';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:fl_clash/core/clash_native_file.dart';
+import 'package:fl_clash/core/desktop/native_core.dart';
+import 'package:fl_clash/core/desktop/native_installer.dart';
+import 'package:fl_clash/core/desktop/native_proxy.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+
+void main() {
+  const kind = NativeCoreKind.concord;
+  late Directory home;
+  setUp(() async {
+    home = await Directory.systemTemp.createTemp('concord test ');
+  });
+  tearDown(() => home.delete(recursive: true));
+
+  test('Concord standalone check and run have different home arguments', () {
+    final file = p.join(home.path, 'subscription.yaml');
+    expect(kind.checkArguments(file), ['-t', '-c', file]);
+    expect(kind.runArguments(file), ['run', '-c', file, '-d', home.path]);
+  });
+
+  test(
+    'Concord release maps build metadata to verified raw executables',
+    () async {
+      final bytes = utf8.encode('test executable');
+      const name = 'concord-v0.1.0.3-x86_64-pc-windows-msvc.exe';
+      final installer = NativeCoreInstaller(
+        supportRoot: home.path,
+        abi: Abi.windowsX64,
+        fetchRelease: (url) async {
+          expect(
+            url.toString(),
+            'https://api.github.com/repos/concord-net/concord/releases/latest',
+          );
+          return {
+            'tag_name': 'v0.1.0+3',
+            'assets': [
+              {
+                'name': name,
+                'digest': 'sha256:${sha256.convert(bytes)}',
+                'size': bytes.length,
+              },
+            ],
+          };
+        },
+        fetchArchive: (url, file) async {
+          expect(
+            url.toString(),
+            'https://github.com/concord-net/concord/releases/download/v0.1.0%2B3/$name',
+          );
+          await file.writeAsBytes(bytes);
+        },
+      );
+      final install = await installer.installLatest(kind);
+      expect(await File(install.executable).readAsBytes(), bytes);
+      expect(await installer.installedExecutable(kind), install.executable);
+      expect(p.basename(install.executable), 'concord.exe');
+      expect(
+        nativeReleaseAssetName(kind, 'v0.1.0.3', Abi.linuxArm64),
+        'concord-v0.1.0.3-aarch64-unknown-linux-gnu',
+      );
+      expect(
+        nativeReleaseAssetName(kind, 'v0.1.0.3', Abi.macosX64),
+        'concord-v0.1.0.3-x86_64-apple-darwin',
+      );
+    },
+  );
+
+  test(
+    'Concord gets one loopback proxy without the parent control ports',
+    () async {
+      final file = await createConcordCandidate(
+        '''
+proxies: []
+rules: ['MATCH,DIRECT']
+allow-lan: true
+external-controller: 0.0.0.0:9090
+secret: not-copied
+listeners: [{type: mixed, port: 1234}]
+tun: {enable: true}
+dns: {enable: true, listen: '0.0.0.0:53'}
+''',
+        home,
+        17890,
+      );
+      final data = jsonDecode(await file.readAsString()) as Map;
+      for (final key in ['tun', 'listeners', 'external-controller', 'secret']) {
+        expect(data.containsKey(key), isFalse);
+      }
+      expect(data['dns'], {'enable': true});
+      final spec = NativeCoreSpec(
+        kind: kind,
+        executable: 'concord',
+        configPath: file.path,
+      );
+      expect((await detectNativeHttpEndpoint(spec))?.port, 17890);
+      data['allow-lan'] = true;
+      await file.writeAsString(jsonEncode(data));
+      expect(await detectNativeHttpEndpoint(spec), isNull);
+    },
+  );
+
+  final cli = Platform.environment['FLCLASH_TEST_CONCORD'];
+  if (cli != null) {
+    test(
+      'official Concord checks the candidate and forwards local HTTP',
+      () async {
+        final target = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        target.listen((request) {
+          request.response.write('concord-loopback-ok');
+          request.response.close();
+        });
+        final runtime = NativeCoreRuntime();
+        final proxy = HttpClient();
+        try {
+          final lease = await ServerSocket.bind(
+            InternetAddress.loopbackIPv4,
+            0,
+          );
+          final port = lease.port;
+          await lease.close();
+          final file = await createConcordCandidate(
+            "proxies: []\nrules: ['MATCH,DIRECT']\n",
+            home,
+            port,
+          );
+          final spec = NativeCoreSpec(
+            kind: kind,
+            executable: cli,
+            configPath: file.path,
+          );
+          await runtime.start(spec);
+          final logs = <String>[];
+          runtime.logs.listen(logs.add);
+          proxy.findProxy = (_) => 'PROXY 127.0.0.1:$port';
+          proxy.connectionTimeout = const Duration(seconds: 1);
+          for (var i = 0; i < 60; i++) {
+            if (!runtime.isRunning) fail('Concord exited: $logs');
+            try {
+              final request = await proxy.get('127.0.0.1', target.port, '/');
+              final response = await request.close().timeout(
+                const Duration(seconds: 3),
+              );
+              expect(
+                await utf8.decoder.bind(response).join(),
+                'concord-loopback-ok',
+              );
+              return;
+            } on SocketException {
+              await Future<void>.delayed(const Duration(milliseconds: 100));
+            }
+          }
+          fail('Concord did not listen: $logs');
+        } finally {
+          proxy.close(force: true);
+          await runtime.close();
+          await target.close(force: true);
+        }
+      },
+    );
+  }
+}

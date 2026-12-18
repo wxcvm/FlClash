@@ -21,6 +21,27 @@ final class NativeHttpEndpoint {
 Future<NativeHttpEndpoint?> detectNativeHttpEndpoint(
   NativeCoreSpec spec,
 ) async {
+  if (spec.kind == NativeCoreKind.concord) {
+    try {
+      final config = loadYaml(
+        await File(spec.absoluteConfigPath).readAsString(),
+      );
+      if (config is! YamlMap ||
+          config['allow-lan'] != false ||
+          config['bind-address'] != '127.0.0.1' ||
+          config['authentication'] != null ||
+          config['listeners'] != null ||
+          config['port'] != null) {
+        return null;
+      }
+      final port = config['mixed-port'];
+      return port is int && port > 0 && port <= 65535
+          ? NativeHttpEndpoint(port)
+          : null;
+    } on Exception {
+      return null;
+    }
+  }
   if (spec.kind == NativeCoreKind.hysteria2) {
     try {
       final config = loadYaml(
@@ -66,6 +87,7 @@ Future<NativeHttpEndpoint?> detectNativeHttpEndpoint(
           continue;
         }
         port = inbound['listen_port'];
+      case NativeCoreKind.concord:
       case NativeCoreKind.hysteria2:
         continue;
       case NativeCoreKind.xray:

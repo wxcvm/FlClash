@@ -6,24 +6,27 @@ import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
 /// A native core uses its own configuration and CLI, not FlClash's Mihomo IPC.
-enum NativeCoreKind { singBox, xray, hysteria2 }
+enum NativeCoreKind { singBox, xray, hysteria2, concord }
 
 extension NativeCoreCommands on NativeCoreKind {
   String get label => switch (this) {
     NativeCoreKind.singBox => 'sing-box',
     NativeCoreKind.xray => 'Xray-core',
     NativeCoreKind.hysteria2 => 'Hysteria 2',
+    NativeCoreKind.concord => 'Concord',
   };
 
   String get configFormatLabel => switch (this) {
     NativeCoreKind.singBox || NativeCoreKind.xray => 'JSON',
     NativeCoreKind.hysteria2 => 'YAML',
+    NativeCoreKind.concord => 'YAML',
   };
 
   String get executableName => switch (this) {
     NativeCoreKind.singBox => 'sing-box',
     NativeCoreKind.xray => 'xray',
     NativeCoreKind.hysteria2 => 'hysteria',
+    NativeCoreKind.concord => 'concord',
   };
 
   List<String> checkArguments(String configPath) => switch (this) {
@@ -31,12 +34,20 @@ extension NativeCoreCommands on NativeCoreKind {
     NativeCoreKind.xray => ['run', '-test', '-config', configPath],
     // Hysteria has no offline config check; version verifies the binary.
     NativeCoreKind.hysteria2 => ['version'],
+    NativeCoreKind.concord => ['-t', '-c', configPath],
   };
 
   List<String> runArguments(String configPath) => switch (this) {
     NativeCoreKind.singBox => ['run', '-c', configPath],
     NativeCoreKind.xray => ['run', '-config', configPath],
     NativeCoreKind.hysteria2 => ['client', '-c', configPath],
+    NativeCoreKind.concord => [
+      'run',
+      '-c',
+      configPath,
+      '-d',
+      p.dirname(configPath),
+    ],
   };
 }
 

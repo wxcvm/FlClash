@@ -72,35 +72,45 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
     super.dispose();
   }
 
-  Future<String> _useCurrentSubscription() async {
+  Future<String> _useCurrentSubscription() =>
+      _activateSubscription(NativeCoreKind.singBox);
+
+  Future<String> _activateSubscription(NativeCoreKind kind) async {
     final profile = ref.read(currentProfileProvider);
     if (profile == null) return '请先在订阅页导入链接';
     if (ref.read(networkSettingProvider).authentication.enable) {
       return '当前代理入口需要认证，保留 Mihomo 和原连接';
     }
     final settings = ref.read(patchClashConfigProvider);
+    final concord = kind == NativeCoreKind.concord;
+    if (concord && settings.tun.enable) return 'Concord 独立模式使用本机代理，当前 TUN 保持不变';
     final yaml = await ref
         .read(setupActionProvider.notifier)
         .getProfileWithId(profile.id);
     if (!mounted || yaml.isEmpty) return '未读取到当前订阅，原连接保持不变';
     final directory = await Directory(
       await appPath.homeDirPath,
-    ).createTemp('singbox-clash-');
+    ).createTemp('${kind.executableName}-clash-');
     String? preparedPath;
     try {
-      final candidate = await createClashNativeCandidateFromYaml(
-        yaml,
-        directory,
-        recoveryGroup: ref.read(downloadSpeedAutoGroupProvider),
-        selected: profile.selectedMap,
-        inbounds: nativeSubscriptionInbounds(
-          tun: settings.tun.enable,
-          ipv6: settings.ipv6,
-          mixedPort: settings.mixedPort > 0 ? settings.mixedPort : 17890,
-        ),
-      );
+      final candidate = concord
+          ? await createConcordCandidate(
+              yaml,
+              directory,
+              settings.mixedPort > 0 ? settings.mixedPort : 17890,
+            )
+          : await createClashNativeCandidateFromYaml(
+              yaml,
+              directory,
+              recoveryGroup: ref.read(downloadSpeedAutoGroupProvider),
+              selected: profile.selectedMap,
+              inbounds: nativeSubscriptionInbounds(
+                tun: settings.tun.enable,
+                ipv6: settings.ipv6,
+                mixedPort: settings.mixedPort > 0 ? settings.mixedPort : 17890,
+              ),
+            );
       preparedPath = candidate.path;
-      const kind = NativeCoreKind.singBox;
       final executable =
           await nativeCoreInstaller.installedExecutable(kind) ??
           (await nativeCoreInstaller.installLatest(kind)).executable;
@@ -117,6 +127,7 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
           configPath: candidate.path,
         ),
       );
+      if (concord) return 'Concord 已启动，使用独立配置；外网连通性待验证';
       return settings.tun.enable
           ? '已使用当前订阅启动 sing-box TUN，外网连通性待验证'
           : '已使用当前订阅启动 sing-box';
@@ -352,6 +363,20 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
           generateSection(
             title: '切换内核',
             items: [
+              ListItem(
+                title: const Text('使用当前订阅切换到 Concord'),
+                subtitle: const Text('下载并校验官方独立内核，仅使用本机混合代理；不接管 TUN，不同步节点选择'),
+                onTap:
+                    _busy ||
+                        !hasSubscription ||
+                        !nativeCoreInstaller.supported ||
+                        active != null ||
+                        nativeCoreHandoff.blocksMihomoStart
+                    ? null
+                    : () => _perform(
+                        () => _activateSubscription(NativeCoreKind.concord),
+                      ),
+              ),
               ListItem(
                 title: const Text('使用当前订阅切换到 sing-box'),
                 subtitle: Text(
