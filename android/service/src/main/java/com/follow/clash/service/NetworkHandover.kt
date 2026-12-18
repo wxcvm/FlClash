@@ -1,5 +1,26 @@
 package com.follow.clash.service
 
+import java.net.Inet6Address
+import java.net.InetAddress
+
+data class AssignedAddress(val address: InetAddress, val prefix: Int, val temporary: Boolean)
+
+fun dialableAddresses(addresses: List<AssignedAddress>): Set<String> =
+    addresses.mapNotNullTo(mutableSetOf()) { networkAddressKey(it.address, it.prefix, it.temporary) }
+
+// Privacy addresses rotate within a prefix without changing the physical route.
+internal fun networkAddressKey(address: InetAddress, prefix: Int, temporary: Boolean): String? {
+    if (address.isLoopbackAddress || address.isLinkLocalAddress) return null
+    val bytes = address.address
+    if (temporary && address is Inet6Address && prefix in 0..128) {
+        for (bit in prefix until 128) {
+            val mask = (0x80 shr (bit % 8)).inv()
+            bytes[bit / 8] = (bytes[bit / 8].toInt() and mask).toByte()
+        }
+    }
+    return "${InetAddress.getByAddress(bytes).hostAddress}/$prefix"
+}
+
 // Prefer a usable network over a faster transport. Keep an unvalidated network
 // as a fallback when validation is blocked or no validated network exists.
 internal fun networkSelectionPriority(

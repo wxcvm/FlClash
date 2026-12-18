@@ -1,10 +1,24 @@
 package com.follow.clash.service
 
+import java.net.InetAddress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NetworkHandoverTest {
+    @Test
+    fun `only temporary IPv6 hosts collapse to the same network prefix`() {
+        fun key(ip: String, temporary: Boolean = true, prefix: Int = 64) =
+            networkAddressKey(InetAddress.getByName(ip), prefix, temporary)
+        assertEquals(key("2001:db8:1::1"), key("2001:db8:1::2"))
+        assertTrue(key("2001:db8:1::1") != key("2001:db8:2::1"))
+        assertTrue(key("2001:db8::1", false) != key("2001:db8::2", false))
+        assertTrue(key("2001:db8::8000:0:0:1", true, 65) != key("2001:db8::1", true, 65))
+        assertEquals("192.0.2.2/24", key("192.0.2.2", true, 24))
+        assertEquals(null, key("fe80::1"))
+        assertEquals(null, key("::1"))
+    }
+
     @Test
     fun `validated cellular beats unvalidated wifi but validated wifi wins`() {
         val cell = networkSelectionPriority(4, true, true, false)
