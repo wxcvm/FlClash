@@ -125,7 +125,7 @@ dns: {enable: true, listen: '0.0.0.0:53'}
           final port = lease.port;
           await lease.close();
           final file = await createConcordCandidate(
-            "proxies: []\nrules: ['MATCH,DIRECT']\n",
+            "proxies: []\nproxy-groups: [{name: Choice, type: select, proxies: [DIRECT, REJECT]}]\nrules: ['MATCH,Choice']\n",
             home,
             port,
           );
@@ -135,6 +135,18 @@ dns: {enable: true, listen: '0.0.0.0:53'}
             configPath: file.path,
           );
           await runtime.start(spec);
+          final api = runtime.concord!.api;
+          expect((await api.capabilities()).implementation, isNotEmpty);
+          expect((await api.general()).general.mixedPort, port);
+          expect((await api.engineStatus()).state.name, 'running');
+          final session = runtime.concord!;
+          expect(await session.connections(), isEmpty);
+          await api.selectProxy('Choice', 'REJECT');
+          expect(
+            (await session.groups()).firstWhere((g) => g.name == 'Choice').now,
+            'REJECT',
+          );
+          await api.selectProxy('Choice', 'DIRECT');
           final logs = <String>[];
           runtime.logs.listen(logs.add);
           proxy.findProxy = (_) => 'PROXY 127.0.0.1:$port';
@@ -147,7 +159,10 @@ dns: {enable: true, listen: '0.0.0.0:53'}
                 const Duration(seconds: 3),
               );
               expect(
-                await utf8.decoder.bind(response).join(),
+                await utf8.decoder
+                    .bind(response)
+                    .join()
+                    .timeout(const Duration(seconds: 4)),
                 'concord-loopback-ok',
               );
               return;

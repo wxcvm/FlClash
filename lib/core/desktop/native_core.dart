@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import 'concord_session.dart';
+
 /// A native core uses its own configuration and CLI, not FlClash's Mihomo IPC.
 enum NativeCoreKind { singBox, xray, hysteria2, concord }
 
@@ -55,11 +57,15 @@ final class NativeCoreSpec {
   final NativeCoreKind kind;
   final String executable;
   final String configPath;
+  final Map<String, String> selection;
+  final int? profileId;
 
   const NativeCoreSpec({
     required this.kind,
     required this.executable,
     required this.configPath,
+    this.selection = const {},
+    this.profileId,
   });
 
   String get absoluteConfigPath => p.absolute(configPath);
@@ -117,6 +123,8 @@ final class NativeCoreRuntime {
   Process? _process;
   NativeCoreKind? _activeKind;
   NativeCoreSpec? _activeSpec;
+  ConcordSession? _concord;
+  ConcordSession? get concord => _concord;
   bool _starting = false;
   bool _stopping = false;
   bool _nativeMode = false;
@@ -273,23 +281,48 @@ final class NativeCoreRuntime {
       if (!check.valid) {
         throw StateError('${spec.kind.label}: ${check.details}');
       }
-      final process = await _start(
-        spec.executable,
-        spec.kind.runArguments(spec.absoluteConfigPath),
-        workingDirectory: spec.workingDirectory,
-      );
+      final listener = spec.kind == NativeCoreKind.concord
+          ? await ServerSocket.bind(InternetAddress.loopbackIPv4, 0)
+          : null;
+      final Process process;
+      try {
+        process = await _start(
+          spec.executable,
+          listener == null
+              ? spec.kind.runArguments(spec.absoluteConfigPath)
+              : ['${listener.port}'],
+          workingDirectory: spec.workingDirectory,
+        );
+        const decoder = Utf8Decoder(allowMalformed: true);
+        process.stdout.transform(decoder).listen(_emitLog);
+        process.stderr.transform(decoder).listen(_emitLog);
+        if (listener != null) {
+          try {
+            _concord = await ConcordSession.attach(
+              listener,
+              process,
+              home: spec.workingDirectory,
+              config: spec.absoluteConfigPath,
+              selection: spec.selection,
+            );
+          } catch (_) {
+            process.kill();
+            await process.exitCode.timeout(const Duration(seconds: 5));
+            rethrow;
+          }
+        }
+      } finally {
+        await listener?.close();
+      }
       _process = process;
       _activeKind = spec.kind;
       _activeSpec = spec;
-      // External programs may emit non-UTF-8 diagnostics on Windows.
-      // A malformed log byte must not become an unhandled stream error.
-      const decoder = Utf8Decoder(allowMalformed: true);
-      process.stdout.transform(decoder).listen(_emitLog);
-      process.stderr.transform(decoder).listen(_emitLog);
       _emitLog('${spec.kind.label} started (PID ${process.pid})');
       unawaited(
         process.exitCode.then((code) {
           if (identical(_process, process)) {
+            unawaited(_concord?.close());
+            _concord = null;
             _process = null;
             _activeKind = null;
             _activeSpec = null;
@@ -322,7 +355,18 @@ final class NativeCoreRuntime {
     if (process == null) return;
     _stopping = true;
     try {
-      process.kill();
+      final session = _concord;
+      _concord = null;
+      if (session != null) {
+        try {
+          await session.api.stopEngine().timeout(timeout);
+        } catch (_) {
+          _emitLog('Concord shutdown did not acknowledge');
+        } finally {
+          await session.close();
+        }
+      }
+      if (identical(_process, process)) process.kill();
       try {
         await process.exitCode.timeout(timeout);
       } on TimeoutException {

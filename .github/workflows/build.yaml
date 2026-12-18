@@ -108,6 +108,17 @@ jobs:
         if: github.ref == 'refs/heads/main' || (github.repository == 'chen08209/FlClash' && startsWith(github.ref, 'refs/tags/'))
         run: dart run tool/changelog.dart verify
 
+      - name: Verify Concord desktop integration fixture
+        if: github.repository == 'wxcvm/FlClash'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cli="$RUNNER_TEMP/concord"
+          curl -fsSL --retry 4 -o "$cli" 'https://github.com/concord-net/concord/releases/download/v0.1.0%2B3/concord-v0.1.0.3-x86_64-unknown-linux-gnu'
+          echo "37e26a3c11c7ab8f7a0696561b5fca315f954bd4b8595209df9173caf75c740b  $cli" | sha256sum -c -
+          chmod 755 "$cli"
+          echo "FLCLASH_TEST_CONCORD=$cli" >> "$GITHUB_ENV"
+
       - name: Run tests
         run: dart run tool/test.dart -- --reporter expanded --coverage
 
