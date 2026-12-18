@@ -13,7 +13,7 @@ use windows_sys::Win32::NetworkManagement::IpHelper::{
     MIB_IPINTERFACE_ROW, MIB_IPINTERFACE_TABLE, MIB_NOTIFICATION_TYPE, MIB_UNICASTIPADDRESS_ROW,
 };
 use windows_sys::Win32::NetworkManagement::Ndis::IfOperStatusUp;
-use windows_sys::Win32::Networking::WinSock::AF_UNSPEC;
+use windows_sys::Win32::Networking::WinSock::{AF_INET6, AF_UNSPEC};
 
 use super::Notifier;
 use crate::api::network::NetworkState;
@@ -160,12 +160,22 @@ unsafe extern "system" fn interface_changed(
     }
 }
 
+fn is_teredo(row: &MIB_UNICASTIPADDRESS_ROW) -> bool {
+    // SAFETY: si_family is the common prefix. Only read the IPv6 arm for AF_INET6.
+    unsafe {
+        row.Address.si_family == AF_INET6
+            && row.Address.Ipv6.sin6_addr.u.Byte[..4] == [0x20, 0x01, 0, 0]
+    }
+}
+
 unsafe extern "system" fn address_changed(
     context: *const c_void,
-    _row: *const MIB_UNICASTIPADDRESS_ROW,
+    row: *const MIB_UNICASTIPADDRESS_ROW,
     kind: MIB_NOTIFICATION_TYPE,
 ) {
-    if added_or_removed(kind) {
+    // A Teredo NAT mapping refresh is not a physical network change.
+    // SAFETY: Windows keeps the notification row alive during this callback.
+    if added_or_removed(kind) && !unsafe { row.as_ref() }.is_some_and(is_teredo) {
         unsafe { notify(context) };
     }
 }
@@ -212,5 +222,31 @@ pub fn watch(notifier: Notifier) {
             false,
             &mut handle,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_teredo_ipv6_notifications_are_ignored() {
+        // SAFETY: the row contains only plain Win32 data and unions.
+        let mut row: MIB_UNICASTIPADDRESS_ROW = unsafe { std::mem::zeroed() };
+        assert!(!is_teredo(&row));
+        for (ip, expected) in [
+            ("2001:0:c000:201:8000:63bf:3fff:fdd2", true),
+            ("2001:0:c000:201:8000:4a51:3fff:fdd2", true),
+            ("2001:1::1", false),
+            ("2001:db8::1", false),
+        ] {
+            let bytes = ip.parse::<std::net::Ipv6Addr>().unwrap().octets();
+            // SAFETY: initialize the IPv6 arm and its family together.
+            unsafe {
+                row.Address.Ipv6.sin6_family = AF_INET6;
+                row.Address.Ipv6.sin6_addr.u.Byte = bytes;
+            }
+            assert_eq!(is_teredo(&row), expected);
+        }
     }
 }
