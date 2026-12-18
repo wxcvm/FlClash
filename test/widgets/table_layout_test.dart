@@ -78,7 +78,7 @@ void main() {
   test('a column that cannot be resized is never squeezed', () {
     const columns = [
       TableColumn('target', 'Target', flex: 1),
-      TableColumn('action', '', width: 44, resizable: false),
+      TableColumn('action', '', width: 44),
       TableColumn('exit', 'Exit', width: 120),
     ];
     final widths = tableColumnWidths(columns, 400);

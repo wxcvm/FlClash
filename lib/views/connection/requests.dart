@@ -781,7 +781,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
             padding: EdgeInsets.symmetric(
               horizontal: context.listInsets.margin,
             ),
-            child: ConnectedButtonBar<RequestsSegment>(
+            child: SegmentedControl<RequestsSegment>(
               segments: [
                 (
                   RequestsSegment.connections,
