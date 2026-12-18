@@ -214,8 +214,9 @@ final class _LocalChannel implements TargetedFrameChannel {
   }
 
   void _write(List<int> bytes) {
-    if (bytes.length > 1 << 26)
+    if (bytes.length > 1 << 26) {
       throw ArgumentError('Concord request too large');
+    }
     final header = ByteData(4)..setUint32(0, bytes.length, Endian.little);
     _socket!
       ..add(header.buffer.asUint8List())

@@ -568,6 +568,21 @@ jobs:
           add-to-path: true
           link-to-sdk: true
 
+      - name: Build pinned Concord and sidecars
+        if: github.repository == 'wxcvm/FlClash'
+        uses: ./.github/actions/concord
+        env:
+          ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
+        with:
+          platform: ${{ matrix.platform }}
+          arch: ${{ matrix.arch }}
+      - name: Restore the fork Go toolchain
+        if: github.repository == 'wxcvm/FlClash'
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+
       - name: Checkout pinned sing-box
         if: github.repository == 'wxcvm/FlClash' && matrix.platform == 'android'
         uses: actions/checkout@v4
@@ -701,7 +716,7 @@ jobs:
               armv7) abi=armeabi-v7a ;;
               amd64) abi=x86_64 ;;
             esac
-            for entry in assets/singbox/libbox.dex "lib/$abi/libbox.so" "lib/$abi/libclash.so"; do
+            for entry in assets/singbox/libbox.dex "lib/$abi/libbox.so" "lib/$abi/libclash.so" "lib/$abi/libconcord.so" "lib/$abi/libconcord_tsnet.so" "lib/$abi/libconcord_easytier.so"; do
               unzip -tq "$apk" "$entry"
             done
             "$apksigner" verify --print-certs "$apk" | bash tool/ci/verify-android-cert.sh "$ANDROID_EXPECTED_CERT"

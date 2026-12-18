@@ -425,7 +425,9 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
             items: [
               ListItem(
                 title: const Text('使用当前订阅切换到 Concord'),
-                subtitle: const Text('下载并校验官方独立内核，仅使用本机混合代理；不接管 TUN，启动时同步节点选择'),
+                subtitle: const Text(
+                  '优先使用内置内核，缺失时下载并校验官方版本。启动时同步节点选择，仅使用本机混合代理。',
+                ),
                 onTap:
                     _busy ||
                         !hasSubscription ||

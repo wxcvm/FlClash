@@ -211,6 +211,16 @@ final class NativeCoreInstaller {
       supportRoot ?? p.join(await appPath.homeDirPath, 'native-cores');
 
   Future<String?> installedExecutable(NativeCoreKind kind) async {
+    if (kind == NativeCoreKind.concord && supportRoot == null) {
+      final bundled = File(
+        p.join(
+          appPath.executableDirPath,
+          'concord',
+          _nativeExecutableName(kind, abi),
+        ),
+      );
+      if (await bundled.exists()) return bundled.path;
+    }
     final directory = p.join(await _root, kind.name);
     final marker = File(p.join(directory, 'current-version.txt'));
     if (!await marker.exists()) return null;
