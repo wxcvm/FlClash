@@ -8,13 +8,18 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
+    inputs:
+      candidate:
+        description: Build installable test packages without publishing or release signing
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
 
 env:
-  IS_STABLE: ${{ !contains(github.ref, '-') }}
+  IS_STABLE: ${{ github.event_name == 'push' && !contains(github.ref, '-') }}
   # See CI Caches in .agents/commands.md.
   BRANCH_CACHE: ${{ !startsWith(github.ref, 'refs/tags/') }}
   FLUTTER_VERSION: '3.50.3'
@@ -433,9 +438,10 @@ jobs:
 
   version:
     name: Version
-    if: &release >-
+    if: &package >-
       (github.repository == 'chen08209/FlClash' || github.repository == 'wxcvm/FlClash') &&
-      github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+      ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+       (github.event_name == 'workflow_dispatch' && inputs.candidate && github.repository == 'wxcvm/FlClash'))
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.tag.outputs.version }}
@@ -454,6 +460,12 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            version=$(sed -n 's/^version: //p' pubspec.yaml)
+            [[ "$version" =~ ^[0-9]+[.][0-9]+[.][0-9]+[+][0-9]+$ ]]
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-pre\.[0-9]+(\+[0-9]+)?)?$ ]]; then
             echo "::error::$TAG is neither vX.Y.Z nor vX.Y.Z-pre.N[+M]"
             exit 1
@@ -471,7 +483,7 @@ jobs:
           echo "$TAG builds $name+$build"
 
   build:
-    if: *release
+    if: *package
     needs: version
     runs-on: ${{ matrix.os }}
     strategy:
@@ -620,7 +632,7 @@ jobs:
           echo "ORG_GRADLE_PROJECT_flclashSingBoxAar=$aar" >> "$GITHUB_ENV"
 
       - name: Setup Android Signing
-        if: startsWith(matrix.platform,'android')
+        if: github.event_name == 'push' && startsWith(matrix.platform,'android')
         env:
           KEYSTORE: ${{ secrets.KEYSTORE }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -685,10 +697,34 @@ jobs:
           # The setup hook builds the Core for the host slice only, so an x86_64 slice in the arm64 app cannot run.
           FLUTTER_MACOS_ARM64_ONLY: ${{ matrix.platform == 'macos' && matrix.arch == 'arm64' }}
         # `dart run` first runs every build hook for this runner, Linux GTK and the Go core included; the packager builds them for the target itself.
-        run: dart tool/package.dart ${{ matrix.platform }} ${{ env.IS_STABLE == 'true' && '--env stable' || '' }} -v
+        run: dart tool/package.dart ${{ matrix.platform }} ${{ github.event_name == 'workflow_dispatch' && '--env dev' || env.IS_STABLE == 'true' && '--env stable' || '' }} -v
+
+      - name: Check candidate Android identity and native libraries
+        if: github.event_name == 'workflow_dispatch' && matrix.platform == 'android'
+        shell: bash
+        run: |
+          set -euo pipefail
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          shopt -s nullglob
+          apks=(dist/*.apk)
+          test "${#apks[@]}" -eq 3
+          for apk in "${apks[@]}"; do
+            case "$apk" in
+              *-arm64.apk) abi=arm64-v8a ;;
+              *-armv7.apk) abi=armeabi-v7a ;;
+              *-amd64.apk) abi=x86_64 ;;
+              *) exit 1 ;;
+            esac
+            "$aapt" dump badging "$apk" | grep "^package: name='com.follow.clash.dev'"
+            for lib in box clash core_jni concord concord_tsnet concord_easytier; do
+              unzip -tq "$apk" "lib/$abi/lib$lib.so"
+            done
+            unzip -tq "$apk" assets/singbox/libbox.dex
+          done
+          sha256sum "${apks[@]}"
 
       - name: Verify the fork's published Android signing identity
-        if: github.repository == 'wxcvm/FlClash' && matrix.platform == 'android'
+        if: github.event_name == 'push' && github.repository == 'wxcvm/FlClash' && matrix.platform == 'android'
         shell: bash
         env:
           VERSION: ${{ needs.version.outputs.version }}
@@ -745,6 +781,7 @@ jobs:
           if-no-files-found: error
 
   upload:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     permissions:
       contents: write
     needs: [ version, build, dart, plugins, go, android, rust, windows-helper-test ]
