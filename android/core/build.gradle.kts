@@ -15,6 +15,11 @@ android {
     compileSdk = libs.versions.compileSdk.get().toInt()
     ndkVersion = libs.versions.ndkVersion.get()
 
+    sourceSets {
+        getByName("test").java.setSrcDirs(listOf("../tests/core"))
+        getByName("test").kotlin.setSrcDirs(listOf("../tests/core"))
+    }
+
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
         consumerProguardFiles("consumer-rules.pro")
@@ -281,5 +286,7 @@ androidComponents {
 }
 
 dependencies {
+    implementation(libs.gson)
+    testImplementation(libs.junit)
     implementation(files(bindCore.flatMap { it.classesJar }))
 }

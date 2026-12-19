@@ -168,7 +168,7 @@ jobs:
           - platform: windows
             os: windows-2022
           - platform: macos
-            os: macos-latest
+            os: macos-15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -364,7 +364,7 @@ jobs:
           set -o pipefail
           for delay in 0 30 90; do
             sleep "$delay"
-            if ./gradlew :common:testDebugUnitTest :service:testDebugUnitTest :app:testDebugUnitTest \
+            if ./gradlew :common:testDebugUnitTest :core:testDebugUnitTest :service:testDebugUnitTest :app:testDebugUnitTest \
               -Ptarget-platform=android-arm64 \
               -x :app:compileFlutterBuildDebug -x :app:copyFlutterAssetsDebug \
               2>&1 | tee "$RUNNER_TEMP/android-unit.log"; then
@@ -490,7 +490,7 @@ jobs:
             os: macos-15-intel
             arch: amd64
           - platform: macos
-            os: macos-26
+            os: macos-15
             arch: arm64
           - platform: windows
             os: windows-11-arm
@@ -716,7 +716,7 @@ jobs:
               armv7) abi=armeabi-v7a ;;
               amd64) abi=x86_64 ;;
             esac
-            for entry in assets/singbox/libbox.dex "lib/$abi/libbox.so" "lib/$abi/libclash.so" "lib/$abi/libconcord.so" "lib/$abi/libconcord_tsnet.so" "lib/$abi/libconcord_easytier.so"; do
+            for entry in assets/singbox/libbox.dex "lib/$abi/libbox.so" "lib/$abi/libclash.so" "lib/$abi/libcore_jni.so" "lib/$abi/libconcord.so" "lib/$abi/libconcord_tsnet.so" "lib/$abi/libconcord_easytier.so"; do
               unzip -tq "$apk" "$entry"
             done
             "$apksigner" verify --print-certs "$apk" | bash tool/ci/verify-android-cert.sh "$ANDROID_EXPECTED_CERT"

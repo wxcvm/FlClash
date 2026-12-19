@@ -91,7 +91,15 @@ def build(platform, arch, revision):
         stage.mkdir()
         for file in files:
             shutil.copy2(output / file, stage / file)
-        if not android:
+        if android:
+            jni = ROOT / 'android/core/jni'
+            env['CONCORD_LIB_DIR'] = str(output)
+            env['CARGO_TARGET_DIR'] = str(ROOT / 'libclash/concord-jni-target')
+            subprocess.run(['cargo', 'build', '--release', '--locked', '--target', triple],
+                           cwd=jni, check=True, env=env)
+            glue = Path(env['CARGO_TARGET_DIR']) / triple / 'release/libcore_jni.so'
+            shutil.copy2(glue, stage / glue.name)
+        else:
             (stage / 'manifest.json').write_text(json.dumps(
                 {'revision': revision, 'target': triple, 'sha256': files}, sort_keys=True))
             for notice in ('LICENSE', 'THIRD_PARTY_NOTICES.md'):

@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - concord
+      - android/core/jni/**
       - .github/actions/concord/action.yml
       - .github/workflows/concord-native.yaml
       - tool/ci/concord_dist.py
@@ -22,7 +23,7 @@ jobs:
         include:
           - { platform: linux, arch: amd64, os: ubuntu-22.04 }
           - { platform: windows, arch: amd64, os: windows-2022 }
-          - { platform: macos, arch: arm64, os: macos-26 }
+          - { platform: macos, arch: arm64, os: macos-15 }
           - { platform: macos, arch: amd64, os: macos-15-intel }
           - { platform: linux, arch: arm64, os: ubuntu-24.04-arm }
           - { platform: windows, arch: arm64, os: windows-11-arm }

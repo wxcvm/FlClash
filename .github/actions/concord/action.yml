@@ -21,6 +21,17 @@ runs:
       run: |
         sudo apt-get update
         sudo apt-get install -y protobuf-compiler clang libclang-dev cmake ninja-build
+    - name: Use protoc with proto3 optional support on Ubuntu 22.04
+      if: runner.os == 'Linux' && runner.arch == 'X64' && inputs.platform == 'linux'
+      shell: bash
+      run: |
+        set -euo pipefail
+        archive="$RUNNER_TEMP/protoc-33.2.zip"
+        curl -fsSL --retry 4 -o "$archive" https://github.com/protocolbuffers/protobuf/releases/download/v33.2/protoc-33.2-linux-x86_64.zip
+        echo "b24b53f87c151bfd48b112fe4c3a6e6574e5198874f38036aff41df3456b8caf  $archive" | sha256sum -c -
+        unzip -q "$archive" -d "$RUNNER_TEMP/protoc-33.2"
+        echo "$RUNNER_TEMP/protoc-33.2/bin" >> "$GITHUB_PATH"
+        echo "PROTOC=$RUNNER_TEMP/protoc-33.2/bin/protoc" >> "$GITHUB_ENV"
     - name: Install macOS prerequisites
       if: runner.os == 'macOS'
       shell: bash
