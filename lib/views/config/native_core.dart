@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'concord_dashboard.dart';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/clash_native_file.dart';
@@ -75,7 +76,10 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
   Future<String> _useCurrentSubscription() =>
       _activateSubscription(NativeCoreKind.singBox);
 
-  Future<String> _activateSubscription(NativeCoreKind kind) async {
+  Future<String> _activateSubscription(
+    NativeCoreKind kind, {
+    bool tailscale = false,
+  }) async {
     final profile = ref.read(currentProfileProvider);
     if (profile == null) return '请先在订阅页导入链接';
     if (ref.read(networkSettingProvider).authentication.enable) {
@@ -92,12 +96,17 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
       await appPath.homeDirPath,
     ).createTemp('${kind.executableName}-clash-');
     String? preparedPath;
+    final tailnetHome = concord && tailscale
+        ? Directory('${directory.parent.path}/concord-tailnet/${profile.id}')
+        : null;
     try {
+      await tailnetHome?.create(recursive: true);
       final candidate = concord
           ? await createConcordCandidate(
               yaml,
               directory,
               settings.mixedPort > 0 ? settings.mixedPort : 17890,
+              tailscale: tailscale,
             )
           : await createClashNativeCandidateFromYaml(
               yaml,
@@ -127,6 +136,7 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
           configPath: candidate.path,
           selection: concord ? profile.selectedMap : const {},
           profileId: profile.id,
+          tailnetHome: tailnetHome?.path,
         ),
       );
       if (concord) return 'Concord 已启动，使用独立配置；外网连通性待验证';
@@ -409,6 +419,16 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
                       : '未启动',
                 ),
               ),
+              if (nativeCoreRuntime.concord case final session?)
+                ListItem.open(
+                  title: const Text('Concord 运行面板'),
+                  subtitle: const Text('实时流量、资源、证书与组网状态'),
+                  builder: (_) => ConcordDashboard(
+                    api: session.api,
+                    tailscale:
+                        nativeCoreRuntime.activeSpec?.tailnetHome != null,
+                  ),
+                ),
               if (active != null ||
                   nativeCoreHandoff.hasMihomoToRestore ||
                   nativeCoreHandoff.ownsNativeSystemProxy)
@@ -437,6 +457,23 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
                     ? null
                     : () => _perform(
                         () => _activateSubscription(NativeCoreKind.concord),
+                      ),
+              ),
+              ListItem(
+                title: const Text('启动 Concord 并加入 Tailscale'),
+                subtitle: const Text('按订阅保存设备身份，不接收子网路由。启动后在运行面板登录。'),
+                onTap:
+                    _busy ||
+                        !hasSubscription ||
+                        !nativeCoreInstaller.supported ||
+                        active != null ||
+                        nativeCoreHandoff.blocksMihomoStart
+                    ? null
+                    : () => _perform(
+                        () => _activateSubscription(
+                          NativeCoreKind.concord,
+                          tailscale: true,
+                        ),
                       ),
               ),
               ListItem(

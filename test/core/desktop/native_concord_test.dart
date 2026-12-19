@@ -83,13 +83,22 @@ external-controller: 0.0.0.0:9090
 secret: not-copied
 listeners: [{type: mixed, port: 1234}]
 tun: {enable: true}
+mesh: {tailscale: {enable: true}}
+mitm: {enable: true}
 dns: {enable: true, listen: '0.0.0.0:53'}
 ''',
         home,
         17890,
       );
       final data = jsonDecode(await file.readAsString()) as Map;
-      for (final key in ['tun', 'listeners', 'external-controller', 'secret']) {
+      for (final key in [
+        'mesh',
+        'mitm',
+        'tun',
+        'listeners',
+        'external-controller',
+        'secret',
+      ]) {
         expect(data.containsKey(key), isFalse);
       }
       expect(data['dns'], {'enable': true});
@@ -102,6 +111,26 @@ dns: {enable: true, listen: '0.0.0.0:53'}
       data['allow-lan'] = true;
       await file.writeAsString(jsonEncode(data));
       expect(await detectNativeHttpEndpoint(spec), isNull);
+    },
+  );
+
+  test(
+    'explicit mesh ignores subscription credentials and control server',
+    () async {
+      final file = await createConcordCandidate(
+        'proxies: []\nmesh: {tailscale: {auth-key: secret, control-url: http://localhost, accept-routes: true}}',
+        home,
+        17890,
+        tailscale: true,
+      );
+      expect(jsonDecode(await file.readAsString())['mesh'], {
+        'tailscale': {
+          'enable': true,
+          'ephemeral': false,
+          'accept-routes': false,
+          'exit-node-allow-lan-access': false,
+        },
+      });
     },
   );
 
@@ -139,6 +168,15 @@ dns: {enable: true, listen: '0.0.0.0:53'}
           expect((await api.capabilities()).implementation, isNotEmpty);
           expect((await api.general()).general.mixedPort, port);
           expect((await api.engineStatus()).state.name, 'running');
+          expect((await api.stats()).rss, greaterThanOrEqualTo(0));
+          expect(
+            (await api
+                    .watchTraffic(intervalMs: 1000)
+                    .first
+                    .timeout(const Duration(seconds: 5)))
+                .totalUp,
+            greaterThanOrEqualTo(0),
+          );
           final session = runtime.concord!;
           expect(await session.connections(), isEmpty);
           await api.selectProxy('Choice', 'REJECT');

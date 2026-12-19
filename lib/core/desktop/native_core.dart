@@ -59,6 +59,7 @@ final class NativeCoreSpec {
   final String configPath;
   final Map<String, String> selection;
   final int? profileId;
+  final String? tailnetHome;
 
   const NativeCoreSpec({
     required this.kind,
@@ -66,6 +67,7 @@ final class NativeCoreSpec {
     required this.configPath,
     this.selection = const {},
     this.profileId,
+    this.tailnetHome,
   });
 
   String get absoluteConfigPath => p.absolute(configPath);
@@ -294,14 +296,16 @@ final class NativeCoreRuntime {
           workingDirectory: spec.workingDirectory,
         );
         const decoder = Utf8Decoder(allowMalformed: true);
-        process.stdout.transform(decoder).listen(_emitLog);
-        process.stderr.transform(decoder).listen(_emitLog);
+        // Tailnet processes may print one-time browser login URLs.
+        final log = spec.tailnetHome == null ? _emitLog : null;
+        process.stdout.transform(decoder).listen(log);
+        process.stderr.transform(decoder).listen(log);
         if (listener != null) {
           try {
             _concord = await ConcordSession.attach(
               listener,
               process,
-              home: spec.workingDirectory,
+              home: spec.tailnetHome ?? spec.workingDirectory,
               config: spec.absoluteConfigPath,
               selection: spec.selection,
             );

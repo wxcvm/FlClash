@@ -158,6 +158,7 @@ Future<File> createConcordCandidate(
   Directory directory,
   int port, {
   Map<String, String>? androidSelection,
+  bool tailscale = false,
 }) async {
   final contents = await Isolate.run(() {
     final source = loadYaml(yaml);
@@ -190,6 +191,15 @@ Future<File> createConcordCandidate(
       ])
         if (source.containsKey(key)) key: source[key],
       if (dns is Map) 'dns': {...dns}..remove('listen'),
+      if (tailscale)
+        'mesh': {
+          'tailscale': {
+            'enable': true,
+            'ephemeral': false,
+            'accept-routes': false,
+            'exit-node-allow-lan-access': false,
+          },
+        },
       if (androidSelection != null) 'flclash-selection': androidSelection,
       'mixed-port': port,
       'allow-lan': false,
