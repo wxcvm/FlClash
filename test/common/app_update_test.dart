@@ -13,6 +13,30 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('checking install permission never launches the installer', () async {
+    final plugin = App();
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls = <String>[];
+    var allowed = false;
+    messenger.setMockMethodCallHandler(plugin.methodChannel, (call) async {
+      calls.add(call.method);
+      return call.method == 'canRequestPackageInstalls' ? allowed : true;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(plugin.methodChannel, null),
+    );
+    expect(await plugin.canRequestPackageInstalls(), isFalse);
+    expect(await plugin.openInstallPermissionSettings(), isTrue);
+    allowed = true;
+    expect(await plugin.canRequestPackageInstalls(), isTrue);
+    expect(calls, [
+      'canRequestPackageInstalls',
+      'openInstallPermissionSettings',
+      'canRequestPackageInstalls',
+    ]);
+  });
+
   test('APK handoff uses the external opener before a session', () async {
     final plugin = App();
     final messenger =

@@ -179,7 +179,8 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     private fun nativeStatus(): Map<String, Any> = mapOf(
         "sdk" to android.os.Build.VERSION.SDK_INT,
         "available" to SingBoxVpnControl.isAvailable(GlobalState.application),
-        "engine" to (ServiceController.runtime?.let { if (it.nativeConfigPath != null) "sing-box" else "mihomo" } ?: "idle"),
+        "concordAvailable" to SingBoxVpnControl.concordAvailable(GlobalState.application),
+        "engine" to (ServiceController.runtime?.let { it.nativeConfigPath?.let { path -> if (SingBoxVpnControl.isConcord(File(path))) "concord" else "sing-box" } ?: "mihomo" } ?: "idle"),
         "nativeOwner" to ServiceController.hasNativeOwner,
         "mihomoSuspended" to ServiceController.mihomoSuspended,
         "startedAt" to (ServiceController.runtime?.startedAtMillis ?: 0L),
@@ -214,7 +215,7 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                         "started" to outcome.started,
                         "restoredMihomo" to outcome.restoredMihomo,
                         "error" to outcome.error,
-                        "engine" to (ServiceController.runtime?.let { if (it.nativeConfigPath != null) "sing-box" else "mihomo" } ?: "idle"),
+                        "engine" to (ServiceController.runtime?.let { it.nativeConfigPath?.let { path -> if (SingBoxVpnControl.isConcord(File(path))) "concord" else "sing-box" } ?: "mihomo" } ?: "idle"),
                     ))
                 }
                 .onFailure { result.error("NATIVE_START", it.message, null) }

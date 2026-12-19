@@ -316,7 +316,33 @@ class CommonAction extends _$CommonAction {
     if (system.isAndroid) {
       final installer = app;
       if (installer == null) return;
+      _installingUpdate = true;
       try {
+        if (!await installer.canRequestPackageInstalls()) {
+          if (!ref.mounted ||
+              ref.read(updateDownloadStateProvider) != download) {
+            return;
+          }
+          final open = await dialogs.showMessage(
+            title: currentAppLocalizations.updateInstallPermissionRequired,
+            message: TextSpan(
+              text: currentAppLocalizations.updateInstallPermissionDesc,
+            ),
+            confirmText: currentAppLocalizations.openSettings,
+          );
+          if (open == true &&
+              !await installer.openInstallPermissionSettings()) {
+            if (!ref.mounted) return;
+            await _showUpdateFailure(
+              download.tag,
+              currentAppLocalizations.updateInstallFailed,
+            );
+          }
+          return;
+        }
+        if (!ref.mounted || ref.read(updateDownloadStateProvider) != download) {
+          return;
+        }
         if (await installer.openPackageInstaller(download.path)) {
           // The external activity owns the install flow and may read the
           // content URI later. Keep the verified APK and the retry entry.
@@ -343,6 +369,8 @@ class CommonAction extends _$CommonAction {
             currentAppLocalizations.updateInstallFailed,
           );
         }
+      } finally {
+        _installingUpdate = false;
       }
       return;
     }

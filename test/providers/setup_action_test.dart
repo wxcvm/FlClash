@@ -88,6 +88,7 @@ class TestSetupAction extends SetupAction {
   Error? applyError;
   final Set<bool> unansweredCoreCalls = {};
   int authorizeCalls = 0;
+  Completer<AuthorizeCode>? prompt;
   AuthorizeCode authorizeResult = AuthorizeCode.none;
   DateTime? serviceStart;
   Completer<DateTime?>? serviceRead;
@@ -102,6 +103,7 @@ class TestSetupAction extends SetupAction {
   @override
   Future<AuthorizeCode> authorizeCore() async {
     authorizeCalls++;
+    if (prompt case final pending?) return pending.future;
     return authorizeResult;
   }
 
@@ -909,6 +911,42 @@ void main() {
   });
 
   group('requestAdmin', () {
+    test('one prompt has a single restart owner', () async {
+      final prompt = action.prompt = Completer<AuthorizeCode>();
+      final first = action.requestAdmin(true);
+      final second = action.requestAdmin(true);
+      expect(action.authorizeCalls, 1);
+      prompt.complete(AuthorizeCode.success);
+      expect(await first, isFalse);
+      expect(await second, isTrue);
+      expect(action.authorizeCalls, 1);
+    });
+
+    test('late grant after disabling TUN is discarded', () async {
+      final prompt = action.prompt = Completer<AuthorizeCode>();
+      final first = action.requestAdmin(true);
+      await action.requestAdmin(false);
+      prompt.complete(AuthorizeCode.success);
+      expect(await first, isTrue);
+      expect(
+        container.read(authorizedTunEnableProvider),
+        TunAuthorizationState.none,
+      );
+      action.prompt = null;
+      expect(await action.requestAdmin(true), isTrue);
+      expect(action.authorizeCalls, 2);
+    });
+
+    test('a thrown prompt does not poison a retry', () async {
+      final prompt = action.prompt = Completer<AuthorizeCode>();
+      final first = action.requestAdmin(true);
+      prompt.completeError(StateError('cancelled'));
+      await expectLater(first, throwsStateError);
+      action.prompt = null;
+      expect(await action.requestAdmin(true), isTrue);
+      expect(action.authorizeCalls, 2);
+    });
+
     test('never asks for authorization while tun is disabled', () async {
       expect(await action.requestAdmin(false), isTrue);
 

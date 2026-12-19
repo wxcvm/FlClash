@@ -93,7 +93,7 @@ ConnectionPoll pollTrackerInfos(
   final freshAt = <int>[];
   for (final (index, trackerInfo) in trackerInfos.indexed) {
     final id = _idHashOf(trackerInfo.id);
-    final detail = _detailHashOf(trackerInfo);
+    final detail = trackerDetailHash(trackerInfo);
     final last = previousIndex[id];
     ids[index] = id;
     details[index] = detail;
@@ -178,6 +178,6 @@ int _idHashOf(String id) {
   return hash;
 }
 
-int _detailHashOf(TrackerInfo trackerInfo) => trackerInfo
+int trackerDetailHash(TrackerInfo trackerInfo) => trackerInfo
     .copyWith(upload: 0, download: 0, uploadSpeed: null, downloadSpeed: null)
     .hashCode;

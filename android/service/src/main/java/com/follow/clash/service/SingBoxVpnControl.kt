@@ -32,6 +32,14 @@ object SingBoxVpnControl {
 
     fun isAvailable(context: Context): Boolean = IsolatedSingBoxRuntime.isPackaged(context)
 
+    fun concordAvailable(context: Context): Boolean =
+        android.os.Build.VERSION.SDK_INT >= 29 &&
+            listOf("libconcord.so", "libcore_jni.so", "libconcord_tsnet.so").all {
+                File(context.applicationInfo.nativeLibraryDir, it).isFile
+            }
+
+    fun isConcord(profile: File): Boolean = profile.name == "concord.json"
+
     fun bindIntent(context: Context): Intent =
         Intent(context, SingBoxVpnService::class.java).setAction(BIND)
 
@@ -40,7 +48,9 @@ object SingBoxVpnControl {
 
     /** Invoke on a background dispatcher; configuration is never copied into Binder strings. */
     fun validate(remote: IBinder, profile: File, owner: IBinder) = configCall(remote, VALIDATE, profile, owner)
-    fun start(remote: IBinder, owner: IBinder) { call(remote, START) { it.writeStrongBinder(owner) } }
+    fun start(remote: IBinder, owner: IBinder, options: String?) {
+        call(remote, START) { it.writeStrongBinder(owner); it.writeString(options) }
+    }
 
     /** A successful stop means the old process is dead, not just unbound. */
     fun stop(remote: IBinder, owner: IBinder) {
@@ -83,7 +93,7 @@ object SingBoxVpnControl {
 
     private fun configCall(remote: IBinder, code: Int, profile: File, owner: IBinder) {
         ParcelFileDescriptor.open(profile, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
-            call(remote, code) { it.writeStrongBinder(owner); descriptor.writeToParcel(it, 0) }
+            call(remote, code) { it.writeStrongBinder(owner); it.writeInt(if (isConcord(profile)) 1 else 0); descriptor.writeToParcel(it, 0) }
         }
     }
 

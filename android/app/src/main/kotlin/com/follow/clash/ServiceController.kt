@@ -238,7 +238,7 @@ object ServiceController {
         try {
             candidate.bind().getOrThrow()
             candidate.useService { (it as NativeManagedService).validate() }.getOrThrow()
-            "1.14.4"
+            if (SingBoxVpnControl.isConcord(profile)) "Concord" else "1.14.4"
         } finally {
             withContext(NonCancellable) {
                 candidate.stopIfConnected()
@@ -336,7 +336,7 @@ object ServiceController {
                 restoreMihomoConfig = true
             }
             binding = candidate
-            val result = candidate.useService { service -> service.start() }
+            val result = candidate.useService { service -> (service as NativeManagedService).startNative(options) }
             if (result.isFailure) {
                 val cleanup = candidate.stopIfConnected()
                 if (cleanup.isFailure) {
@@ -632,10 +632,13 @@ private class NativeManagedService(
         pid = SingBoxVpnControl.pid(remote)
     }
 
-    override fun start() {
+    override fun start() = startNative(null)
+
+    fun startNative(options: VpnOptions?) {
+        val params = if (SingBoxVpnControl.isConcord(profile)) com.google.gson.Gson().toJson(requireNotNull(options)) else null
         val app = GlobalState.application
         app.startForegroundService(SingBoxVpnControl.foregroundIntent(app))
-        SingBoxVpnControl.start(remote, owner)
+        SingBoxVpnControl.start(remote, owner, params)
         check(SingBoxVpnControl.isRunning(remote)) { "Native VPN did not start" }
     }
 

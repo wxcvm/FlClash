@@ -48,6 +48,9 @@ class SetupAction extends _$SetupAction {
   CoreController get _core => ref.read(coreHandlerProvider);
 
   Timer? _runtimeTimer;
+  int _tunRevision = 0;
+  Future<bool>? _pendingAuthorization;
+
   final _setupScheduler = SerialTaskScheduler();
   final _listenerScheduler = SerialTaskScheduler();
   _RunRequest? _latestRunRequest;
@@ -67,6 +70,12 @@ class SetupAction extends _$SetupAction {
   @override
   void build() {
     ref.onDispose(_stopRuntimeTicker);
+    ref.listen(patchClashConfigProvider.select((config) => config.tun.enable), (
+      _,
+      enabled,
+    ) {
+      if (!enabled) _tunRevision++;
+    });
     ref.listen(appVisibleProvider, (_, _) => _syncRuntimeTicker());
     ref.listen(
       appSettingProvider.select((state) => state.showTrayTitle),
@@ -627,6 +636,7 @@ class SetupAction extends _$SetupAction {
   }
 
   void _forgetTunAuthorization() {
+    _tunRevision++;
     ref.read(authorizedTunEnableProvider.notifier).value =
         TunAuthorizationState.none;
   }
@@ -856,20 +866,50 @@ class SetupAction extends _$SetupAction {
   @visibleForTesting
   Future<bool> requestAdmin(bool enableTun) async {
     if (!enableTun || ref.read(safeModeProvider)) {
+      _tunRevision++;
       return true;
     }
-    final authorizationState = ref.read(authorizedTunEnableProvider);
-    if (authorizationState != TunAuthorizationState.none) {
+    final revision = _tunRevision;
+    // Only the owner of the request hands off to a restart. Callers arriving
+    // during the OS prompt must not apply a provisional unauthorized state.
+    while (_pendingAuthorization != null) {
+      await _pendingAuthorization;
+      if (!ref.mounted || revision != _tunRevision) return true;
+      if (ref.read(authorizedTunEnableProvider) != TunAuthorizationState.none) {
+        return true;
+      }
+    }
+    if (ref.read(authorizedTunEnableProvider) != TunAuthorizationState.none) {
       return true;
     }
+    final pending = _pendingAuthorization = _requestTunGrant(revision);
+    try {
+      return await pending;
+    } finally {
+      _pendingAuthorization = null;
+    }
+  }
 
+  Future<bool> _requestTunGrant(int revision) async {
     final authorizationNotifier = ref.read(
       authorizedTunEnableProvider.notifier,
     );
     authorizationNotifier.value = TunAuthorizationState.unauthorized;
-
-    final code = await authorizeCore();
-
+    final AuthorizeCode code;
+    try {
+      code = await authorizeCore();
+    } catch (_) {
+      if (ref.mounted) _forgetTunAuthorization();
+      rethrow;
+    }
+    if (!ref.mounted) return true;
+    if (revision != _tunRevision || ref.read(safeModeProvider)) {
+      if (ref.read(authorizedTunEnableProvider) ==
+          TunAuthorizationState.unauthorized) {
+        authorizationNotifier.value = TunAuthorizationState.none;
+      }
+      return true;
+    }
     switch (code) {
       case AuthorizeCode.success:
         authorizationNotifier.value = TunAuthorizationState.authorized;
@@ -878,7 +918,7 @@ class SetupAction extends _$SetupAction {
         authorizationNotifier.value = TunAuthorizationState.authorized;
         return true;
       case AuthorizeCode.error:
-        authorizationNotifier.value = TunAuthorizationState.none;
+        _forgetTunAuthorization();
         ref
             .read(patchClashConfigProvider.notifier)
             .update((state) => state.copyWith.tun(enable: false));

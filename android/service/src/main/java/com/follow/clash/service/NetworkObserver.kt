@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
+import android.system.OsConstants
 import androidx.core.content.getSystemService
 import com.follow.clash.common.GlobalState
 import com.follow.clash.core.Core
@@ -18,6 +19,15 @@ import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArraySet
+
+data class PhysicalNetwork(val network: Network, val addresses: Set<String>)
+
+fun dialableAddresses(link: LinkProperties): Set<String> = dialableAddresses(
+    link.linkAddresses.map {
+        AssignedAddress(it.address, it.prefixLength, it.flags and OsConstants.IFA_F_TEMPORARY != 0)
+    },
+)
 
 private data class NetworkInfo(
     @Volatile var losingUntilMillis: Long = 0,
@@ -39,19 +49,31 @@ object NetworkObserver {
     private var currentDnsList = listOf<String>()
     private val handover = NetworkHandoverTracker<Network>()
     private var started = false
+    private val listeners = CopyOnWriteArraySet<() -> Unit>()
+
+    @Volatile
+    var physical: PhysicalNetwork? = null
+        private set
+
+    fun addListener(listener: () -> Unit) = listeners.add(listener)
+
+    fun removeListener(listener: () -> Unit) = listeners.remove(listener)
 
     private val request = NetworkRequest.Builder().apply {
         addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
         addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            addCapability(NetworkCapabilities.NET_CAPABILITY_FOREGROUND)
-        }
         addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
     }.build()
 
+    @Volatile private var singleNetwork = true
+
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            networkInfos.putIfAbsent(network, NetworkInfo())
+            // Best-match callbacks may switch without losing the previous network.
+            if (singleNetwork) networkInfos.keys.filter { it != network }.forEach { networkInfos.remove(it) }
+            networkInfos.putIfAbsent(network, NetworkInfo()).also {
+                it?.losingUntilMillis = 0
+            }
             scheduleUpdateDns()
         }
 
@@ -97,7 +119,23 @@ object NetworkObserver {
     @Synchronized
     fun start() {
         if (started) return
-        runCatching { requireNotNull(connectivity).registerNetworkCallback(request, callback) }
+        val manager = connectivity ?: return
+        singleNetwork = true
+        runCatching {
+            when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+                    manager.registerBestMatchingNetworkCallback(request, callback, handler)
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ->
+                    manager.requestNetwork(request, callback, handler)
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ->
+                    manager.registerDefaultNetworkCallback(callback, handler)
+                else -> manager.registerDefaultNetworkCallback(callback)
+            }
+        }.recoverCatching {
+            // Keep the existing ranked selection on devices that reject a single-network request.
+            singleNetwork = false
+            manager.registerNetworkCallback(request, callback)
+        }
             .onSuccess { started = true }
             .onFailure { error -> GlobalState.log("Unable to observe networks: $error") }
     }
@@ -159,6 +197,12 @@ object NetworkObserver {
             return
         }
 
+        val addresses = link?.let { dialableAddresses(it) }.orEmpty()
+        val snapshot = preferred?.let { PhysicalNetwork(it.first.key, addresses) }
+        if (physical != snapshot) {
+            physical = snapshot
+            listeners.forEach { it() }
+        }
         val servers = link?.dnsServers.orEmpty().map { it.asSocketAddressText(DNS_PORT) }.distinct()
         publishDns(servers)
         // updateDNS is synchronous, so the new servers are installed before
@@ -166,7 +210,7 @@ object NetworkObserver {
         val path = link?.let {
             NetworkPath(
                 interfaceName = it.interfaceName,
-                addresses = it.linkAddresses.map { address -> address.toString() }.sorted(),
+                addresses = addresses.sorted(),
                 routes = it.routes.map { route -> route.toString() }.sorted(),
                 dns = servers,
                 privateDnsActive = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && it.isPrivateDnsActive,

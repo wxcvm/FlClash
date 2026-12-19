@@ -440,7 +440,7 @@ void main() {
     );
     final list = tester.getRect(find.byType(ScrollToEndBox));
     final segment = tester.getRect(
-      find.byType(ConnectedButtonBar<RequestsSegment>),
+      find.byType(SegmentedControl<RequestsSegment>),
     );
     expect(
       tester.getRect(find.byTooltip('Search')).left,
@@ -1210,7 +1210,7 @@ void main() {
       closeTo(_listSize.height * (1 - snapSheetDetents.first), 1),
     );
     expect(
-      tester.getBottomLeft(find.byType(SizedSegmentedControl<int>)).dy,
+      tester.getBottomLeft(find.byType(SegmentedControl<int>)).dy,
       lessThan(_listSize.height),
     );
 

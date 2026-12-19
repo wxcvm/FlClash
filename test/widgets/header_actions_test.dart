@@ -63,7 +63,12 @@ void main() {
   ) async {
     await _pumpHeader(
       tester,
-      const ListHeader(title: 'Exclude SSIDs', actions: _data),
+      Builder(
+        builder: (context) => Padding(
+          padding: context.listInsets.page(),
+          child: const ListHeader(title: 'Exclude SSIDs', actions: _data),
+        ),
+      ),
     );
     final list = tester.getRect(find.byTooltip('Select all'));
     await _pumpHeader(

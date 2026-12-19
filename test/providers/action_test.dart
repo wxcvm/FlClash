@@ -993,11 +993,13 @@ void main() {
         TunAuthorizationState.unauthorized,
       );
 
-      expect(await setupAction.requestAdmin(true), isTrue);
+      final second = setupAction.requestAdmin(true);
       expect(setupAction.authorizationRequestCount, 1);
 
       pending.complete(AuthorizeCode.success);
       expect(await first, isFalse);
+      expect(await second, isTrue);
+      expect(setupAction.authorizationRequestCount, 1);
     });
 
     test('a failed authorization leaves tun and system DNS off', () async {

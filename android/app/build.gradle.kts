@@ -62,6 +62,7 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            keepDebugSymbols += "**/libconcord*.so"
         }
     }
 
@@ -91,6 +92,7 @@ android {
     }
 
     sourceSets {
+        getByName("main").jniLibs.srcDir("../../libclash/concord/android")
         // Unit tests live under android/tests/ instead of each module's src/test.
         getByName("test").java.setSrcDirs(listOf("../tests/app"))
         getByName("test").kotlin.setSrcDirs(listOf("../tests/app"))

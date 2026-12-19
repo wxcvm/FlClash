@@ -109,6 +109,13 @@ endforeach(bundled_library)
 
 # Produced by the setup build hook during flutter_assemble.
 set(CORE_ARTIFACTS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../libclash/linux")
+set(CONCORD_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../libclash/concord/linux")
+if(EXISTS "${CONCORD_DIR}/manifest.json")
+  install(DIRECTORY "${CONCORD_DIR}/"
+    DESTINATION "${CMAKE_INSTALL_PREFIX}/concord"
+    USE_SOURCE_PERMISSIONS COMPONENT Runtime)
+endif()
+
 install(PROGRAMS
   "${CORE_ARTIFACTS_DIR}/FlClashCore"
   "${CORE_ARTIFACTS_DIR}/FlClashHelperService"

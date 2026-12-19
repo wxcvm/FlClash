@@ -105,6 +105,13 @@ set(CORE_ARTIFACTS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../libclash/windows")
 # A running Debug Helper holds its exe open and the copy below fails behind an
 # opaque MSB3073; only a Debug install with a changed Helper stops it, matched
 # by path so a Helper registered from an installed release is left alone.
+set(CONCORD_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../libclash/concord/windows")
+if(EXISTS "${CONCORD_DIR}/manifest.json")
+  install(DIRECTORY "${CONCORD_DIR}/"
+    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}/concord"
+    USE_SOURCE_PERMISSIONS COMPONENT Runtime)
+endif()
+
 install(CODE "
   set(helper_src \"${CORE_ARTIFACTS_DIR}/FlClashHelperService.exe\")
   set(helper_dst \"${INSTALL_BUNDLE_LIB_DIR}/FlClashHelperService.exe\")

@@ -388,18 +388,25 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        const HostApp(
-          home: NextFrame(
-            placeholder: Text('placeholder'),
-            child: Text('content'),
-          ),
-        ),
+        const HostApp(home: NextFrame(child: Text('content'))),
       );
-      expect(find.text('placeholder'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(NextFrame),
+          matching: find.byType(SizedBox),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('content'), findsNothing);
 
       await tester.pump();
-      expect(find.text('placeholder'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(NextFrame),
+          matching: find.byType(SizedBox),
+        ),
+        findsNothing,
+      );
       expect(find.text('content'), findsOneWidget);
     });
   });

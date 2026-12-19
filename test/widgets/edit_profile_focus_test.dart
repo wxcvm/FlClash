@@ -165,7 +165,7 @@ void main() {
         find.descendant(of: row, matching: find.text(0.traffic.show)),
         findsOneWidget,
       );
-      expect(find.byType(MetaChip), findsNothing);
+      expect(find.byType(Chip), findsNothing);
     },
   );
 

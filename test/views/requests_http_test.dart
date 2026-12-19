@@ -355,7 +355,7 @@ void main() {
 
       final tabs = find.descendant(
         of: find.byType(DetailSheet),
-        matching: find.byType(SizedSegmentedControl<int>),
+        matching: find.byType(SegmentedControl<int>),
       );
       expect(tabs, findsOneWidget);
       expect(

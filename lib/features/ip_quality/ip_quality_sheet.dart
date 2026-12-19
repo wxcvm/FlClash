@@ -186,7 +186,7 @@ class _IpQualityDetail extends ConsumerWidget {
                 spacing: 6,
                 runSpacing: 4,
                 alignment: WrapAlignment.end,
-                children: [for (final flag in flags) MetaChip(label: flag)],
+                children: [for (final flag in flags) Chip(label: flag)],
               ),
       ),
     ];

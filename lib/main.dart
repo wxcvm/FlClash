@@ -15,6 +15,7 @@ import 'common/common.dart';
 import 'common/preferences_store.dart';
 import 'common/window.dart';
 import 'common/windows_update.dart';
+import 'manager/held_escape_guard.dart';
 
 void main(List<String> args) {
   runZonedGuarded(
@@ -44,13 +45,15 @@ void main(List<String> args) {
         HttpOverrides.global = FlClashHttpOverrides(container);
         request.attach(container.read);
         runApp(
-          UncontrolledProviderScope(
-            container: container,
-            child: const Application(),
+          HeldEscapeGuard(
+            child: UncontrolledProviderScope(
+              container: container,
+              child: const Application(),
+            ),
           ),
         );
       } catch (e, s) {
-        runApp(initFailureApp(e, s));
+        runApp(HeldEscapeGuard(child: initFailureApp(e, s)));
         unawaited(window?.showInitFailure(onExit: _exitAfterInitFailure));
       }
     },
