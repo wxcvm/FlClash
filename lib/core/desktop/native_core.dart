@@ -363,6 +363,11 @@ final class NativeCoreRuntime {
       _concord = null;
       if (session != null) {
         try {
+          await session.usage.close().timeout(const Duration(seconds: 2));
+        } catch (_) {
+          _emitLog('Concord usage flush did not acknowledge');
+        }
+        try {
           await session.api.stopEngine().timeout(timeout);
         } catch (_) {
           _emitLog('Concord shutdown did not acknowledge');

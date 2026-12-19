@@ -3,6 +3,9 @@ import 'dart:ffi';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:drift/native.dart';
+import 'package:fl_clash/database/usage.dart';
+import 'package:fl_clash/core/desktop/concord_usage.dart';
 import 'package:fl_clash/core/clash_native_file.dart';
 import 'package:fl_clash/core/desktop/native_core.dart';
 import 'package:fl_clash/core/desktop/native_installer.dart';
@@ -178,6 +181,13 @@ dns: {enable: true, listen: '0.0.0.0:53'}
             greaterThanOrEqualTo(0),
           );
           final session = runtime.concord!;
+          final db = UsageDatabase(NativeDatabase.memory());
+          final usage = ConcordUsage(api, db);
+          addTearDown(db.close);
+          addTearDown(() async {
+            if (!usage.closed) await usage.close();
+          });
+          await usage.start();
           expect(await session.connections(), isEmpty);
           await api.selectProxy('Choice', 'REJECT');
           expect(
@@ -203,6 +213,8 @@ dns: {enable: true, listen: '0.0.0.0:53'}
                     .timeout(const Duration(seconds: 4)),
                 'concord-loopback-ok',
               );
+              await usage.close();
+              expect(await db.recorded(), isTrue);
               return;
             } on SocketException {
               await Future<void>.delayed(const Duration(milliseconds: 100));

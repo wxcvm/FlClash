@@ -6,6 +6,8 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import 'package:fl_clash/database/usage.dart';
+import 'concord_usage.dart';
 import '../api/core_api.dart';
 import '../api/core_client.dart';
 import '../api/frame_channel.dart';
@@ -19,6 +21,7 @@ final class ConcordSession {
   final _LocalChannel _channel;
   final CoreClient _client;
   final RpcCoreApi api;
+  late final usage = ConcordUsage(api, usageDatabase);
 
   ConcordSession._(this._channel, this._client) : api = RpcCoreApi(_client);
 
@@ -100,6 +103,13 @@ final class ConcordSession {
   }
 
   Future<void> close() async {
+    if (!usage.closed) {
+      try {
+        await usage.close().timeout(const Duration(seconds: 2));
+      } catch (_) {
+        // A disconnected child cannot acknowledge its last batch.
+      }
+    }
     await _client.close();
     await _channel.close();
   }

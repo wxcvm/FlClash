@@ -3,6 +3,8 @@ import 'package:fl_clash/core/api/dto.dart';
 import 'package:fl_clash/core/api/model_api.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
+import 'package:fl_clash/core/desktop/concord_usage.dart';
+import 'concord_usage_view.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 Uri? tailnetLoginUri(String value) {
@@ -20,9 +22,11 @@ Uri? tailnetLoginUri(String value) {
 class ConcordDashboard extends StatefulWidget {
   final CoreApi api;
   final bool tailscale;
+  final ConcordUsage? usage;
   const ConcordDashboard({
     super.key,
     required this.api,
+    this.usage,
     required this.tailscale,
   });
 
@@ -202,6 +206,12 @@ class _ConcordDashboardState extends State<ConcordDashboard> {
             );
           },
         ),
+        if (widget.usage case final recorder?)
+          ListItem.open(
+            title: const Text('流量历史'),
+            subtitle: const Text('按应用、域名、主机与节点统计 · 默认关闭'),
+            builder: (_) => ConcordUsageView(recorder: recorder),
+          ),
         FutureBuilder<CoreStats>(
           future: _stats,
           builder: (_, snapshot) {

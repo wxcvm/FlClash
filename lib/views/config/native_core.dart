@@ -425,6 +425,7 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
                   subtitle: const Text('实时流量、资源、证书与组网状态'),
                   builder: (_) => ConcordDashboard(
                     api: session.api,
+                    usage: session.usage,
                     tailscale:
                         nativeCoreRuntime.activeSpec?.tailnetHome != null,
                   ),
