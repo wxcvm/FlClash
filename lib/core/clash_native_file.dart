@@ -156,8 +156,9 @@ NativeNodePlan planNativeNodes(String yaml, {required bool ipv6}) {
 Future<File> createConcordCandidate(
   String yaml,
   Directory directory,
-  int port,
-) async {
+  int port, {
+  Map<String, String>? androidSelection,
+}) async {
   final contents = await Isolate.run(() {
     final source = loadYaml(yaml);
     if (source is! YamlMap || port < 1 || port > 65535) {
@@ -189,6 +190,7 @@ Future<File> createConcordCandidate(
       ])
         if (source.containsKey(key)) key: source[key],
       if (dns is Map) 'dns': {...dns}..remove('listen'),
+      if (androidSelection != null) 'flclash-selection': androidSelection,
       'mixed-port': port,
       'allow-lan': false,
       'bind-address': '127.0.0.1',

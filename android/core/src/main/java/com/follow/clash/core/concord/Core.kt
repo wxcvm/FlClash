@@ -35,6 +35,38 @@ object Core {
 
     fun load() = NativeCore.load()
 
+    fun prepareVpn(home: String, path: String, sdk: Int, selection: JsonElement) {
+        load()
+        client.call("core.init", mapOf("home" to home, "sdkInt" to sdk))
+        val profile = mapOf("path" to path)
+        val validation = requireNotNull(client.call("config.validate", mapOf("profile" to profile)))
+        check(validation.asJsonObject.getAsJsonArray("issues").size() == 0) { "Concord rejected this profile" }
+        val inspected = requireNotNull(client.call("profile.inspect", mapOf("profile" to profile)))
+        val overlay = inspected.asJsonObject.getAsJsonObject("config")
+        overlay.addProperty("mixed-port", 0)
+        overlay.addProperty("allow-lan", false)
+        overlay.remove("external-controller")
+        overlay.remove("listeners")
+        client.call(
+            "config.apply",
+            mapOf(
+                "profile" to profile,
+                "overlay" to overlay,
+                "selection" to selection,
+                "options" to mapOf("testUrl" to "https://www.gstatic.com/generate_204"),
+            ),
+        )
+    }
+
+    fun vpnGroups(): JsonElement {
+        val snapshot = requireNotNull(client.snapshot("proxy.watch", emptyMap(), 10000))
+        return snapshot.getAsJsonObject("snapshot").getAsJsonArray("groups")
+    }
+
+    fun selectVpnProxy(group: String, tag: String) {
+        client.call("proxy.select", mapOf("group" to group, "proxy" to tag), 10000)
+    }
+
     fun forceGC() {
         if (!releasing.compareAndSet(false, true)) return
         client.callAsync("core.releaseMemory").whenComplete { _, _ -> releasing.set(false) }

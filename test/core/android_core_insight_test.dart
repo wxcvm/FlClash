@@ -15,6 +15,24 @@ void main() {
     nativeOwner: nativeOwner,
   );
 
+  test('Concord owns Android VPN independently of sing-box availability', () {
+    final current = AndroidNativeStatus.fromMap({
+      'engine': 'concord',
+      'state': 'STARTED',
+      'concordAvailable': true,
+    });
+    expect(current.concordAvailable, isTrue);
+    expect(current.ownsRuntime, isTrue);
+    final actions = AndroidCoreActions(current, refreshFailed: false);
+    expect(actions.nativeRunning, isTrue);
+    expect(actions.canStopNative, isTrue);
+    expect(actions.canControlMihomo, isFalse);
+    expect(
+      AndroidCoreInsight.fromStatus(current, hasProfile: true).engine,
+      'Concord',
+    );
+  });
+
   test('availability is not mistaken for an active sing-box runtime', () {
     final insight = AndroidCoreInsight.fromStatus(
       status(engine: 'mihomo', state: 'STARTED'),

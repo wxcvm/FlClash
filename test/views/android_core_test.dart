@@ -85,6 +85,18 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('Concord re-entry exposes the correct owner without restarting', (
+    tester,
+  ) async {
+    status['engine'] = 'concord';
+    status['concordAvailable'] = true;
+    await open(tester);
+    expect(find.text('停止 Concord'), findsOneWidget);
+    expect(find.text('切回 Mihomo'), findsOneWidget);
+    expect(find.text('读取 Concord 流量和策略组'), findsOneWidget);
+    expect(find.text('停止 sing-box'), findsNothing);
+    expect(reads, ['nativeCoreStatus']);
+  });
   testWidgets('older Android keeps useful Mihomo controls', (tester) async {
     status['available'] = false;
     status['sdk'] = 28;

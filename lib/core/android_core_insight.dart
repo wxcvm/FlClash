@@ -56,7 +56,15 @@ class AndroidCoreInsight {
         suggestion: '等待状态稳定，不要把这一过程当成节点不可用。',
       );
     }
-    if (native.ownsRuntime && native.engine != 'sing-box') {
+    if (native.state == 'STARTED' && native.engine == 'concord') {
+      return const AndroidCoreInsight(
+        engine: 'Concord',
+        status: '已启动',
+        explanation: '当前 Android VPN 由 Concord 运行；Mihomo 不是活动内核。',
+        suggestion: '运行状态与节点连通性分别验证。',
+      );
+    }
+    if (native.ownsRuntime && !native.nativeEngine) {
       return const AndroidCoreInsight(
         engine: '切换待完成',
         status: '状态未稳定',
@@ -122,7 +130,7 @@ class AndroidCoreActions {
           (native!.state == 'STOPPED' && native!.engine == 'idle'));
 
   bool get nativeRunning =>
-      settled && native!.state == 'STARTED' && native!.engine == 'sing-box';
+      settled && native!.state == 'STARTED' && native!.nativeEngine;
 
   bool get canStopNative => settled && native!.ownsRuntime;
 }
