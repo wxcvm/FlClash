@@ -14,6 +14,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
+  test('bundled Concord lookup matches platform staging', () {
+    for (final abi in [Abi.macosArm64, Abi.macosX64]) {
+      expect(bundledConcordPath('MacOS', abi), p.join('MacOS', 'ConcordCore'));
+    }
+    expect(
+      bundledConcordPath('bin', Abi.windowsX64),
+      p.join('bin', 'concord', 'concord.exe'),
+    );
+    expect(
+      bundledConcordPath('bin', Abi.linuxX64),
+      p.join('bin', 'concord', 'concord'),
+    );
+  });
+
   const kind = NativeCoreKind.concord;
   late Directory home;
   setUp(() async {

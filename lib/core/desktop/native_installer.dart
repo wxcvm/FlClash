@@ -186,6 +186,15 @@ final class NativeCoreInstallation {
   });
 }
 
+String bundledConcordPath(String directory, Abi abi) =>
+    abi == Abi.macosArm64 || abi == Abi.macosX64
+    ? p.join(directory, 'ConcordCore')
+    : p.join(
+        directory,
+        'concord',
+        _nativeExecutableName(NativeCoreKind.concord, abi),
+      );
+
 /// Installs release-versioned desktop binaries in application support data.
 /// Never replaces FlClash's bundled Mihomo executable or an active native core.
 final class NativeCoreInstaller {
@@ -212,13 +221,7 @@ final class NativeCoreInstaller {
 
   Future<String?> installedExecutable(NativeCoreKind kind) async {
     if (kind == NativeCoreKind.concord && supportRoot == null) {
-      final bundled = File(
-        p.join(
-          appPath.executableDirPath,
-          'concord',
-          _nativeExecutableName(kind, abi),
-        ),
-      );
+      final bundled = File(bundledConcordPath(appPath.executableDirPath, abi));
       if (await bundled.exists()) return bundled.path;
     }
     final directory = p.join(await _root, kind.name);

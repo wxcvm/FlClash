@@ -369,7 +369,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "core=\"$SRCROOT/../libclash/macos/FlClashCore\"\nif [ ! -f \"$core\" ]; then\n  echo \"error: $core is missing; the setup build hook produced no Core\"\n  exit 1\nfi\nslices=\"$(lipo -archs \"$core\")\"\nfor arch in $ARCHS; do\n  case \" $slices \" in\n    *\" $arch \"*) ;;\n    *) echo \"error: $core has no $arch slice (has: $slices)\"; exit 1 ;;\n  esac\ndone\nif ! cmp -s \"$core\" \"$BUILT_PRODUCTS_DIR/FlClashCore\"; then\n  cp -f \"$core\" \"$BUILT_PRODUCTS_DIR/FlClashCore\"\nfi\ndist=\"$SRCROOT/../libclash/concord/macos\"\nif [ -f \"$dist/manifest.json\" ]; then\n  output=\"$TARGET_BUILD_DIR/$EXECUTABLE_FOLDER_PATH/concord\"\n  mkdir -p \"$output\" || exit 1\n  ditto \"$dist\" \"$output\" || exit 1\n  codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY:--}\" \"$output/concord\" || exit 1\n  for lib in \"$output\"/*.dylib; do\n    cmp \"$lib\" \"$dist/$(basename \"$lib\")\" || exit 1\n    codesign --verify \"$lib\" || exit 1\n  done\nfi\n";
+			shellScript = "core=\"$SRCROOT/../libclash/macos/FlClashCore\"\nif [ ! -f \"$core\" ]; then\n  echo \"error: $core is missing; the setup build hook produced no Core\"\n  exit 1\nfi\nslices=\"$(lipo -archs \"$core\")\"\nfor arch in $ARCHS; do\n  case \" $slices \" in\n    *\" $arch \"*) ;;\n    *) echo \"error: $core has no $arch slice (has: $slices)\"; exit 1 ;;\n  esac\ndone\nif ! cmp -s \"$core\" \"$BUILT_PRODUCTS_DIR/FlClashCore\"; then\n  cp -f \"$core\" \"$BUILT_PRODUCTS_DIR/FlClashCore\"\nfi\n/bin/sh \"$SRCROOT/stage-concord.sh\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

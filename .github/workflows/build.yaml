@@ -699,6 +699,25 @@ jobs:
         # `dart run` first runs every build hook for this runner, Linux GTK and the Go core included; the packager builds them for the target itself.
         run: dart tool/package.dart ${{ matrix.platform }} ${{ github.event_name == 'workflow_dispatch' && '--env dev' || env.IS_STABLE == 'true' && '--env stable' || '' }} -v
 
+      - name: Verify signed macOS bundle and pinned Concord sidecars
+        if: github.repository == 'wxcvm/FlClash' && matrix.platform == 'macos'
+        shell: bash
+        run: |
+          set -euo pipefail
+          apps=(build/macos/Build/Products/Release/*.app)
+          test "${#apps[@]}" -eq 1
+          app="${apps[0]}"
+          codesign --verify --deep --strict "$app"
+          bin="$app/Contents/MacOS"
+          for file in manifest.json LICENSE THIRD_PARTY_NOTICES.md; do
+            cmp "libclash/concord/macos/$file" "$app/Contents/Resources/concord/$file"
+          done
+          for file in libconcord_tsnet.dylib libconcord_easytier.dylib; do
+            cmp "libclash/concord/macos/$file" "$bin/$file"
+          done
+          printf "proxies: []\nrules: ['MATCH,DIRECT']\n" > "$RUNNER_TEMP/check.yaml"
+          "$bin/ConcordCore" -t -c "$RUNNER_TEMP/check.yaml"
+
       - name: Check candidate Android identity and native libraries
         if: github.event_name == 'workflow_dispatch' && matrix.platform == 'android'
         shell: bash
