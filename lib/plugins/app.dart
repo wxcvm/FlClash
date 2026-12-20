@@ -206,6 +206,14 @@ class App extends AppIconSource {
     await methodChannel.invokeMethod<bool>('clearDownloads');
   }
 
+  Future<bool> canRequestPackageInstalls() async =>
+      await methodChannel.invokeMethod<bool>('canRequestPackageInstalls') ??
+      false;
+
+  Future<bool> openInstallPermissionSettings() async =>
+      await methodChannel.invokeMethod<bool>('openInstallPermissionSettings') ??
+      false;
+
   /// Hand off the verified APK without creating a system install session.
   Future<bool> openPackageInstaller(String path) async =>
       await methodChannel.invokeMethod<bool>('openPackageInstaller', {

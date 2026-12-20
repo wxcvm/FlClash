@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:fl_clash/common/constant.dart';
@@ -11,6 +12,8 @@ import 'package:path/path.dart' as p;
 import 'package:rust_api/rust_api.dart' as rust_api;
 
 import 'core_manifest.dart';
+
+const helperSha256Header = 'x-flclash-helper-sha256';
 
 enum HelperReadiness { ready, notReady, manifestMissing }
 
@@ -52,6 +55,7 @@ final class HelperClient {
   final Dio _dio;
   final String Function() _expectedHelperPath;
   final Future<String> Function() _readCoreSha256;
+  final Future<String> Function(String) _readHelperSha256;
   final String Function() _baseUrl;
   String? _coreSha256Cache;
 
@@ -59,8 +63,10 @@ final class HelperClient {
     Dio? dio,
     String Function()? expectedHelperPath,
     Future<String> Function()? readCoreSha256,
+    Future<String> Function(String)? readHelperSha256,
     String? baseUrl,
   }) : _dio = dio ?? _createDio(),
+       _readHelperSha256 = readHelperSha256 ?? _hashHelper,
        _baseUrl = baseUrl == null ? _defaultBaseUrl : (() => baseUrl),
        _expectedHelperPath = expectedHelperPath ?? _defaultHelperPath,
        _readCoreSha256 = readCoreSha256 ?? _readBundledCoreSha256;
@@ -129,6 +135,9 @@ final class HelperClient {
         helperPort;
   }
 
+  static Future<String> _hashHelper(String path) async =>
+      (await sha256.bind(File(path).openRead()).single).toString();
+
   static Future<String> _readBundledCoreSha256() async {
     return (await CoreManifest.readCoreSha256()) ?? '';
   }
@@ -174,7 +183,7 @@ final class HelperClient {
         options: _options(ResponseType.plain, acceptAnyStatus: true),
       );
       return response.statusCode == HttpStatus.ok
-          ? _readyFromOk(response, logFailure)
+          ? await _readyFromOk(response, logFailure, cancelToken)
           : _notReadyFromPing(response, logFailure);
     } catch (error) {
       _logPingFailure('helper ping failed: $error', logFailure);
@@ -184,7 +193,11 @@ final class HelperClient {
     }
   }
 
-  HelperReadiness _readyFromOk(Response<Object?> response, bool logFailure) {
+  Future<HelperReadiness> _readyFromOk(
+    Response<Object?> response,
+    bool logFailure,
+    CancelToken cancelToken,
+  ) async {
     final protocolVersion = response.headers.value(helperProtocolVersionHeader);
     final helperPath = response.data;
     if (helperPath is! String) {
@@ -195,12 +208,24 @@ final class HelperClient {
       _logPingFailure('helper protocol mismatch: $protocolVersion', logFailure);
       return HelperReadiness.notReady;
     }
-    final matches = _pathContext.equals(
-      helperPath.trim(),
-      _expectedHelperPath(),
-    );
+    final packaged = _expectedHelperPath();
+    final matches = _pathContext.equals(helperPath.trim(), packaged);
     if (!matches) {
       _logPingFailure('helper executable path mismatch', logFailure);
+      return HelperReadiness.notReady;
+    }
+    // Do not follow the path supplied by a ping response. The digest only
+    // detects stale services; it does not replace transport authentication.
+    final running = response.headers[helperSha256Header]?.singleOrNull;
+    if (running == null ||
+        !RegExp(r'^[0-9a-f]{64}$').hasMatch(running) ||
+        await Future.any<String>([
+              _readHelperSha256(packaged),
+              cancelToken.whenCancel.then((_) => ''),
+            ]) !=
+            running ||
+        cancelToken.isCancelled) {
+      _logPingFailure('running Helper differs from this package', logFailure);
       return HelperReadiness.notReady;
     }
     return HelperReadiness.ready;

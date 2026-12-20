@@ -78,7 +78,9 @@ class AndroidCoreStatusCard extends ConsumerWidget {
                         !status!.ownsRuntime &&
                         hasProfile &&
                         status.state == 'STARTED'
-                    ? '双内核可用 · 检查订阅兼容性或切换到 sing-box'
+                    ? status.concordAvailable
+                          ? '三内核可用 · 检查订阅或切换到 Concord、sing-box'
+                          : '双内核可用 · 检查订阅兼容性或切换到 sing-box'
                     : insight.suggestion,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,

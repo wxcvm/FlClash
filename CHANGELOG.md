@@ -1,5 +1,79 @@
 # Changelog
 
+## v0.9.12 (2026-12-20)
+
+**Features**
+
+- **concord** Feed desktop requests and DNS views from the active RPC session (7de79c5)
+- **core** Prefer Concord on fresh manual starts and preserve existing installations (436ea1a)
+- **concord** Persist opt-in session usage with replay-safe acknowledgements and calendar rankings (57df388)
+- **concord** Add desktop traffic dashboard and opt-in per-profile Tailscale (76c1a1d)
+- **android** Select Concord for Android VPN and inspect its current groups and traffic (a1a3090)
+- **android** Add Android native session controls and verify Concord library packaging (50d7868)
+- **concord** Build Concord, Tailscale and EasyTier libraries alongside the existing engines (bba745c)
+- **concord** Control Concord through authenticated desktop sessions with verified group switching (dd493ee)
+- **core** Integrate Concord control protocols and align network authorization behavior (999696c)
+- **theme** Migrate untouched palettes to the upstream icon accent (693bbbb)
+- **desktop** Run Concord as a verified standalone subscription core (f4c4a92)
+- **ui** Migrate to Prism 56c7cded and guard held Escape at startup (9f9c0bd)
+- **icon** Integrate upstream launcher assets and dark macOS icon layers (31afabc)
+
+**Bug Fixes**
+
+- **android** Restore the active VPN engine's controls on re-entry and test isolated APKs (2f779af)
+- **helper** Detect same-path stale services before reusing an upgraded installation (28790c8)
+- **macos** Separate Concord resources from nested signed code and verify app bundles (285fe32)
+- **tun** Serialize privilege prompts and discard obsolete grants (20fd59b)
+- **android** Observe physical handovers and suppress duplicate network reports (c66cc3f)
+- **windows** Ignore Teredo mapping churn in address notifications (c029da4)
+- **android** Check install permission before both APK handoff paths (cdb1513)
+- **build** Align release Flutter pin with upstream 3.50.3 (ab06a9d)
+- **linux** The app icon shows in the KDE Plasma overview on Wayland (cherry picked from commit b1983d925a54e70ca8b7ccd2cb0be7e646ac4a7d) (ec356a8)
+
+## v0.9.11 (2026-12-14)
+
+**Bug Fixes**
+
+- **editor** Distinguish desktop popups from touch selection on Android (8278f96)
+
+## v0.9.10 (2026-12-14)
+
+**Features**
+
+- **android** Ship dual-core VPN management and guard engine re-entry (496af16)
+
+**Bug Fixes**
+
+- **ci** Use the release creation response instead of relisting a new draft (e98de4d)
+
+## v0.9.9 (2026-12-14)
+
+Internal improvements only.
+
+## v0.9.8 (2026-12-13)
+
+**Features**
+
+- **core** Index provider snapshots, coalesce refreshes and upgrade Prism for v0.9.8 (acd5513)
+
+## v0.9.7 (2026-12-13)
+
+**Bug Fixes**
+
+- **ci** Use verified Windows SDK extraction and restore Rust checks for v0.9.7 (a40f1ab)
+
+## v0.9.6 (2026-12-13)
+
+**Features**
+
+- **core** Unify route-scoped probes and verified handoffs for v0.9.6 (113f596)
+- Connect from one subscription link and simplify core switching (263a382)
+
+**Bug Fixes**
+
+- **windows** Preserve live connections across hotspot lease changes (82dadc9)
+- Make FlClash probes and core handoffs path-safe (afc1b02)
+
 ## v0.9.5 (2026-11-26)
 
 **Features**

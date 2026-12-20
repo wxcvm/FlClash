@@ -112,7 +112,7 @@ class Service {
     if (nativeOwnsRuntime) {
       throw const CoreMethodException(
         code: 'core_unavailable',
-        message: 'Mihomo is unavailable while sing-box owns the runtime',
+        message: 'Mihomo is unavailable while a native VPN owns the runtime',
       );
     }
     final data = await _coreChannel.invokeMethod<Uint8List>(
@@ -328,6 +328,7 @@ class Service {
 
 class AndroidNativeStatus {
   const AndroidNativeStatus({
+    this.concordAvailable = false,
     required this.available,
     required this.engine,
     required this.nativeOwner,
@@ -339,6 +340,7 @@ class AndroidNativeStatus {
 
   factory AndroidNativeStatus.fromMap(Map<Object?, Object?> data) =>
       AndroidNativeStatus(
+        concordAvailable: data['concordAvailable'] == true,
         sdk: (data['sdk'] as num?)?.toInt() ?? 0,
         available: data['available'] == true,
         engine: data['engine'] as String? ?? 'idle',
@@ -356,8 +358,10 @@ class AndroidNativeStatus {
   final bool mihomoSuspended;
   final int sdk;
 
-  bool get ownsRuntime =>
-      engine == 'sing-box' || nativeOwner || mihomoSuspended;
+  final bool concordAvailable;
+  bool get nativeEngine => engine == 'sing-box' || engine == 'concord';
+
+  bool get ownsRuntime => nativeEngine || nativeOwner || mihomoSuspended;
 }
 
 class AndroidNativeStartResult {

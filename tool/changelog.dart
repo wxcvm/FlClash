@@ -61,13 +61,17 @@ int _release(String root, ArgResults command) {
   if (version == null) {
     _fail('release needs --version, for example --version 0.8.96');
   }
-  final result = ChangelogBuilder(Git(workingDirectory: root)).build(
-    pending: PendingVersion(
-      version: version,
-      date: command.option('date') ?? today(),
-    ),
-    recorded: _recorded(root),
-  );
+  final result =
+      ChangelogBuilder(
+        Git(workingDirectory: root),
+        boundary: changelogBoundary(root),
+      ).build(
+        pending: PendingVersion(
+          version: version,
+          date: command.option('date') ?? today(),
+        ),
+        recorded: _recorded(root),
+      );
   _printWarnings(result.warnings);
   _writeData(root, result.changelog);
   _writeMarkdown(root, result.changelog);
@@ -100,6 +104,7 @@ int _build(String root, ArgResults command) {
   }
   final result = ChangelogBuilder(
     git,
+    boundary: changelogBoundary(root),
   ).build(pending: pending, recorded: _recorded(root));
   _printWarnings(result.warnings);
   _writeData(root, result.changelog);
@@ -144,6 +149,7 @@ int _verify(String root) {
     _fail('$changelogDataPath is missing; run tool/changelog.dart release');
   }
   final check = checkChangelog(
+    boundary: changelogBoundary(root),
     git: Git(workingDirectory: root),
     changelog: decodeChangelog(dataFile.readAsStringSync()),
     markdown: resolve(root, changelogMarkdownPath).readAsStringSync(),

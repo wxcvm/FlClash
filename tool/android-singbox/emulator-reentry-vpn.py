@@ -1,10 +1,15 @@
 """Check the published UI on a disposable Android emulator, without a subscription."""
 import json
+import os
 import re
 import subprocess
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+
+PACKAGE = os.environ.get("FLCLASH_TEST_PACKAGE", "com.follow.clash")
+COMPONENT = PACKAGE + "/com.follow.clash.MainActivity"
 
 
 def adb(*args):
@@ -82,14 +87,14 @@ def check():
         root = snapshot("native-home")
     if find(root, "sing-box 正在运行") is None:
         raise RuntimeError("Native runtime not confirmed")
-    pid = shell("pidof", "-s", "com.follow.clash")
+    pid = shell("pidof", "-s", PACKAGE)
     shell("input", "keyevent", "KEYCODE_HOME")
     time.sleep(2)
     shell("am", "start", "-W", "-a", "android.intent.action.MAIN",
           "-c", "android.intent.category.LAUNCHER", "-f", "0x10200000",
-          "-n", "com.follow.clash/.MainActivity")
+          "-n", COMPONENT)
     root = snapshot("running-resume")
-    if shell("pidof", "-s", "com.follow.clash") != pid or find(root, "sing-box 正在运行") is None:
+    if shell("pidof", "-s", PACKAGE) != pid or find(root, "sing-box 正在运行") is None:
         raise RuntimeError("VPN ownership lost on resume")
     tap(root, "停止 sing-box")
     time.sleep(3)

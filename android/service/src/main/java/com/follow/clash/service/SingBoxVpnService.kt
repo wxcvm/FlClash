@@ -28,6 +28,7 @@ import androidx.annotation.RequiresApi
 class SingBoxVpnService : VpnService() {
     private val lifecycle = Any()
     @Volatile private var session: IsolatedSingBoxRuntime.Session? = null
+    @Volatile private var concord: ConcordVpnSession? = null
     @Volatile private var running = false
     @Volatile private var destroyed = false
     @Volatile private var retiring = false
@@ -46,10 +47,10 @@ class SingBoxVpnService : VpnService() {
                 if (code == SingBoxVpnControl.SNAPSHOT || code == SingBoxVpnControl.QUALITY_STATUS ||
                     code == SingBoxVpnControl.STATUS_SNAPSHOT) {
                     val snapshot = synchronized(lifecycle) {
-                        check(running && !destroyed) { "sing-box VPN is not running" }
+                        check(running && !destroyed) { "Native VPN is not running" }
                         when (code) {
-                            SingBoxVpnControl.SNAPSHOT -> requireNotNull(session).snapshot()
-                            SingBoxVpnControl.STATUS_SNAPSHOT -> requireNotNull(session).statusSnapshot()
+                            SingBoxVpnControl.SNAPSHOT -> concord?.snapshot(true) ?: requireNotNull(session).snapshot()
+                            SingBoxVpnControl.STATUS_SNAPSHOT -> concord?.snapshot(false) ?: requireNotNull(session).statusSnapshot()
                             else -> requireNotNull(session).qualitySnapshot()
                         }
                     }
@@ -71,14 +72,23 @@ class SingBoxVpnService : VpnService() {
                                 ownerDeath = recipient
                             }
                             lease.claim(token)
+                            val useConcord = data.readInt() == 1
                             lease.prepare(token, { readConfig(data) }) { config ->
-                                IsolatedSingBoxRuntime.validate(this@SingBoxVpnService, config)
+                                if (useConcord) {
+                                    check(SingBoxVpnControl.concordAvailable(this@SingBoxVpnService))
+                                    val candidate = ConcordVpnSession(this@SingBoxVpnService)
+                                    concord = candidate
+                                    candidate.prepare(config)
+                                } else {
+                                    check(concord == null)
+                                    IsolatedSingBoxRuntime.validate(this@SingBoxVpnService, config)
+                                }
                             }
                             0
                         }
                         SingBoxVpnControl.START -> {
                             val config = lease.consume(requireNotNull(data.readStrongBinder()))
-                            startLocked(config)
+                            startLocked(config, data.readString())
                             0
                         }
                         SingBoxVpnControl.STOP -> {
@@ -88,22 +98,25 @@ class SingBoxVpnService : VpnService() {
                             0
                         }
                         SingBoxVpnControl.RESET -> {
-                            check(running) { "sing-box VPN is not running" }
-                            session?.resetNetwork()
+                            check(running) { "Native VPN is not running" }
+                            concord?.resetNetwork() ?: session?.resetNetwork()
                             0
                         }
                         SingBoxVpnControl.SELECT -> {
-                            check(running) { "sing-box VPN is not running" }
-                            requireNotNull(session).selectOutbound(requireNotNull(data.readString()), requireNotNull(data.readString()), data.readLong())
+                            check(running) { "Native VPN is not running" }
+                            val group = requireNotNull(data.readString())
+                            val tag = requireNotNull(data.readString())
+                            val generation = data.readLong()
+                            concord?.select(group, tag, generation) ?: requireNotNull(session).selectOutbound(group, tag, generation)
                             0
                         }
                         SingBoxVpnControl.URL_TEST -> {
-                            check(running) { "sing-box VPN is not running" }
+                            check(running) { "Native VPN is not running" }
                             requireNotNull(session).testOutbound(requireNotNull(data.readString()))
                             0
                         }
                         SingBoxVpnControl.QUALITY_START -> {
-                            check(running) { "sing-box VPN is not running" }
+                            check(running) { "Native VPN is not running" }
                             requireNotNull(session).startQuality(requireNotNull(data.readString()))
                             0
                         }
@@ -145,11 +158,21 @@ class SingBoxVpnService : VpnService() {
         }
     }
 
-    private fun startLocked(config: String) {
+    private fun startLocked(config: String, options: String?) {
         check(Build.VERSION.SDK_INT >= 29 && SingBoxVpnControl.isAvailable(this)) { "sing-box is unavailable" }
         check(prepare(this) == null) { "Android VPN consent required" }
         check(session == null && !running) { "Native VPN already running" }
         try {
+            val embedded = concord
+            if (embedded != null) {
+                val vpn = com.google.gson.Gson().fromJson(requireNotNull(options),
+                    com.follow.clash.service.models.VpnOptions::class.java)
+                promote("Starting Concord")
+                embedded.start(vpn, ::closeAsync)
+                running = true
+                promote("Concord VPN is running")
+                return
+            }
             promote("Starting sing-box")
             val next = IsolatedSingBoxRuntime.create(this)
             session = next
@@ -168,6 +191,12 @@ class SingBoxVpnService : VpnService() {
     }
 
     private fun stopLocked() {
+        concord?.let {
+            concord = null
+            running = false
+            it.close()
+            return
+        }
         val active = session ?: return
         active.close()
         session = null
@@ -225,7 +254,7 @@ class SingBoxVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             SingBoxVpnControl.FOREGROUND -> {
-                if (!retiring && !processRetiring) promote(if (running) "sing-box VPN is running" else "Starting sing-box")
+                if (!retiring && !processRetiring) promote(if (running) "VPN is running" else "Starting VPN")
             }
             SingBoxVpnControl.STOP_ACTION -> {
                 closeAsync()

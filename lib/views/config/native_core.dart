@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'concord_dashboard.dart';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/clash_native_file.dart';
@@ -72,35 +73,53 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
     super.dispose();
   }
 
-  Future<String> _useCurrentSubscription() async {
+  Future<String> _useCurrentSubscription() =>
+      _activateSubscription(NativeCoreKind.singBox);
+
+  Future<String> _activateSubscription(
+    NativeCoreKind kind, {
+    bool tailscale = false,
+  }) async {
     final profile = ref.read(currentProfileProvider);
     if (profile == null) return '请先在订阅页导入链接';
     if (ref.read(networkSettingProvider).authentication.enable) {
       return '当前代理入口需要认证，保留 Mihomo 和原连接';
     }
     final settings = ref.read(patchClashConfigProvider);
+    final concord = kind == NativeCoreKind.concord;
+    if (concord && settings.tun.enable) return 'Concord 独立模式使用本机代理，当前 TUN 保持不变';
     final yaml = await ref
         .read(setupActionProvider.notifier)
         .getProfileWithId(profile.id);
     if (!mounted || yaml.isEmpty) return '未读取到当前订阅，原连接保持不变';
     final directory = await Directory(
       await appPath.homeDirPath,
-    ).createTemp('singbox-clash-');
+    ).createTemp('${kind.executableName}-clash-');
     String? preparedPath;
+    final tailnetHome = concord && tailscale
+        ? Directory('${directory.parent.path}/concord-tailnet/${profile.id}')
+        : null;
     try {
-      final candidate = await createClashNativeCandidateFromYaml(
-        yaml,
-        directory,
-        recoveryGroup: ref.read(downloadSpeedAutoGroupProvider),
-        selected: profile.selectedMap,
-        inbounds: nativeSubscriptionInbounds(
-          tun: settings.tun.enable,
-          ipv6: settings.ipv6,
-          mixedPort: settings.mixedPort > 0 ? settings.mixedPort : 17890,
-        ),
-      );
+      await tailnetHome?.create(recursive: true);
+      final candidate = concord
+          ? await createConcordCandidate(
+              yaml,
+              directory,
+              settings.mixedPort > 0 ? settings.mixedPort : 17890,
+              tailscale: tailscale,
+            )
+          : await createClashNativeCandidateFromYaml(
+              yaml,
+              directory,
+              recoveryGroup: ref.read(downloadSpeedAutoGroupProvider),
+              selected: profile.selectedMap,
+              inbounds: nativeSubscriptionInbounds(
+                tun: settings.tun.enable,
+                ipv6: settings.ipv6,
+                mixedPort: settings.mixedPort > 0 ? settings.mixedPort : 17890,
+              ),
+            );
       preparedPath = candidate.path;
-      const kind = NativeCoreKind.singBox;
       final executable =
           await nativeCoreInstaller.installedExecutable(kind) ??
           (await nativeCoreInstaller.installLatest(kind)).executable;
@@ -115,8 +134,12 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
           kind: kind,
           executable: executable,
           configPath: candidate.path,
+          selection: concord ? profile.selectedMap : const {},
+          profileId: profile.id,
+          tailnetHome: tailnetHome?.path,
         ),
       );
+      if (concord) return 'Concord 已启动，使用独立配置；外网连通性待验证';
       return settings.tun.enable
           ? '已使用当前订阅启动 sing-box TUN，外网连通性待验证'
           : '已使用当前订阅启动 sing-box';
@@ -168,6 +191,28 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
         revision == _nativeSnapshotRevision &&
         identical(nativeCoreRuntime.activeSpec, spec) &&
         !nativeCoreHandoff.busy;
+    final session = nativeCoreRuntime.concord;
+    if (session != null && spec.kind == NativeCoreKind.concord) {
+      final (connections, groups) = await (
+        session.connections(),
+        session.groups(),
+      ).wait;
+      if (!current()) return '内核会话已变化，请重新读取';
+      setState(() {
+        _nativeConnections = connections;
+        _nativeGroups = {
+          for (final group in groups)
+            group.name: NativeProxyGroup(
+              tag: group.name,
+              type: group.type,
+              selected: group.now ?? '',
+              members: group.all ?? const [],
+            ),
+        };
+        _nativeTestUrl = 'https://www.gstatic.com/generate_204';
+      });
+      return '已读取 Concord 当前连接与策略组快照';
+    }
     final controller = await NativeClashController.fromSpec(spec);
     if (!current()) return '内核会话已变化，请重新读取';
     if (controller == null) {
@@ -190,6 +235,26 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
 
   Future<String> _selectNativeOutbound(String group, String outbound) async {
     final spec = nativeCoreRuntime.activeSpec;
+    final session = nativeCoreRuntime.concord;
+    if (session != null &&
+        spec != null &&
+        spec.kind == NativeCoreKind.concord) {
+      await session.api.selectProxy(group, outbound);
+      if (!mounted || !identical(nativeCoreRuntime.concord, session))
+        return '内核会话已变化';
+      await _readNativeSnapshot();
+      if (!mounted ||
+          !identical(nativeCoreRuntime.concord, session) ||
+          _nativeGroups[group]?.selected != outbound)
+        return '策略组切换未得到当前内核确认';
+      if (spec.profileId != null &&
+          spec.profileId == ref.read(currentProfileProvider)?.id) {
+        ref
+            .read(profilesActionProvider.notifier)
+            .updateCurrentSelectedMap(group, outbound);
+      }
+      return 'Concord 已确认切换至 $outbound';
+    }
     if (spec == null || spec.kind != NativeCoreKind.singBox) {
       return 'sing-box 会话已结束';
     }
@@ -217,10 +282,26 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
         group.selected.isEmpty ||
         !group.members.contains(group.selected) ||
         spec == null ||
-        spec.kind != NativeCoreKind.singBox) {
+        (spec.kind != NativeCoreKind.singBox &&
+            spec.kind != NativeCoreKind.concord)) {
       return '当前策略组没有可测速的已选节点';
     }
     final revision = _nativeSnapshotRevision;
+    if (spec.kind == NativeCoreKind.concord) {
+      final session = nativeCoreRuntime.concord;
+      if (session == null) return 'Concord 会话已结束';
+      final result = await session.api.testDelay(
+        group.selected,
+        url: _nativeTestUrl,
+        timeout: 8000,
+      );
+      if (!mounted ||
+          revision != _nativeSnapshotRevision ||
+          !identical(nativeCoreRuntime.concord, session))
+        return '内核会话已变化';
+      if (result.value <= 0) return result.value == -1 ? '延迟测试超时' : '延迟测试失败';
+      return '已测试 ${group.selected}：${result.value} ms（${result.url}）';
+    }
     final controller = await NativeClashController.fromSpec(spec);
     if (!mounted ||
         revision != _nativeSnapshotRevision ||
@@ -338,6 +419,17 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
                       : '未启动',
                 ),
               ),
+              if (nativeCoreRuntime.concord case final session?)
+                ListItem.open(
+                  title: const Text('Concord 运行面板'),
+                  subtitle: const Text('实时流量、资源、证书与组网状态'),
+                  builder: (_) => ConcordDashboard(
+                    api: session.api,
+                    usage: session.usage,
+                    tailscale:
+                        nativeCoreRuntime.activeSpec?.tailnetHome != null,
+                  ),
+                ),
               if (active != null ||
                   nativeCoreHandoff.hasMihomoToRestore ||
                   nativeCoreHandoff.ownsNativeSystemProxy)
@@ -352,6 +444,48 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
           generateSection(
             title: '切换内核',
             items: [
+              ListItem.toggle(
+                title: const Text('主页启动时优先使用 Concord'),
+                subtitle: const Text('下次手动启动生效。未安装内核或网络设置不兼容时使用 Mihomo。'),
+                value: preferences.preferConcord,
+                onChanged: _busy
+                    ? null
+                    : (value) =>
+                          _perform(() => preferences.setPreferConcord(value)),
+              ),
+              ListItem(
+                title: const Text('使用当前订阅切换到 Concord'),
+                subtitle: const Text(
+                  '优先使用内置内核，缺失时下载并校验官方版本。启动时同步节点选择，仅使用本机混合代理。',
+                ),
+                onTap:
+                    _busy ||
+                        !hasSubscription ||
+                        !nativeCoreInstaller.supported ||
+                        active != null ||
+                        nativeCoreHandoff.blocksMihomoStart
+                    ? null
+                    : () => _perform(
+                        () => _activateSubscription(NativeCoreKind.concord),
+                      ),
+              ),
+              ListItem(
+                title: const Text('启动 Concord 并加入 Tailscale'),
+                subtitle: const Text('按订阅保存设备身份，不接收子网路由。启动后在运行面板登录。'),
+                onTap:
+                    _busy ||
+                        !hasSubscription ||
+                        !nativeCoreInstaller.supported ||
+                        active != null ||
+                        nativeCoreHandoff.blocksMihomoStart
+                    ? null
+                    : () => _perform(
+                        () => _activateSubscription(
+                          NativeCoreKind.concord,
+                          tailscale: true,
+                        ),
+                      ),
+              ),
               ListItem(
                 title: const Text('使用当前订阅切换到 sing-box'),
                 subtitle: Text(
@@ -416,15 +550,20 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
                       : () => _perform(_diagnose),
                 ),
             ],
-            footer: '默认使用 Mihomo。支持转换的订阅才切换内核，不修改原订阅。',
+            footer: '手动切换仅对当前会话生效，不修改原订阅。',
           ),
-          if (active == NativeCoreKind.singBox)
+          if (active == NativeCoreKind.singBox ||
+              active == NativeCoreKind.concord)
             generateSection(
-              title: 'sing-box 连接与策略组',
+              title: '${active!.label} 连接与策略组',
               items: [
                 ListItem(
                   title: const Text('刷新原生连接快照'),
-                  subtitle: const Text('使用已配置的本机 Clash API，不额外开启监听'),
+                  subtitle: Text(
+                    active == NativeCoreKind.concord
+                        ? '使用已认证的 Concord 内核会话'
+                        : '使用已配置的本机 Clash API，不额外开启监听',
+                  ),
                   onTap: _busy || nativeCoreHandoff.busy
                       ? null
                       : () => _perform(_readNativeSnapshot),
@@ -438,7 +577,7 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
                       ListItem<String>.options(
                         title: Text(group.tag),
                         subtitle: Text(
-                          'sing-box Selector · '
+                          '${active.label} Selector · '
                           '${group.selectedDelayMs == null ? '未测速' : '上次延迟 ${group.selectedDelayMs} ms'}',
                         ),
                         options: group.members,
@@ -468,7 +607,7 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
                   ),
                 ],
               ],
-              footer: '按需读取当前 sing-box 实际数据；不显示 Mihomo 缓存或自动切换节点。',
+              footer: '按需读取当前内核实际数据；不显示 Mihomo 缓存或自动切换节点。',
             ),
           if (_result.isNotEmpty)
             Padding(

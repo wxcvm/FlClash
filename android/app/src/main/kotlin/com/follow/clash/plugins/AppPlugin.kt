@@ -343,6 +343,18 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 }
             }
 
+            "canRequestPackageInstalls" -> result.success(
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+                    GlobalState.application.packageManager.canRequestPackageInstalls()
+            )
+            "openInstallPermissionSettings" -> onMainThread {
+                result.success(
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                        startSettings(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                            data = "package:${GlobalState.application.packageName}".toUri()
+                        })
+                )
+            }
             "installPackage" -> {
                 val path = call.argument<String>("path")
                 if (path == null) {

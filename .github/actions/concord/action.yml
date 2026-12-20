@@ -1,0 +1,88 @@
+name: Build pinned Concord
+description: Compile the gitlink with the Go version required by its tsnet sidecar
+inputs:
+  platform:
+    required: true
+    description: android, windows, linux or macos
+  arch:
+    required: false
+    default: ''
+    description: Desktop architecture; Android builds all three ABIs
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v5
+      with:
+        go-version: '1.27.3'
+        cache: false
+    - name: Install Linux prerequisites
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y protobuf-compiler clang libclang-dev cmake ninja-build
+    - name: Use protoc with proto3 optional support on Ubuntu 22.04
+      if: runner.os == 'Linux' && runner.arch == 'X64' && inputs.platform == 'linux'
+      shell: bash
+      run: |
+        set -euo pipefail
+        archive="$RUNNER_TEMP/protoc-33.2.zip"
+        curl -fsSL --retry 4 -o "$archive" https://github.com/protocolbuffers/protobuf/releases/download/v33.2/protoc-33.2-linux-x86_64.zip
+        echo "b24b53f87c151bfd48b112fe4c3a6e6574e5198874f38036aff41df3456b8caf  $archive" | sha256sum -c -
+        unzip -q "$archive" -d "$RUNNER_TEMP/protoc-33.2"
+        echo "$RUNNER_TEMP/protoc-33.2/bin" >> "$GITHUB_PATH"
+        echo "PROTOC=$RUNNER_TEMP/protoc-33.2/bin/protoc" >> "$GITHUB_ENV"
+    - name: Install macOS prerequisites
+      if: runner.os == 'macOS'
+      shell: bash
+      run: command -v protoc || brew install protobuf
+    - name: Install Windows prerequisites
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        choco install protoc --no-progress -y
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        if ($env:RUNNER_ARCH -eq 'X64') { choco install nasm --no-progress -y }
+    - name: Install LLVM-MinGW
+      if: runner.os == 'Windows' && runner.arch == 'ARM64'
+      shell: pwsh
+      run: |
+          $name = "llvm-mingw-20261202-ucrt-aarch64"
+          $zip = "$env:RUNNER_TEMP\$name.zip"
+          Invoke-WebRequest "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/$name.zip" -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne 'cd0f47fbc4ce22b9b584fc57e0b9a0107fca4230c462c26302415834fa880d0a') {
+            throw "LLVM-MinGW checksum mismatch"
+          }
+          Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
+          "MINGW_BIN=$env:RUNNER_TEMP\$name\bin" >> $env:GITHUB_ENV
+    - name: Compile and verify Windows distribution
+      if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        LIBCLANG_PATH: C:\Program Files\LLVM\bin
+        CORE_ARCH: ${{ inputs.arch }}
+      run: |
+          $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
+          if ($arch -eq 'arm64') {
+            $env:Path = "$env:LIBCLANG_PATH;$env:MINGW_BIN;$env:Path"
+            $tools = 'aarch64-w64-mingw32-clang', 'clang-cl', 'ninja'
+          } else {
+            $env:Path = "C:\Program Files\NASM;$env:Path"
+            $tools = 'gcc', 'nasm'
+          }
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvarsall.bat`" $arch && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$') { Set-Item -LiteralPath "Env:$($Matches[1])" -Value $Matches[2] }
+          }
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $link = (Get-Command link.exe).Source
+          if ((Split-Path $link) -ne (Split-Path (Get-Command cl.exe).Source)) { throw "Unexpected linker: $link" }
+          Get-Command ($tools + 'link.exe' + 'cl.exe' + 'cargo' + 'rustc' + 'go') | Select-Object -ExpandProperty Source
+          python tool/ci/concord_dist.py windows "$env:CORE_ARCH"
+    - name: Compile and verify Unix or Android distribution
+      if: runner.os != 'Windows'
+      shell: bash
+      env:
+        PLATFORM: ${{ inputs.platform }}
+        CORE_ARCH: ${{ inputs.arch }}
+      run: python3 tool/ci/concord_dist.py "$PLATFORM" ${CORE_ARCH:+"$CORE_ARCH"}

@@ -1,2 +1,5 @@
 -keep class go.** { *; }
 -keep class com.follow.clash.core.mobile.** { *; }
+-keep class com.follow.clash.core.concord.mobile.** { *; }
+-keep class com.follow.clash.core.concord.FrameReceiver { *; }
+-keep class com.follow.clash.core.concord.PlatformHost { *; }

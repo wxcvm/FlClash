@@ -153,14 +153,19 @@ sealed class MitmLineView with _$MitmLineView {
     required String dataType,
     @Default('') String data,
     int? status,
+    @Default([]) List<MitmHeader> headers,
+    @Default('') String contentType,
   }) = MitmMapLocalView;
 
   const factory MitmLineView.script({
     required String name,
     required String kind,
+    @Default('') String path,
     String? pattern,
     String? cronexp,
     String? event,
+    @Default(false) bool requiresBody,
+    int? timeoutMs,
   }) = MitmScriptView;
 
   const factory MitmLineView.hosts({@Default([]) List<MitmHostEntry> entries}) =
@@ -183,6 +188,15 @@ abstract class MitmBodyReplacement with _$MitmBodyReplacement {
 
   factory MitmBodyReplacement.fromJson(Map<String, Object?> json) =>
       _$MitmBodyReplacementFromJson(json);
+}
+
+@freezed
+abstract class MitmHeader with _$MitmHeader {
+  const factory MitmHeader({required String name, required String value}) =
+      _MitmHeader;
+
+  factory MitmHeader.fromJson(Map<String, Object?> json) =>
+      _$MitmHeaderFromJson(json);
 }
 
 @freezed
@@ -527,6 +541,7 @@ abstract class Delay with _$Delay {
 @freezed
 abstract class OutboundIpParams with _$OutboundIpParams {
   const factory OutboundIpParams({
+    @JsonKey(includeIfNull: false) String? reuse,
     @JsonKey(name: 'proxy-name') @Default('') String proxyName,
     @Default([]) List<String> urls,
     required int timeout,
@@ -544,6 +559,8 @@ abstract class OutboundIpResult with _$OutboundIpResult {
     @Default(0) int delay,
     @Default([]) List<String> chains,
     String? error,
+    @JsonKey(includeIfNull: false) String? route,
+    @Default(false) bool reused,
     @JsonKey(name: 'core-epoch') @Default(0) int coreEpoch,
     @JsonKey(name: 'route-version') @Default(0) int routeVersion,
     @Default([]) List<RouteHit> hits,
@@ -593,6 +610,57 @@ abstract class CoreMemoryStats with _$CoreMemoryStats {
     @Default(0) @JsonKey(name: 'heap-idle') int heapIdle,
     @Default(0) @JsonKey(name: 'stack-inuse') int stackInuse,
     @Default(0) @JsonKey(name: 'runtime-other') int runtimeOther,
+    int? sharedIdleBytes,
+    ({int used, int limit})? bodyBytes,
+    ({int used, int limit})? captureBytes,
+    ({int used, int limit})? quickJsBytes,
+    ({int used, int limit})? quickJsSlots,
+    ({int used, int limit})? jqTreeBytes,
+    ({int used, int limit})? jqSlots,
+    ({int? open, int? udpFlows, int? natSlots})? connections,
+    ({int used, int limit})? mainCache,
+    int? mainCount,
+    int? mainTableBytes,
+    int? programEstimatedBytes,
+    int? providerCount,
+    int? providerEstimatedBytes,
+    int? cachedLeafCount,
+    int? cachedLeafDerBytes,
+    int? recordEstimatedBytes,
+    int? udpStateEstimatedBytes,
+    int? cacheEntries,
+    int? cacheStorageEstimatedBytes,
+    ({int used, int limit})? fakeIpV4,
+    ({int used, int limit})? fakeIpV6,
+    int? fakeIpStorageEstimatedBytes,
+    int? ipSourceBytes,
+    int? asnSourceBytes,
+    int? siteEstimatedBytes,
+    int? siteCount,
+    int? rssAnonBytes,
+    int? rssFileBytes,
+    int? rssShmemBytes,
+    int? physicalFootprintBytes,
+    int? privateCommitBytes,
+    int? nativeHeapInUseBytes,
+    int? nativeHeapReservedBytes,
+    int? goBytes,
+    ({int? workers, int? aliveTasks, int? globalQueueDepth})? runtime,
+    ({
+      int? rxPackets,
+      int? rxDropped,
+      int? txErrors,
+      int? tcpAccepted,
+      int? tcpRefused,
+      int? tcpActive,
+      int? udpPackets,
+      int? udpReplies,
+      int? udpOversize,
+      int? udpSessions,
+      int? dnsHijacked,
+      int? icmpEcho,
+    })?
+    tun,
   }) = _CoreMemoryStats;
 
   factory CoreMemoryStats.fromJson(Map<String, Object?> json) =>

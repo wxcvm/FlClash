@@ -281,6 +281,7 @@ void main() {
         final moved = await upgrade(2);
         expect(moved.primaryColor, 0xFFFF8D28);
         expect(moved.primaryColors, [
+          defaultPrimaryColor,
           0xFF007AFF,
           0xFFCB30E0,
           0xFFFF8D28,
@@ -288,6 +289,43 @@ void main() {
         ]);
         expect((await upgrade(3)).primaryColor, 0xFFFF9500);
       });
+
+      test(
+        'icon accent follows defaults without recoloring custom palettes',
+        () async {
+          Future<ThemeProps> migrate(int selected, List<int> colors) async {
+            final data = _createConfigMap();
+            (data['themeProps']! as Map<String, Object?>)
+              ..['primaryColor'] = selected
+              ..['primaryColors'] = colors;
+            final store = _FakeMigrationStore(
+              configMap: data,
+              version: Migration.currentVersion,
+              upgradeVersion: 5,
+            );
+            return (await Migration(store: store).run()).themeProps;
+          }
+
+          const blue = 0xFF007AFF;
+          const red = 0xFFFF383C;
+          final defaults = await migrate(blue, [
+            blue,
+            0xFFCB30E0,
+            0xFFFF2D55,
+            red,
+            0xFFFF8D28,
+            0xFFFFCC00,
+            0xFF34C759,
+            0xFF8E8E93,
+          ]);
+          expect(defaults.primaryColor, defaultPrimaryColor);
+          expect(defaults.primaryColors, defaultPrimaryColors);
+          expect((await migrate(blue, [blue, 0xFF123456])).primaryColor, blue);
+          final moved = await migrate(red, [red, blue, defaultPrimaryColor]);
+          expect(moved.primaryColor, defaultPrimaryColor);
+          expect(moved.primaryColors, [blue, defaultPrimaryColor]);
+        },
+      );
 
       test('turns off the sidebar blur releases stored unseen, once', () async {
         Future<bool> upgrade(int from) async {

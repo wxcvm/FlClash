@@ -1,0 +1,62 @@
+name: Concord native distributions
+on:
+  pull_request:
+    paths:
+      - concord
+      - android/core/jni/**
+      - .github/actions/concord/action.yml
+      - .github/workflows/concord-native.yaml
+      - tool/ci/concord_dist.py
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: concord-native-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  dist:
+    name: Concord ${{ matrix.platform }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux, arch: amd64, os: ubuntu-22.04 }
+          - { platform: windows, arch: amd64, os: windows-2022 }
+          - { platform: macos, arch: arm64, os: macos-15 }
+          - { platform: macos, arch: amd64, os: macos-15-intel }
+          - { platform: linux, arch: arm64, os: ubuntu-24.04-arm }
+          - { platform: windows, arch: arm64, os: windows-11-arm }
+          - { platform: android, arch: '', os: ubuntu-latest }
+    steps:
+      - name: Install Windows ARM64 Rust
+        if: matrix.os == 'windows-11-arm'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://win.rustup.rs/aarch64" -OutFile rustup-init.exe
+          .\rustup-init.exe -y --default-toolchain stable
+          Add-Content $env:GITHUB_PATH "$env:USERPROFILE\.cargo\bin"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          submodules: true
+      - run: python3 -B tool/ci/test_concord_dist.py
+        if: matrix.platform == 'linux' && matrix.arch == 'amd64'
+      - uses: nttld/setup-ndk@v1
+        id: ndk
+        if: matrix.platform == 'android'
+        with:
+          ndk-version: r28c
+      - uses: ./.github/actions/concord
+        env:
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        with:
+          platform: ${{ matrix.platform }}
+          arch: ${{ matrix.arch }}
+      - name: Check desktop profile validation
+        if: matrix.platform != 'android'
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf "proxies: []\nrules: ['MATCH,DIRECT']\n" > "$RUNNER_TEMP/local.yaml"
+          libclash/concord/${{ matrix.platform }}/concord -t -c "$RUNNER_TEMP/local.yaml"

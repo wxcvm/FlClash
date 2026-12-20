@@ -5,25 +5,30 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
+import 'concord_session.dart';
+
 /// A native core uses its own configuration and CLI, not FlClash's Mihomo IPC.
-enum NativeCoreKind { singBox, xray, hysteria2 }
+enum NativeCoreKind { singBox, xray, hysteria2, concord }
 
 extension NativeCoreCommands on NativeCoreKind {
   String get label => switch (this) {
     NativeCoreKind.singBox => 'sing-box',
     NativeCoreKind.xray => 'Xray-core',
     NativeCoreKind.hysteria2 => 'Hysteria 2',
+    NativeCoreKind.concord => 'Concord',
   };
 
   String get configFormatLabel => switch (this) {
     NativeCoreKind.singBox || NativeCoreKind.xray => 'JSON',
     NativeCoreKind.hysteria2 => 'YAML',
+    NativeCoreKind.concord => 'YAML',
   };
 
   String get executableName => switch (this) {
     NativeCoreKind.singBox => 'sing-box',
     NativeCoreKind.xray => 'xray',
     NativeCoreKind.hysteria2 => 'hysteria',
+    NativeCoreKind.concord => 'concord',
   };
 
   List<String> checkArguments(String configPath) => switch (this) {
@@ -31,12 +36,20 @@ extension NativeCoreCommands on NativeCoreKind {
     NativeCoreKind.xray => ['run', '-test', '-config', configPath],
     // Hysteria has no offline config check; version verifies the binary.
     NativeCoreKind.hysteria2 => ['version'],
+    NativeCoreKind.concord => ['-t', '-c', configPath],
   };
 
   List<String> runArguments(String configPath) => switch (this) {
     NativeCoreKind.singBox => ['run', '-c', configPath],
     NativeCoreKind.xray => ['run', '-config', configPath],
     NativeCoreKind.hysteria2 => ['client', '-c', configPath],
+    NativeCoreKind.concord => [
+      'run',
+      '-c',
+      configPath,
+      '-d',
+      p.dirname(configPath),
+    ],
   };
 }
 
@@ -44,11 +57,17 @@ final class NativeCoreSpec {
   final NativeCoreKind kind;
   final String executable;
   final String configPath;
+  final Map<String, String> selection;
+  final int? profileId;
+  final String? tailnetHome;
 
   const NativeCoreSpec({
     required this.kind,
     required this.executable,
     required this.configPath,
+    this.selection = const {},
+    this.profileId,
+    this.tailnetHome,
   });
 
   String get absoluteConfigPath => p.absolute(configPath);
@@ -106,6 +125,20 @@ final class NativeCoreRuntime {
   Process? _process;
   NativeCoreKind? _activeKind;
   NativeCoreSpec? _activeSpec;
+  final _sessions = StreamController<ConcordSession?>.broadcast();
+  Stream<ConcordSession?> get sessions => _sessions.stream;
+  ConcordSession? _concord;
+  ConcordSession? get concord => _concord;
+
+  Future<void> closeTrackedConnection(
+    String id,
+    Future<void> Function(String) closeMihomo,
+  ) async {
+    final session = _concord;
+    if (session != null) return session.requests.closeOne(id);
+    if (!id.startsWith('concord:')) await closeMihomo(id);
+  }
+
   bool _starting = false;
   bool _stopping = false;
   bool _nativeMode = false;
@@ -262,23 +295,52 @@ final class NativeCoreRuntime {
       if (!check.valid) {
         throw StateError('${spec.kind.label}: ${check.details}');
       }
-      final process = await _start(
-        spec.executable,
-        spec.kind.runArguments(spec.absoluteConfigPath),
-        workingDirectory: spec.workingDirectory,
-      );
+      final listener = spec.kind == NativeCoreKind.concord
+          ? await ServerSocket.bind(InternetAddress.loopbackIPv4, 0)
+          : null;
+      final Process process;
+      try {
+        process = await _start(
+          spec.executable,
+          listener == null
+              ? spec.kind.runArguments(spec.absoluteConfigPath)
+              : ['${listener.port}'],
+          workingDirectory: spec.workingDirectory,
+        );
+        const decoder = Utf8Decoder(allowMalformed: true);
+        // Tailnet processes may print one-time browser login URLs.
+        final log = spec.tailnetHome == null ? _emitLog : null;
+        process.stdout.transform(decoder).listen(log);
+        process.stderr.transform(decoder).listen(log);
+        if (listener != null) {
+          try {
+            _concord = await ConcordSession.attach(
+              listener,
+              process,
+              home: spec.tailnetHome ?? spec.workingDirectory,
+              config: spec.absoluteConfigPath,
+              selection: spec.selection,
+            );
+          } catch (_) {
+            process.kill();
+            await process.exitCode.timeout(const Duration(seconds: 5));
+            rethrow;
+          }
+        }
+      } finally {
+        await listener?.close();
+      }
       _process = process;
       _activeKind = spec.kind;
       _activeSpec = spec;
-      // External programs may emit non-UTF-8 diagnostics on Windows.
-      // A malformed log byte must not become an unhandled stream error.
-      const decoder = Utf8Decoder(allowMalformed: true);
-      process.stdout.transform(decoder).listen(_emitLog);
-      process.stderr.transform(decoder).listen(_emitLog);
+      if (_concord != null) _sessions.add(_concord);
       _emitLog('${spec.kind.label} started (PID ${process.pid})');
       unawaited(
         process.exitCode.then((code) {
           if (identical(_process, process)) {
+            if (_concord != null) _sessions.add(null);
+            unawaited(_concord?.close());
+            _concord = null;
             _process = null;
             _activeKind = null;
             _activeSpec = null;
@@ -311,7 +373,24 @@ final class NativeCoreRuntime {
     if (process == null) return;
     _stopping = true;
     try {
-      process.kill();
+      final session = _concord;
+      _concord = null;
+      if (session != null) {
+        _sessions.add(null);
+        try {
+          await session.usage.close().timeout(const Duration(seconds: 2));
+        } catch (_) {
+          _emitLog('Concord usage flush did not acknowledge');
+        }
+        try {
+          await session.api.stopEngine().timeout(timeout);
+        } catch (_) {
+          _emitLog('Concord shutdown did not acknowledge');
+        } finally {
+          await session.close();
+        }
+      }
+      if (identical(_process, process)) process.kill();
       try {
         await process.exitCode.timeout(timeout);
       } on TimeoutException {
@@ -336,6 +415,7 @@ final class NativeCoreRuntime {
   Future<void> close() async {
     await stop();
     if (!_logs.isClosed) await _logs.close();
+    if (!_sessions.isClosed) await _sessions.close();
     if (!_exits.isClosed) await _exits.close();
   }
 }

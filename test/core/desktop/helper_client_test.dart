@@ -368,26 +368,51 @@ void main() {
     },
   );
 
-  test('ping requires protocol 6 and the expected Helper path', () async {
-    final adapter = _ResponseAdapter((options) {
-      expect(options.queryParameters, {'coreSha256': _coreSha256});
-      return ResponseBody.fromString(
-        r'C:\Program Files\FlClash\FlClashHelperService.exe',
-        200,
-        headers: {
-          helperProtocolVersionHeader: [helperProtocolVersion],
-          Headers.contentTypeHeader: ['text/plain'],
-        },
-      );
-    });
-    final client = _client(
-      adapter,
-      expectedHelperPath: () =>
+  test(
+    'ping requires the platform protocol and the expected Helper path',
+    () async {
+      final adapter = _ResponseAdapter((options) {
+        expect(options.queryParameters, {'coreSha256': _coreSha256});
+        return ResponseBody.fromString(
           r'C:\Program Files\FlClash\FlClashHelperService.exe',
-    );
+          200,
+          headers: {
+            helperProtocolVersionHeader: [helperProtocolVersion],
+            helperSha256Header: [_coreSha256],
+            Headers.contentTypeHeader: ['text/plain'],
+          },
+        );
+      });
+      final client = _client(
+        adapter,
+        expectedHelperPath: () =>
+            r'C:\Program Files\FlClash\FlClashHelperService.exe',
+      );
 
-    expect(await client.readiness(), HelperReadiness.ready);
-  });
+      expect(await client.readiness(), HelperReadiness.ready);
+    },
+  );
+
+  for (final digest in [null, 'stale', 'a' * 64]) {
+    test(
+      'a missing or stale service digest needs an upgrade: $digest',
+      () async {
+        final client = _client(
+          _ResponseAdapter(
+            (_) => ResponseBody.fromString(
+              r'C:\Helper.exe',
+              200,
+              headers: {
+                helperProtocolVersionHeader: [helperProtocolVersion],
+                if (digest != null) helperSha256Header: [digest],
+              },
+            ),
+          ),
+        );
+        expect(await client.readiness(), HelperReadiness.notReady);
+      },
+    );
+  }
 
   test('connection refusal reports a not-ready Helper', () async {
     final client = _client(
@@ -427,6 +452,7 @@ void main() {
           HttpStatus.ok,
           headers: {
             helperProtocolVersionHeader: [helperProtocolVersion],
+            helperSha256Header: [_coreSha256],
             Headers.contentTypeHeader: ['text/plain'],
           },
         ),
@@ -462,6 +488,7 @@ void main() {
             HttpStatus.conflict,
             headers: {
               helperProtocolVersionHeader: [helperProtocolVersion],
+              helperSha256Header: [_coreSha256],
               Headers.contentTypeHeader: ['text/plain'],
             },
           ),
@@ -511,6 +538,7 @@ void main() {
           HttpStatus.ok,
           headers: {
             helperProtocolVersionHeader: [helperProtocolVersion],
+            helperSha256Header: [_coreSha256],
             Headers.contentTypeHeader: ['text/plain'],
           },
         ),
@@ -535,6 +563,7 @@ void main() {
           HttpStatus.ok,
           headers: {
             helperProtocolVersionHeader: [helperProtocolVersion],
+            helperSha256Header: [_coreSha256],
             Headers.contentTypeHeader: ['text/plain'],
           },
         ),
@@ -721,6 +750,8 @@ HelperClient _client(
   final dio = Dio()..httpClientAdapter = adapter;
   return HelperClient(
     dio: dio,
+    baseUrl: 'http://127.0.0.1:$helperPort',
+    readHelperSha256: (_) async => _coreSha256,
     expectedHelperPath: expectedHelperPath ?? () => r'C:\Helper.exe',
     readCoreSha256: readCoreSha256 ?? () async => _coreSha256,
   );

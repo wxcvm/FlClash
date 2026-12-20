@@ -36,6 +36,43 @@ class Preferences {
     return _instance!;
   }
 
+  static const _preferConcordKey = 'preferConcordOnStart';
+  bool _preferConcord = false;
+  bool get preferConcord => _preferConcord;
+
+  // Call before the first migration writes a config. Never infer a fresh
+  // install from a failed config decode or a reset version alone.
+  Future<void> initCorePreference({required bool hasDatabase}) async {
+    final store = await _store.value;
+    _preferConcord = false;
+    if (store == null) return;
+    final saved = store.get(_preferConcordKey);
+    if (saved != null) {
+      _preferConcord = saved == true;
+      return;
+    }
+    final fresh =
+        !hasDatabase &&
+        ![
+          configKey,
+          clashConfigKey,
+          'version',
+          'upgradeVersion',
+          'sharedState',
+          appliedConfigMd5Key,
+        ].any(store.containsKey);
+    if (await store.setBool(_preferConcordKey, fresh)) _preferConcord = fresh;
+  }
+
+  Future<String> setPreferConcord(bool enabled) async {
+    final store = await _store.value;
+    if (store == null || !await store.setBool(_preferConcordKey, enabled)) {
+      throw StateError('未能保存启动内核偏好');
+    }
+    _preferConcord = enabled;
+    return enabled ? '主页启动时优先使用 Concord' : '主页启动时使用 Mihomo';
+  }
+
   Future<int> getVersion() async {
     final preferences = await _store.value;
     return preferences?.getInt('version') ?? 0;

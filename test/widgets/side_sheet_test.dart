@@ -90,7 +90,6 @@ void main() {
 
     await tester.pumpWidget(
       HostApp(
-        theme: ThemeData(platform: TargetPlatform.iOS),
         home: HostScaffold(
           body: Builder(
             builder: (context) {
@@ -122,7 +121,7 @@ void main() {
     expect(completed, isTrue);
     expect(find.text('Dismiss me'), findsNothing);
     expect(tester.takeException(), isNull);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('a screen reader reaches the barrier beside the side sheet', (
     tester,

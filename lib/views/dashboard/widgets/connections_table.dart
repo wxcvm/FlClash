@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/desktop/native_core.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -113,7 +114,10 @@ mixin ConnectionsPolling<T extends ConsumerStatefulWidget>
 
   @override
   Future<void> poll(PollGuard isCurrent) async {
-    if (ref.read(coreStatusProvider) != CoreStatus.connected) {
+    final session = nativeCoreRuntime.concord;
+    if (session != null && !session.requests.ready) return;
+    if (session == null &&
+        ref.read(coreStatusProvider) != CoreStatus.connected) {
       connectionCount.value = 0;
       if (connections.isNotEmpty && isCurrent()) {
         updateWhenRouteSettled(
@@ -130,8 +134,12 @@ mixin ConnectionsPolling<T extends ConsumerStatefulWidget>
       if (pollsConnections) {
         final lineage = ref.read(requestsProvider).lineage;
         final requestedAt = DateTime.now();
-        final snapshot = await _core.getConnectionsWith(_asListed);
-        if (!isCurrent()) return;
+        final snapshot =
+            session?.requests.active ??
+            await _core.getConnectionsWith<List<TrackerInfo>>(_asListed);
+        if (!isCurrent() || !identical(session, nativeCoreRuntime.concord)) {
+          return;
+        }
         final requests = ref.read(requestsProvider.notifier);
         if (!requests.sync(
           snapshot,
@@ -156,8 +164,11 @@ mixin ConnectionsPolling<T extends ConsumerStatefulWidget>
           }),
         );
       } else {
-        final count = await _core.getConnectionCount();
-        if (!isCurrent()) return;
+        final count =
+            session?.requests.count ?? await _core.getConnectionCount();
+        if (!isCurrent() || !identical(session, nativeCoreRuntime.concord)) {
+          return;
+        }
         connectionCount.value = count;
       }
     } catch (error) {

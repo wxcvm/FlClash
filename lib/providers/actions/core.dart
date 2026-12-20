@@ -99,12 +99,12 @@ class CoreAction extends _$CoreAction {
     return true;
   }
 
-  Future<void> closeConnection(String id) async {
-    await _core.closeConnection(id);
-  }
+  Future<void> closeConnection(String id) =>
+      nativeCoreRuntime.closeTrackedConnection(id, _core.closeConnection);
 
   Future<void> closeConnections() async {
-    await _core.closeConnections();
+    await (nativeCoreRuntime.concord?.api.closeConnections() ??
+        _core.closeConnections());
   }
 
   Future<void> reportNetworkChange() async {

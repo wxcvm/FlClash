@@ -916,3 +916,5 @@ enum ServiceStartFailure {
   static ServiceStartFailure? fromCode(Object? code) =>
       values.where((it) => it.code == code).firstOrNull;
 }
+
+enum UsagePeriod { day, week, month }

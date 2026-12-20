@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]] || exit 2
-pkg=com.follow.clash
+pkg=${FLCLASH_TEST_PACKAGE:-com.follow.clash}
+[[ "$pkg" == com.follow.clash || "$pkg" == com.follow.clash.dev ]]
+component="$pkg/com.follow.clash.MainActivity"
 mkdir -p reentry
 finish() {
   adb shell settings put global always_finish_activities 0
@@ -14,11 +16,11 @@ adb install -g "$1"
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 launch() {
-  adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n "$pkg/.MainActivity" >reentry/"$1".txt
+  adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n "$component" >reentry/"$1".txt
   grep -q 'Status: ok' reentry/"$1".txt
   sleep "$2"
   adb shell dumpsys activity activities >reentry/activity.txt
-  grep -E '(topResumedActivity|mResumedActivity).*com.follow.clash/.MainActivity' reentry/activity.txt
+  grep -E '(topResumedActivity|mResumedActivity)' reentry/activity.txt | grep -F -e "$component" -e "$pkg/.MainActivity"
   pid=$(adb shell pidof -s "$pkg" | tr -d '\r')
   test -n "$pid"
   echo "$1 pid=$pid"
@@ -68,6 +70,10 @@ adb shell uiautomator dump /sdcard/flclash.xml
 adb exec-out cat /sdcard/flclash.xml >reentry/core.xml
 grep -q '内核管理' reentry/core.xml
 grep -q 'Mihomo' reentry/core.xml
-grep -q 'sing-box' reentry/core.xml
+if [[ "$pkg" == com.follow.clash.dev ]]; then
+  grep -q 'Concord' reentry/core.xml
+else
+  grep -q 'sing-box' reentry/core.xml
+fi
 if grep -Eq '未检测到原生组件|当前安装包不支持' reentry/core.xml; then exit 1; fi
 python3 tool/android-singbox/emulator-reentry-vpn.py

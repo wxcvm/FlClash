@@ -44,9 +44,6 @@ ThemeData watchAppTheme(WidgetRef ref, Brightness brightness) {
       locales: locales,
       fontFamily: fontFamily,
     ),
-    elevatedColorScheme: brightness == Brightness.dark
-        ? colorScheme.elevated
-        : null,
   );
   _appThemes[brightness] = (inputs: inputs, theme: theme);
   return theme;

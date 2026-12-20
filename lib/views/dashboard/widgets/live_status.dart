@@ -177,9 +177,9 @@ class _RunningCoreButton extends StatelessWidget {
       style: ButtonStyle.from(
         backgroundColor: pane == null ? fill : Colors.transparent,
         foregroundColor: colorScheme.onSuccessContainer,
-        backgroundBuilder: pane == null
+        backgroundLayer: pane == null
             ? null
-            : LiquidGlass.buttonBackground((_) => pane),
+            : LiquidGlass.buttonBackground(colorScheme, (_) => fill),
         pressLook: PressLook.none,
       ),
       onPressed: onPressed,
@@ -267,9 +267,9 @@ class _LiveStatusPill extends StatelessWidget {
     final style = ButtonStyle.from(
       backgroundColor: pane == null ? fill : Colors.transparent,
       foregroundColor: content,
-      backgroundBuilder: pane == null
+      backgroundLayer: pane == null
           ? null
-          : LiquidGlass.buttonBackground((_) => pane),
+          : LiquidGlass.buttonBackground(colorScheme, (_) => fill),
       pressLook: PressLook.none,
     );
     return Semantics(

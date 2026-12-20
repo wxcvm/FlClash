@@ -126,6 +126,9 @@ class Bootstrap {
     DynamicColorSeeds dynamicColor,
   ) async {
     await _claimDataDirectory();
+    await preferences.initCorePreference(
+      hasDatabase: await File(await appPath.databasePath).exists(),
+    );
     globalState.packageInfo = await PackageInfo.fromPlatform();
     final (
       config: config,
