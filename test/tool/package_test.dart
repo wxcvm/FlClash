@@ -244,6 +244,46 @@ hooks:
       );
     });
 
+    test(
+      'interactive upgrades request a verified exit before touching the helper',
+      () {
+        final script = File(
+          'windows/packaging/exe/inno_setup.iss',
+        ).readAsStringSync();
+        final quit = script.substring(
+          script.indexOf('procedure AskRunningAppToQuit'),
+        );
+        expect(
+          quit,
+          contains(
+            "CompareText(Image, ExpandConstant('{app}\\"
+            "{{EXECUTABLE_NAME}}')) = 0",
+          ),
+        );
+        expect(quit, contains('Size = ProcessId'));
+        expect(quit, contains('if Result or Silent then Exit'));
+        expect(quit, contains('MB_RETRYCANCEL'));
+        expect(quit, isNot(contains('TerminateProcess')));
+        final prepare = script.substring(
+          script.indexOf('function PrepareToInstall'),
+        );
+        expect(
+          prepare,
+          contains('WaitForInteractiveExit(WizardSilent or IsAppUpdate)'),
+        );
+        expect(
+          prepare.indexOf('WaitForInteractiveExit'),
+          lessThan(prepare.indexOf('UnregisterHelperService')),
+        );
+        final window = File(
+          'plugins/rust_api/rust/src/window/windows/mod.rs',
+        ).readAsStringSync();
+        for (final source in [window, script]) {
+          expect(source, contains('flclash.window.setup.quit.v1'));
+        }
+      },
+    );
+
     test('the template has a value for every placeholder', () {
       final context = _context(ReleaseOs.windows, arch: ReleaseArch.arm64);
       final config = context.makeConfig('exe');

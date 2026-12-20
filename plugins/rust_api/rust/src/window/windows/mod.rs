@@ -92,6 +92,17 @@ thread_local! {
     };
 }
 
+fn setup_quit_message() -> u32 {
+    static MESSAGE: OnceLock<u32> = OnceLock::new();
+    *MESSAGE.get_or_init(|| {
+        let name: Vec<u16> = "flclash.window.setup.quit.v1"
+            .encode_utf16()
+            .chain(Some(0))
+            .collect();
+        unsafe { RegisterWindowMessageW(name.as_ptr()) }
+    })
+}
+
 fn job_message() -> u32 {
     static MESSAGE: OnceLock<u32> = OnceLock::new();
     *MESSAGE.get_or_init(|| {
@@ -160,6 +171,11 @@ pub unsafe extern "C" fn flclash_window_message(
         return false;
     }
     WINDOW.store(hwnd, Ordering::Release);
+    if message != 0 && message == setup_quit_message() {
+        emit(WindowSignal::ShouldTerminate);
+        *result = 1;
+        return true;
+    }
     if message == job_message() {
         run_jobs();
         *result = 0;
