@@ -444,6 +444,15 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
           generateSection(
             title: '切换内核',
             items: [
+              ListItem.toggle(
+                title: const Text('主页启动时优先使用 Concord'),
+                subtitle: const Text('下次手动启动生效。未安装内核或网络设置不兼容时使用 Mihomo。'),
+                value: preferences.preferConcord,
+                onChanged: _busy
+                    ? null
+                    : (value) =>
+                          _perform(() => preferences.setPreferConcord(value)),
+              ),
               ListItem(
                 title: const Text('使用当前订阅切换到 Concord'),
                 subtitle: const Text(

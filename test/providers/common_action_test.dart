@@ -45,6 +45,45 @@ void main() {
     return container;
   }
 
+  group('Concord quick start', () {
+    const config = PatchClashConfig();
+    const network = NetworkProps();
+    test('keeps custom listeners, authentication, PAC and MITM on Mihomo', () {
+      expect(supportsConcordQuickStart(config, network, desktop: true), isTrue);
+      for (final patch in [
+        config.copyWith(allowLan: true),
+        config.copyWith(port: 8080),
+        config.copyWith(socksPort: 1080),
+        config.copyWith(redirPort: 1234),
+        config.copyWith(tproxyPort: 1234),
+        config.copyWith(mixedPort: 0),
+        config.copyWith(mode: Mode.direct),
+        config.copyWith(mitm: config.mitm.copyWith(enable: true)),
+      ]) {
+        expect(
+          supportsConcordQuickStart(patch, network, desktop: true),
+          isFalse,
+        );
+      }
+      for (final setting in [
+        network.copyWith(pacMode: true),
+        network.copyWith(
+          authentication: network.authentication.copyWith(enable: true),
+        ),
+      ]) {
+        expect(
+          supportsConcordQuickStart(config, setting, desktop: true),
+          isFalse,
+        );
+      }
+    });
+    test('desktop TUN requires Mihomo but Android uses the VPN service', () {
+      final tun = config.copyWith(tun: config.tun.copyWith(enable: true));
+      expect(supportsConcordQuickStart(tun, network, desktop: true), isFalse);
+      expect(supportsConcordQuickStart(tun, network, desktop: false), isTrue);
+    });
+  });
+
   group('CommonAction.updateMode', () {
     test('advances through every mode and wraps back to the first', () {
       final container = buildContainer();

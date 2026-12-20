@@ -1,4 +1,7 @@
 import 'dart:math' as math;
+import 'dart:async';
+import 'package:fl_clash/core/desktop/native_core.dart';
+import 'package:fl_clash/providers/native_core.dart';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/service_probe.dart';
@@ -43,15 +46,26 @@ class CurrentOutboundCard extends ConsumerStatefulWidget {
 
 class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
   late final OutboundIpProbe _probe;
+  StreamSubscription<bool>? _switches;
+  StreamSubscription<NativeCoreExit>? _exits;
+  void _refreshCore(Object event) {
+    if (mounted) setState(() {});
+  }
 
   @override
   void initState() {
     super.initState();
+    if (system.isDesktop) {
+      _switches = nativeCoreHandoff.busyChanges.listen(_refreshCore);
+      _exits = nativeCoreRuntime.exits.listen(_refreshCore);
+    }
     _probe = ref.read(outboundIpProbeProvider.notifier)..watch(routedOutbound);
   }
 
   @override
   void dispose() {
+    unawaited(_switches?.cancel());
+    unawaited(_exits?.cancel());
     _probe.unwatch(routedOutbound);
     super.dispose();
   }
@@ -69,7 +83,8 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
     final hasProfile = ref.watch(
       profilesProvider.select((state) => state.isNotEmpty),
     );
-    final isStart = ref.watch(isStartProvider);
+    final concord = nativeCoreRuntime.activeKind == NativeCoreKind.concord;
+    final isStart = ref.watch(isStartProvider) || concord;
     final suspended = isStart && ref.watch(suspendProvider);
     final rootAccess =
         rsFeature && (ref.watch(rootAccessProvider).value ?? false);
@@ -205,7 +220,8 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
                   child: Center(
                     child: _StartToggle(
                       size: metrics.buttonSize,
-                      enabled: hasProfile,
+                      enabled:
+                          (hasProfile || concord) && !nativeCoreHandoff.busy,
                       running: isStart,
                       suspended: suspended,
                     ),

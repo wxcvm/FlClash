@@ -28,6 +28,49 @@ void main() {
     store = await SharedPreferences.getInstance();
   });
 
+  group('homepage core preference', () {
+    test(
+      'new install selects Concord once and keeps the choice across migration',
+      () async {
+        await preferences.initCorePreference(hasDatabase: false);
+        expect(preferences.preferConcord, isTrue);
+        await preferences.setVersion(1);
+        await preferences.initCorePreference(hasDatabase: true);
+        expect(preferences.preferConcord, isTrue);
+        await preferences.setPreferConcord(false);
+        await preferences.initCorePreference(hasDatabase: false);
+        expect(preferences.preferConcord, isFalse);
+      },
+    );
+
+    test('a database alone is an existing installation', () async {
+      await preferences.initCorePreference(hasDatabase: true);
+      expect(preferences.preferConcord, isFalse);
+      await preferences.setPreferConcord(true);
+      await preferences.initCorePreference(hasDatabase: true);
+      expect(preferences.preferConcord, isTrue);
+    });
+
+    for (final key in [
+      configKey,
+      clashConfigKey,
+      'version',
+      'upgradeVersion',
+      'sharedState',
+      appliedConfigMd5Key,
+    ]) {
+      test(
+        'preserves existing core when $key exists even if corrupt',
+        () async {
+          await store.setString(key, '{');
+          await preferences.initCorePreference(hasDatabase: false);
+          expect(preferences.preferConcord, isFalse);
+          expect(store.getString(key), '{');
+        },
+      );
+    }
+  });
+
   group('applied config md5', () {
     test('round-trips a written md5 and forgets a cleared one', () async {
       expect(await preferences.getAppliedConfigMd5(), isNull);

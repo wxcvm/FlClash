@@ -440,6 +440,18 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
                   generateSection(
                     title: 'Concord',
                     items: [
+                      ListItem.toggle(
+                        title: const Text('主页启动时优先使用 Concord'),
+                        subtitle: const Text(
+                          '下次手动启动生效。未安装内核或网络设置不兼容时使用 Mihomo。',
+                        ),
+                        value: preferences.preferConcord,
+                        onChanged: !enabled
+                            ? null
+                            : (value) => _perform(
+                                () => preferences.setPreferConcord(value),
+                              ),
+                      ),
                       if (native && status?.engine == 'concord') ...[
                         ListItem(
                           title: const Text('读取 Concord 流量和策略组'),

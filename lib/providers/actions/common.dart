@@ -1,5 +1,23 @@
 part of '../action.dart';
 
+// The embedded desktop listener is loopback-only. Do not silently discard
+// custom listeners or PAC settings when choosing the homepage engine.
+bool supportsConcordQuickStart(
+  PatchClashConfig config,
+  NetworkProps network, {
+  required bool desktop,
+}) =>
+    !config.mitm.enable &&
+    !config.allowLan &&
+    !network.authentication.enable &&
+    config.mode == Mode.rule &&
+    config.socksPort == 0 &&
+    config.port == 0 &&
+    config.redirPort == 0 &&
+    config.tproxyPort == 0 &&
+    (!desktop ||
+        (!config.tun.enable && !network.pacMode && config.mixedPort > 0));
+
 @Riverpod(keepAlive: true)
 class CommonAction extends _$CommonAction {
   CoreController get _core => ref.read(coreHandlerProvider);
@@ -9,7 +27,136 @@ class CommonAction extends _$CommonAction {
   @override
   void build() {}
 
+  bool _startingPreferred = false;
+
   void toggleRunning() {
+    if (_startingPreferred || nativeCoreHandoff.busy) return;
+    if (system.isDesktop &&
+        nativeCoreRuntime.activeKind == NativeCoreKind.concord) {
+      unawaited(
+        globalState.safeRun(nativeCoreHandoff.deactivate, silence: false),
+      );
+      return;
+    }
+    if (preferences.preferConcord &&
+        ref.read(initProvider) &&
+        !ref.read(isStartProvider) &&
+        service?.nativeOwnsRuntime != true &&
+        (system.isDesktop || system.isAndroid)) {
+      _startingPreferred = true;
+      unawaited(
+        globalState
+            .safeRun(_startPreferred, silence: false)
+            .whenComplete(() => _startingPreferred = false),
+      );
+      return;
+    }
+    _toggleMihomo();
+  }
+
+  Future<void> _startPreferred() async {
+    final profile = ref.read(currentProfileProvider);
+    final config = ref.read(patchClashConfigProvider);
+    final network = ref.read(networkSettingProvider);
+    final android = system.isAndroid ? service : null;
+    if (profile == null ||
+        !supportsConcordQuickStart(
+          config,
+          network,
+          desktop: system.isDesktop,
+        )) {
+      _toggleMihomo();
+      return;
+    }
+    bool current() =>
+        ref.mounted &&
+        preferences.preferConcord &&
+        ref.read(currentProfileProvider) == profile &&
+        ref.read(patchClashConfigProvider) == config &&
+        ref.read(networkSettingProvider) == network &&
+        !ref.read(isStartProvider) &&
+        !nativeCoreHandoff.blocksMihomoStart &&
+        android?.nativeOwnsRuntime != true;
+    String? executable;
+    if (android != null) {
+      final status = await android.getNativeStatus();
+      if (!current() || status.state != 'STOPPED' || status.engine != 'idle') {
+        return;
+      }
+      if (!status.concordAvailable ||
+          !AndroidCoreActions(status, refreshFailed: false).canPrepareNative) {
+        _toggleMihomo();
+        return;
+      }
+    } else {
+      executable = await nativeCoreInstaller.installedExecutable(
+        NativeCoreKind.concord,
+      );
+      if (!current()) return;
+      if (executable == null) {
+        _toggleMihomo();
+        return;
+      }
+    }
+    final yaml = await ref
+        .read(setupActionProvider.notifier)
+        .getProfileWithId(profile.id);
+    if (!current()) return;
+    final directory = await Directory(
+      await appPath.homeDirPath,
+    ).createTemp('concord-clash-');
+    var retained = false;
+    try {
+      final file = await createConcordCandidate(
+        yaml,
+        directory,
+        android != null || config.mixedPort <= 0 ? 17890 : config.mixedPort,
+        androidSelection: android == null ? null : profile.selectedMap,
+      );
+      if (!current()) return;
+      if (android != null) {
+        final candidate = await file.rename(
+          join(directory.path, 'concord.json'),
+        );
+        final latest = await android.getNativeStatus();
+        if (!current() ||
+            !latest.concordAvailable ||
+            latest.state != 'STOPPED' ||
+            !AndroidCoreActions(
+              latest,
+              refreshFailed: false,
+            ).canPrepareNative) {
+          return;
+        }
+        retained = true;
+        final outcome = await android.startNativeCore(candidate.path);
+        retained = outcome.started;
+        if (!outcome.started) {
+          throw StateError('Concord 启动失败，请在内核管理中检查订阅或切回 Mihomo');
+        }
+      } else {
+        try {
+          await nativeCoreHandoff.activate(
+            NativeCoreSpec(
+              kind: NativeCoreKind.concord,
+              executable: executable!,
+              configPath: file.path,
+              profileId: profile.id,
+              selection: profile.selectedMap,
+            ),
+          );
+        } finally {
+          retained = nativeCoreRuntime.activeSpec?.configPath == file.path;
+        }
+      }
+    } finally {
+      if (!retained && await directory.exists()) {
+        await directory.delete(recursive: true);
+      }
+    }
+  }
+
+  void _toggleMihomo() {
     final running = !ref.read(isStartProvider);
     if (running && ref.read(coreStatusProvider) == CoreStatus.disconnected) {
       ref.read(setupActionProvider.notifier).resumeOnRestart();
