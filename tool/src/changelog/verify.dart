@@ -48,6 +48,7 @@ ChangelogCheck checkChangelog({
 
   final skipped = <String>[];
   for (final version in changelog.versions) {
+    if (atOrBeforeBoundary(version.tag, boundary)) continue;
     final reference = expectedByTag[version.tag];
     if (reference == null) {
       if (git.tagIsReachable(version.tag)) {

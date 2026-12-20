@@ -10,6 +10,19 @@ import 'render.dart';
 /// structured pipeline and are kept verbatim at the bottom of `CHANGELOG.md`.
 const frozenBoundaryTag = 'v0.8.96';
 
+/// This fork inherited upstream's structured entries through 0.9.5 but
+/// publishes only its own tags. Its v0.9.5 is not the upstream release.
+String changelogBoundary(String root) =>
+    resolve(root, '.github/releases/v0.9.5.md').existsSync()
+    ? 'v0.9.5'
+    : frozenBoundaryTag;
+
+bool atOrBeforeBoundary(String name, String boundary) {
+  final tag = VersionTag.tryParse(name);
+  final end = VersionTag.tryParse(boundary);
+  return tag != null && end != null && tag.compareTo(end) <= 0;
+}
+
 const changelogDataPath = 'changelog.json';
 
 const changelogMarkdownPath = 'CHANGELOG.md';
@@ -105,6 +118,10 @@ class ChangelogBuilder {
       );
     }
 
+    // Retain imported structured history in both JSON and Markdown.
+    versions.addAll(
+      kept.values.where((v) => atOrBeforeBoundary(v.tag, boundary)),
+    );
     return ChangelogBuildResult(
       changelog: Changelog(versions: versions),
       warnings: parser.warnings,

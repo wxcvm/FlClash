@@ -93,6 +93,33 @@ void main() {
     markdown: renderMarkdown(changelog),
   );
 
+  test('keeps the inherited boundary while checking later fork tags', () {
+    const frozen = ChangelogVersion(
+      version: '1.0.0',
+      tag: 'v1.0.0',
+      date: '2026-01-01',
+      groups: [],
+    );
+    final result = builder().build(recorded: Changelog(versions: [frozen]));
+    expect(result.changelog.versions.last, same(frozen));
+    expect(check(result.changelog).problems, isEmpty);
+    expect(
+      check(Changelog(versions: [frozen])).problems.single,
+      contains('v1.1.0'),
+    );
+  });
+
+  test(
+    'the fork starts from its inherited release instead of a missing tag',
+    () {
+      expect(changelogBoundary(repo.path), frozenBoundaryTag);
+      File(
+        '${repo.path}/.github/releases/v0.9.5.md',
+      ).createSync(recursive: true);
+      expect(changelogBoundary(repo.path), 'v0.9.5');
+    },
+  );
+
   test('merges and omit cover the entries git derives', () {
     final changelog = Changelog(
       versions: [

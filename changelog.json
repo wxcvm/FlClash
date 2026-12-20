@@ -2,6 +2,254 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "0.9.12",
+      "tag": "v0.9.12",
+      "date": "2026-12-20",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "7de79c5",
+              "scope": "concord",
+              "text": "Feed desktop requests and DNS views from the active RPC session"
+            },
+            {
+              "id": "436ea1a",
+              "scope": "core",
+              "text": "Prefer Concord on fresh manual starts and preserve existing installations"
+            },
+            {
+              "id": "57df388",
+              "scope": "concord",
+              "text": "Persist opt-in session usage with replay-safe acknowledgements and calendar rankings"
+            },
+            {
+              "id": "76c1a1d",
+              "scope": "concord",
+              "text": "Add desktop traffic dashboard and opt-in per-profile Tailscale"
+            },
+            {
+              "id": "a1a3090",
+              "scope": "android",
+              "text": "Select Concord for Android VPN and inspect its current groups and traffic"
+            },
+            {
+              "id": "50d7868",
+              "scope": "android",
+              "text": "Add Android native session controls and verify Concord library packaging"
+            },
+            {
+              "id": "bba745c",
+              "scope": "concord",
+              "text": "Build Concord, Tailscale and EasyTier libraries alongside the existing engines"
+            },
+            {
+              "id": "dd493ee",
+              "scope": "concord",
+              "text": "Control Concord through authenticated desktop sessions with verified group switching"
+            },
+            {
+              "id": "999696c",
+              "scope": "core",
+              "text": "Integrate Concord control protocols and align network authorization behavior"
+            },
+            {
+              "id": "693bbbb",
+              "scope": "theme",
+              "text": "Migrate untouched palettes to the upstream icon accent"
+            },
+            {
+              "id": "f4c4a92",
+              "scope": "desktop",
+              "text": "Run Concord as a verified standalone subscription core"
+            },
+            {
+              "id": "9f9c0bd",
+              "scope": "ui",
+              "text": "Migrate to Prism 56c7cded and guard held Escape at startup"
+            },
+            {
+              "id": "31afabc",
+              "scope": "icon",
+              "text": "Integrate upstream launcher assets and dark macOS icon layers"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "28790c8",
+              "scope": "helper",
+              "text": "Detect same-path stale services before reusing an upgraded installation"
+            },
+            {
+              "id": "285fe32",
+              "scope": "macos",
+              "text": "Separate Concord resources from nested signed code and verify app bundles"
+            },
+            {
+              "id": "20fd59b",
+              "scope": "tun",
+              "text": "Serialize privilege prompts and discard obsolete grants"
+            },
+            {
+              "id": "c66cc3f",
+              "scope": "android",
+              "text": "Observe physical handovers and suppress duplicate network reports"
+            },
+            {
+              "id": "c029da4",
+              "scope": "windows",
+              "text": "Ignore Teredo mapping churn in address notifications"
+            },
+            {
+              "id": "cdb1513",
+              "scope": "android",
+              "text": "Check install permission before both APK handoff paths"
+            },
+            {
+              "id": "ab06a9d",
+              "scope": "build",
+              "text": "Align release Flutter pin with upstream 3.50.3"
+            },
+            {
+              "id": "ec356a8",
+              "scope": "linux",
+              "text": "The app icon shows in the KDE Plasma overview on Wayland (cherry picked from commit b1983d925a54e70ca8b7ccd2cb0be7e646ac4a7d)"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.9.11",
+      "tag": "v0.9.11",
+      "date": "2026-12-14",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "8278f96",
+              "scope": "editor",
+              "text": "Distinguish desktop popups from touch selection on Android"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.9.10",
+      "tag": "v0.9.10",
+      "date": "2026-12-14",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "496af16",
+              "scope": "android",
+              "text": "Ship dual-core VPN management and guard engine re-entry"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "e98de4d",
+              "scope": "ci",
+              "text": "Use the release creation response instead of relisting a new draft"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.9.9",
+      "tag": "v0.9.9",
+      "date": "2026-12-14",
+      "prerelease": false,
+      "groups": []
+    },
+    {
+      "version": "0.9.8",
+      "tag": "v0.9.8",
+      "date": "2026-12-13",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "acd5513",
+              "scope": "core",
+              "text": "Index provider snapshots, coalesce refreshes and upgrade Prism for v0.9.8"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.9.7",
+      "tag": "v0.9.7",
+      "date": "2026-12-13",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "a40f1ab",
+              "scope": "ci",
+              "text": "Use verified Windows SDK extraction and restore Rust checks for v0.9.7"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.9.6",
+      "tag": "v0.9.6",
+      "date": "2026-12-13",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "113f596",
+              "scope": "core",
+              "text": "Unify route-scoped probes and verified handoffs for v0.9.6"
+            },
+            {
+              "id": "263a382",
+              "text": "Connect from one subscription link and simplify core switching"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "82dadc9",
+              "scope": "windows",
+              "text": "Preserve live connections across hotspot lease changes"
+            },
+            {
+              "id": "afc1b02",
+              "text": "Make FlClash probes and core handoffs path-safe"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.9.5",
       "tag": "v0.9.5",
       "date": "2026-11-26",

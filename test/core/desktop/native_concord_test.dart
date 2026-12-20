@@ -6,7 +6,6 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:drift/native.dart';
 import 'package:fl_clash/database/usage.dart';
-import 'package:fl_clash/core/desktop/concord_usage.dart';
 import 'package:fl_clash/core/clash_native_file.dart';
 import 'package:fl_clash/core/desktop/native_core.dart';
 import 'package:fl_clash/core/desktop/native_installer.dart';
@@ -197,7 +196,8 @@ dns: {enable: true, listen: '0.0.0.0:53'}
           );
           final session = runtime.concord!;
           final db = UsageDatabase(NativeDatabase.memory());
-          final usage = ConcordUsage(api, db);
+          usageDatabase = db;
+          final usage = session.usage;
           addTearDown(db.close);
           addTearDown(() async {
             if (!usage.closed) await usage.close();
@@ -205,8 +205,9 @@ dns: {enable: true, listen: '0.0.0.0:53'}
           final opened = Completer<String>();
           session.requests.listen(
             connections: (items, _, _) {
-              if (!opened.isCompleted && items.isNotEmpty)
+              if (!opened.isCompleted && items.isNotEmpty) {
                 opened.complete(items.first.id);
+              }
             },
             dns: (_, _) {},
             failed: (feed) => fail('Concord $feed watch failed'),
