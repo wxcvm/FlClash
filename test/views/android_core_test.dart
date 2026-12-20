@@ -1,3 +1,4 @@
+import 'package:fl_clash/pages/home.dart';
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/service.dart';
@@ -41,7 +42,7 @@ void main() {
     Service().nativeStatusUnavailable.value = false;
   });
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester, {Widget? home}) async {
     tester.view.physicalSize = const Size(360, 980);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -58,7 +59,7 @@ void main() {
         ],
         child: HostApp(
           builder: (context, child) => wrapAppScopes(context, child!),
-          home: const AndroidCoreView(readOnly: false),
+          home: home ?? const AndroidCoreView(readOnly: false),
         ),
       ),
     );
@@ -97,6 +98,34 @@ void main() {
     expect(find.text('停止 sing-box'), findsNothing);
     expect(reads, ['nativeCoreStatus']);
   });
+  testWidgets(
+    'home routes a restored Concord VPN to its controls and returns on stop',
+    (tester) async {
+      status['engine'] = 'concord';
+      status['concordAvailable'] = true;
+      final owner = Service().nativeStatus;
+      owner.value = AndroidNativeStatus.fromMap(status);
+      await open(
+        tester,
+        home: AndroidRuntimeHome(
+          status: owner,
+          child: const Text('normal home'),
+        ),
+      );
+      expect(find.text('停止 Concord'), findsOneWidget);
+      expect(find.text('FlClash · sing-box'), findsNothing);
+      expect(find.text('normal home'), findsNothing);
+      expect(reads, ['nativeCoreStatus']);
+      status['engine'] = 'idle';
+      status['state'] = 'STOPPED';
+      owner.value = AndroidNativeStatus.fromMap(status);
+      await tester.pumpAndSettle();
+      expect(find.text('normal home'), findsOneWidget);
+      expect(find.text('停止 Concord'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('older Android keeps useful Mihomo controls', (tester) async {
     status['available'] = false;
     status['sdk'] = 28;

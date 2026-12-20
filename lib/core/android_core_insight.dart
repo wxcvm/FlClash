@@ -68,7 +68,7 @@ class AndroidCoreInsight {
       return const AndroidCoreInsight(
         engine: '切换待完成',
         status: '状态未稳定',
-        explanation: '原生内核仍占有 VPN 运行环境，但当前没有确认 sing-box 正在运行。',
+        explanation: '原生内核仍占有 VPN 运行环境，当前运行状态尚未确认。',
         suggestion: '先检查运行状态，不应根据旧的节点测速自动切换。',
       );
     }

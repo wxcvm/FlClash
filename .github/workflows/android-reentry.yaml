@@ -7,11 +7,16 @@ on:
     inputs:
       tag:
         description: Published release to verify
-        required: true
+        required: false
+        type: string
+      candidate_run:
+        description: "Instead of a release, test a development APK from this branch's package run"
+        required: false
         type: string
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   reentry:
@@ -23,7 +28,33 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Verify candidate provenance and isolated package identity
+        if: inputs.candidate_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.candidate_run }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN" =~ ^[0-9]+$ && -z "$TAG" ]]
+          info=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN")
+          sha=$(jq -er --arg repo "$GITHUB_REPOSITORY" --arg branch "$GITHUB_REF_NAME" '
+            select(.head_repository.full_name==$repo and .head_branch==$branch and
+              .event=="workflow_dispatch" and .path==".github/workflows/build.yaml") | .head_sha' <<< "$info")
+          git merge-base --is-ancestor "$sha" HEAD
+          gh run download "$RUN" -n artifact-android -D candidate
+          apks=(candidate/*-android-amd64.apk)
+          test "${#apks[@]}" -eq 1
+          name=$(basename "${apks[0]}")
+          digest=$(jq -er --arg name "$name" --arg sha "$sha" '.artifacts[] | select(.name==$name and .commit==$sha) | .sha256' candidate/manifest.json)
+          echo "$digest  candidate/$name" | sha256sum -c -
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          "$aapt" dump badging "${apks[0]}" | grep -F "package: name='com.follow.clash.dev'"
+          cp "${apks[0]}" release.apk
+          echo 'FLCLASH_TEST_PACKAGE=com.follow.clash.dev' >> "$GITHUB_ENV"
+          echo "Candidate commit: $sha"
       - name: Verify published APK, source commit and signing identity
+        if: inputs.candidate_run == ''
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}

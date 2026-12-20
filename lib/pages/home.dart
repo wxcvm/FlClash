@@ -5,6 +5,7 @@ import 'package:fl_clash/models/common.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/views/config/android_native_dashboard.dart';
+import 'package:fl_clash/views/config/android_core.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
@@ -53,12 +54,33 @@ class HomePage extends ConsumerWidget {
       ),
     );
     if (android == null) return normal;
+    return AndroidRuntimeHome(status: android.nativeStatus, child: normal);
+  }
+}
+
+/// Keep a running VPN manageable across Activity recreation. The sing-box
+/// dashboard uses a different snapshot schema and cannot control Concord.
+class AndroidRuntimeHome extends StatelessWidget {
+  const AndroidRuntimeHome({
+    super.key,
+    required this.status,
+    required this.child,
+  });
+  final ValueListenable<AndroidNativeStatus?> status;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
     return ValueListenableBuilder<AndroidNativeStatus?>(
-      valueListenable: android.nativeStatus,
-      builder: (context, status, child) => status?.ownsRuntime == true
-          ? const AndroidNativeDashboard(home: true)
-          : child!,
-      child: normal,
+      valueListenable: status,
+      builder: (context, owner, normal) {
+        if (owner?.ownsRuntime != true) return normal!;
+        if (owner?.engine == 'sing-box') {
+          return const AndroidNativeDashboard(home: true);
+        }
+        return const AndroidCoreView(readOnly: false);
+      },
+      child: child,
     );
   }
 }
