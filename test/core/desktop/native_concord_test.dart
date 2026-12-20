@@ -13,6 +13,8 @@ import 'package:fl_clash/core/desktop/native_proxy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+class _LoopbackHttpOverrides extends HttpOverrides {}
+
 void main() {
   test('bundled Concord lookup matches platform staging', () {
     for (final abi in [Abi.macosArm64, Abi.macosX64]) {
@@ -162,7 +164,13 @@ dns: {enable: true, listen: '0.0.0.0:53'}
           request.response.close();
         });
         final runtime = NativeCoreRuntime();
-        final proxy = HttpClient();
+        // Another suite in the same bundle can install Flutter's fake HTTP
+        // client. Only this loopback proxy request needs a native client.
+        TestWidgetsFlutterBinding.ensureInitialized();
+        final proxy = HttpOverrides.runWithHttpOverrides(
+          () => HttpClient(),
+          _LoopbackHttpOverrides(),
+        );
         try {
           final lease = await ServerSocket.bind(
             InternetAddress.loopbackIPv4,
@@ -231,6 +239,7 @@ dns: {enable: true, listen: '0.0.0.0:53'}
               final response = await request.close().timeout(
                 const Duration(seconds: 3),
               );
+              expect(response.statusCode, HttpStatus.ok);
               expect(
                 await utf8.decoder
                     .bind(response)
