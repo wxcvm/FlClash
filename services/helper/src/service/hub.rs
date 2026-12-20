@@ -597,17 +597,35 @@ fn get_logs() -> impl Reply {
     )
 }
 
+const HELPER_SHA256_HEADER: &str = "x-flclash-helper-sha256";
+
+// Snapshot the running image before accepting clients. A package upgrade can
+// replace the on-disk file without replacing the process already serving RPC.
+static HELPER_SHA256: Lazy<io::Result<String>> = Lazy::new(|| {
+    #[cfg(target_os = "linux")]
+    let path = PathBuf::from("/proc/self/exe");
+    #[cfg(not(target_os = "linux"))]
+    let path = std::env::current_exe()?;
+    sha256_file(&mut File::open(path)?)
+});
+
 fn ping_response(result: Result<PathBuf, Error>) -> warp::reply::Response {
     let (value, status) = match result {
         Ok(path) => (path.to_string_lossy().into_owned(), StatusCode::OK),
         Err(error) => (error.to_string(), StatusCode::CONFLICT),
     };
-    warp::reply::with_header(
+    let mut response = warp::reply::with_header(
         warp::reply::with_status(value, status),
         PROTOCOL_VERSION_HEADER,
         PROTOCOL_VERSION,
     )
-    .into_response()
+    .into_response();
+    if let Ok(digest) = &*HELPER_SHA256 {
+        response
+            .headers_mut()
+            .insert(HELPER_SHA256_HEADER, digest.parse().unwrap());
+    }
+    response
 }
 
 fn ping_core_sha256_mismatch() -> warp::reply::Response {
@@ -818,6 +836,9 @@ pub(super) fn ensure_core_sha256_configured() -> anyhow::Result<()> {
     if EXPECTED_CORE_SHA256.is_empty() {
         anyhow::bail!("expected Core SHA256 is empty");
     }
+    if let Err(error) = &*HELPER_SHA256 {
+        anyhow::bail!("read running Helper digest: {error}");
+    }
     Ok(())
 }
 
@@ -947,6 +968,12 @@ mod tests {
     #[tokio::test]
     async fn ping_returns_running_helper_path_for_verified_core() {
         let response = ping_response(Ok(PathBuf::from("FlClashHelperService.exe")));
+        let mut image = File::open(std::env::current_exe().unwrap()).unwrap();
+        let expected = sha256_file(&mut image).unwrap();
+        assert_eq!(
+            response.headers().get(HELPER_SHA256_HEADER).unwrap(),
+            expected.as_str()
+        );
 
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(
