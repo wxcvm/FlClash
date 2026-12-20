@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/desktop/native_core.dart';
 import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
@@ -17,6 +18,11 @@ class ConnectionPoller {
     required Future<List<TrackerInfo>> Function()? reader,
     required bool Function() mounted,
   }) async {
+    final session = nativeCoreRuntime.concord;
+    if (session != null && reader == null) {
+      if (!session.requests.ready) return;
+      reader = () async => session.requests.active;
+    }
     final read = ++_reads;
     final log = ref.read(requestsProvider);
     final lineage = log.lineage;
@@ -33,7 +39,8 @@ class ConnectionPoller {
           ? await ref.read(coreHandlerProvider).getConnectionsWith(poll)
           : poll(const []);
       // A refresh after closing a connection can overlap a poll.
-      if (read < _shownRead ||
+      if (!identical(session, nativeCoreRuntime.concord) ||
+          read < _shownRead ||
           !mounted() ||
           !ref
               .read(requestsProvider.notifier)

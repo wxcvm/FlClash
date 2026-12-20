@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/desktop/native_core.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -222,6 +223,8 @@ class _RequestsViewState extends ConsumerState<RequestsView>
   }
 
   Future<void> _readHttp() async {
+    // The isolated profile never inherits Mihomo HTTPS capture.
+    if (nativeCoreRuntime.concord != null) return;
     final query =
         widget.httpQuery ??
         (ref.read(coreStatusProvider) == CoreStatus.connected
@@ -393,7 +396,8 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     final appLocalizations = context.appLocalizations;
     var cleared = false;
     try {
-      await _core.clearDnsCache();
+      await (nativeCoreRuntime.concord?.api.clearDnsCache() ??
+          _core.clearDnsCache());
       cleared = true;
     } catch (error) {
       commonPrint.log(
@@ -509,10 +513,16 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     );
   }
 
-  Future<void> _closeConnection(TrackerInfo trackerInfo) =>
-      _close(() => _core.closeConnection(trackerInfo.id));
+  Future<void> _closeConnection(TrackerInfo trackerInfo) => _close(
+    () => nativeCoreRuntime.closeTrackedConnection(
+      trackerInfo.id,
+      _core.closeConnection,
+    ),
+  );
 
   Future<void> _closeActiveConnections() async {
+    final session = nativeCoreRuntime.concord;
+    final lineage = ref.read(requestsProvider).lineage;
     final count = ref.read(requestsProvider).activeCount;
     if (count == 0) {
       return;
@@ -526,8 +536,15 @@ class _RequestsViewState extends ConsumerState<RequestsView>
       confirmText: appLocalizations.close,
       destructive: true,
     );
-    if (confirmed == true && mounted) {
-      await _close(_core.closeConnections);
+    if (confirmed == true &&
+        mounted &&
+        identical(session, nativeCoreRuntime.concord) &&
+        identical(lineage, ref.read(requestsProvider).lineage)) {
+      await _close(
+        session == null
+            ? _core.closeConnections
+            : () => session.api.closeConnections(),
+      );
     }
   }
 

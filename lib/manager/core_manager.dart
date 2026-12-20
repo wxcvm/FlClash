@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/core.dart';
+import 'package:fl_clash/core/desktop/concord_session.dart';
+import 'package:fl_clash/core/desktop/native_core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
@@ -30,6 +32,52 @@ class _CoreContainerState extends ConsumerState<CoreManager>
   CoreController get _core => ref.read(coreHandlerProvider);
   late final RouteTracker _routeTracker;
   bool _watchingProxyRoutes = false;
+  StreamSubscription<ConcordSession?>? _sessions;
+
+  void _followSession(ConcordSession? session) {
+    if (!mounted || !identical(session, nativeCoreRuntime.concord)) return;
+    final requests = ref.read(requestsProvider.notifier);
+    if (session == null) {
+      requests.closeAll();
+      return;
+    }
+    bool current() => mounted && identical(session, nativeCoreRuntime.concord);
+    requests.value = ConnectionLog(maxRequestsLength);
+    ref.read(dnsQueriesProvider.notifier).value = FixedList(
+      maxDnsQueriesLength,
+    );
+    ref.read(dnsQueryCountProvider.notifier).value = 0;
+    ref.read(requestCountProvider.notifier).value = 0;
+    session.requests.listen(
+      connections: (opened, counters, closed) {
+        if (!current()) return;
+        if (opened.isNotEmpty) {
+          requests.value = requests.value.open(opened);
+          ref
+              .read(requestCountProvider.notifier)
+              .update((n) => n + opened.length);
+        }
+        if (counters.isNotEmpty) requests.updateTraffic(counters);
+        if (closed.isNotEmpty) requests.close(closed);
+      },
+      dns: (queries, dropped) {
+        if (!current()) return;
+        final log = ref.read(dnsQueriesProvider.notifier);
+        if (queries.isNotEmpty) log.value = log.value.appendAll(queries);
+        ref
+            .read(dnsQueryCountProvider.notifier)
+            .update((n) => n + queries.length + dropped);
+      },
+      failed: (feed) {
+        if (current()) {
+          commonPrint.log(
+            'Concord $feed stream interrupted',
+            logLevel: LogLevel.warning,
+          );
+        }
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +88,12 @@ class _CoreContainerState extends ConsumerState<CoreManager>
   void initState() {
     super.initState();
     coreEventManager.addListener(this);
+    if (system.isDesktop) {
+      _sessions = nativeCoreRuntime.sessions.listen(_followSession);
+      if (nativeCoreRuntime.concord case final session?) {
+        scheduleMicrotask(() => _followSession(session));
+      }
+    }
     ref.read(updatingActionProvider.notifier);
     _routeTracker = ref.read(routeTrackerProvider.notifier);
     // The proxy page needs live selections even when the dashboard's
@@ -123,7 +177,9 @@ class _CoreContainerState extends ConsumerState<CoreManager>
       if (next == CoreStatus.connected && prev != CoreStatus.connected) {
         _syncLogStream();
       }
-      if (prev == CoreStatus.connected && next != CoreStatus.connected) {
+      if (nativeCoreRuntime.concord == null &&
+          prev == CoreStatus.connected &&
+          next != CoreStatus.connected) {
         ref.read(requestsProvider.notifier).closeAll();
       }
     }, fireImmediately: true);
@@ -143,6 +199,7 @@ class _CoreContainerState extends ConsumerState<CoreManager>
 
   @override
   void dispose() {
+    unawaited(_sessions?.cancel());
     coreEventManager.removeListener(this);
     if (_watchingProxyRoutes) {
       _routeTracker.detach();
@@ -191,6 +248,7 @@ class _CoreContainerState extends ConsumerState<CoreManager>
 
   @override
   void onRequest(TrackerInfo trackerInfo) async {
+    if (nativeCoreRuntime.concord != null) return;
     ref.read(requestsProvider.notifier).addRequest(trackerInfo);
     ref.read(requestCountProvider.notifier).update((count) => count + 1);
     super.onRequest(trackerInfo);
@@ -198,18 +256,21 @@ class _CoreContainerState extends ConsumerState<CoreManager>
 
   @override
   void onRequestTraffic(Map<String, RequestTraffic> traffic) {
+    if (nativeCoreRuntime.concord != null) return;
     ref.read(requestsProvider.notifier).updateTraffic(traffic);
     super.onRequestTraffic(traffic);
   }
 
   @override
   void onRequestsClosed(Set<String> ids) {
+    if (nativeCoreRuntime.concord != null) return;
     ref.read(requestsProvider.notifier).close(ids);
     super.onRequestsClosed(ids);
   }
 
   @override
   void onDns(DnsQuery dnsQuery) {
+    if (nativeCoreRuntime.concord != null) return;
     ref.read(dnsQueriesProvider.notifier).addQuery(dnsQuery);
     ref.read(dnsQueryCountProvider.notifier).update((count) => count + 1);
     super.onDns(dnsQuery);

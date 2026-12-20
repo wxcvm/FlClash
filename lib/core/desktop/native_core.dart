@@ -125,8 +125,20 @@ final class NativeCoreRuntime {
   Process? _process;
   NativeCoreKind? _activeKind;
   NativeCoreSpec? _activeSpec;
+  final _sessions = StreamController<ConcordSession?>.broadcast();
+  Stream<ConcordSession?> get sessions => _sessions.stream;
   ConcordSession? _concord;
   ConcordSession? get concord => _concord;
+
+  Future<void> closeTrackedConnection(
+    String id,
+    Future<void> Function(String) closeMihomo,
+  ) async {
+    final session = _concord;
+    if (session != null) return session.requests.closeOne(id);
+    if (!id.startsWith('concord:')) await closeMihomo(id);
+  }
+
   bool _starting = false;
   bool _stopping = false;
   bool _nativeMode = false;
@@ -321,10 +333,12 @@ final class NativeCoreRuntime {
       _process = process;
       _activeKind = spec.kind;
       _activeSpec = spec;
+      if (_concord != null) _sessions.add(_concord);
       _emitLog('${spec.kind.label} started (PID ${process.pid})');
       unawaited(
         process.exitCode.then((code) {
           if (identical(_process, process)) {
+            if (_concord != null) _sessions.add(null);
             unawaited(_concord?.close());
             _concord = null;
             _process = null;
@@ -362,6 +376,7 @@ final class NativeCoreRuntime {
       final session = _concord;
       _concord = null;
       if (session != null) {
+        _sessions.add(null);
         try {
           await session.usage.close().timeout(const Duration(seconds: 2));
         } catch (_) {
@@ -400,6 +415,7 @@ final class NativeCoreRuntime {
   Future<void> close() async {
     await stop();
     if (!_logs.isClosed) await _logs.close();
+    if (!_sessions.isClosed) await _sessions.close();
     if (!_exits.isClosed) await _exits.close();
   }
 }

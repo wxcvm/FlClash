@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
@@ -201,6 +202,15 @@ dns: {enable: true, listen: '0.0.0.0:53'}
           addTearDown(() async {
             if (!usage.closed) await usage.close();
           });
+          final opened = Completer<String>();
+          session.requests.listen(
+            connections: (items, _, _) {
+              if (!opened.isCompleted && items.isNotEmpty)
+                opened.complete(items.first.id);
+            },
+            dns: (_, _) {},
+            failed: (feed) => fail('Concord $feed watch failed'),
+          );
           await usage.start();
           expect(await session.connections(), isEmpty);
           await api.selectProxy('Choice', 'REJECT');
@@ -226,6 +236,10 @@ dns: {enable: true, listen: '0.0.0.0:53'}
                     .join()
                     .timeout(const Duration(seconds: 4)),
                 'concord-loopback-ok',
+              );
+              expect(
+                await opened.future.timeout(const Duration(seconds: 5)),
+                startsWith('concord:'),
               );
               await usage.close();
               expect(await db.recorded(), isTrue);

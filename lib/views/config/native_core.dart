@@ -550,7 +550,7 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
                       : () => _perform(_diagnose),
                 ),
             ],
-            footer: '默认使用 Mihomo。支持转换的订阅才切换内核，不修改原订阅。',
+            footer: '手动切换仅对当前会话生效，不修改原订阅。',
           ),
           if (active == NativeCoreKind.singBox ||
               active == NativeCoreKind.concord)

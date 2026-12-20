@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart';
 
 import 'package:fl_clash/database/usage.dart';
 import 'concord_usage.dart';
+import 'concord_requests.dart';
 import '../api/core_api.dart';
 import '../api/core_client.dart';
 import '../api/frame_channel.dart';
@@ -21,6 +22,7 @@ final class ConcordSession {
   final _LocalChannel _channel;
   final CoreClient _client;
   final RpcCoreApi api;
+  late final requests = ConcordRequests(api);
   late final usage = ConcordUsage(api, usageDatabase);
 
   ConcordSession._(this._channel, this._client) : api = RpcCoreApi(_client);
@@ -103,6 +105,7 @@ final class ConcordSession {
   }
 
   Future<void> close() async {
+    await requests.dispose();
     if (!usage.closed) {
       try {
         await usage.close().timeout(const Duration(seconds: 2));
