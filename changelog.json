@@ -81,6 +81,11 @@
           "type": "fix",
           "entries": [
             {
+              "id": "2f779af",
+              "scope": "android",
+              "text": "Restore the active VPN engine's controls on re-entry and test isolated APKs"
+            },
+            {
               "id": "28790c8",
               "scope": "helper",
               "text": "Detect same-path stale services before reusing an upgraded installation"

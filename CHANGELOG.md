@@ -20,6 +20,7 @@
 
 **Bug Fixes**
 
+- **android** Restore the active VPN engine's controls on re-entry and test isolated APKs (2f779af)
 - **helper** Detect same-path stale services before reusing an upgraded installation (28790c8)
 - **macos** Separate Concord resources from nested signed code and verify app bundles (285fe32)
 - **tun** Serialize privilege prompts and discard obsolete grants (20fd59b)
