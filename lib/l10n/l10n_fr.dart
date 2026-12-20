@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -619,7 +618,8 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other:
           'Fermer les $count connexions actives ? Les applications qui les utilisent se reconnectent d\'elles-mêmes, mais les téléchargements et appels en cours peuvent être coupés.',
-      one: 'Fermer la connexion active ? L\'application qui l\'utilise se reconnecte d\'elle-même, mais un téléchargement ou un appel en cours peut être coupé.',
+      one:
+          'Fermer la connexion active ? L\'application qui l\'utilise se reconnecte d\'elle-même, mais un téléchargement ou un appel en cours peut être coupé.',
     );
     return '$_temp0';
   }
@@ -3514,7 +3514,8 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other:
           '$label règles SUB-RULE ont été abandonnées, car les profils personnalisés ne prennent pas en charge les sous-règles',
-      one: '1 règle SUB-RULE a été abandonnée, car les profils personnalisés ne prennent pas en charge les sous-règles',
+      one:
+          '1 règle SUB-RULE a été abandonnée, car les profils personnalisés ne prennent pas en charge les sous-règles',
     );
     return '$_temp0';
   }
@@ -4512,4 +4513,112 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get codexProxyStandardUserRequired =>
       'Quittez FlClash et rouvrez-le normalement depuis le menu Démarrer, sans droits d’administrateur, puis lancez Codex ici.';
+
+  @override
+  String get startupEngine => 'Cœur par défaut';
+
+  @override
+  String get smartEngine => 'Auto · préférer Concord';
+
+  @override
+  String engineNext(Object name) {
+    return 'Prochaine connexion : $name';
+  }
+
+  @override
+  String engineUse(Object name) {
+    return 'Connexion avec $name';
+  }
+
+  @override
+  String engineSwitch(Object name) {
+    return 'Passer à $name';
+  }
+
+  @override
+  String get engineMissing => 'Cœur non installé';
+
+  @override
+  String get engineListeners =>
+      'Ports personnalisés ou partage LAN : Mihomo requis';
+
+  @override
+  String get engineAuth => 'Authentification du proxy : Mihomo requis';
+
+  @override
+  String get engineVpn => 'Activez le VPN Android';
+
+  @override
+  String get engineConcordOnly => 'Tailscale et MITM nécessitent Concord';
+
+  @override
+  String get engineRejected => 'Échec du démarrage avec ce profil';
+
+  @override
+  String get engineRestart =>
+      'Les changements prendront effet à la prochaine connexion.';
+
+  @override
+  String engineBlocked(Object reason) {
+    return 'Changement impossible : $reason';
+  }
+
+  @override
+  String engineFallback(Object reason) {
+    return 'Mihomo utilisé : $reason';
+  }
+
+  @override
+  String get engineStopFirst => 'Déconnectez le VPN actuel';
+
+  @override
+  String get engineConnectFirst => 'Connectez-vous avec Concord';
+
+  @override
+  String get engineOptions => 'Autres options de connexion';
+
+  @override
+  String get engineDisconnect => 'Déconnecter';
+
+  @override
+  String get enginePreflight => 'Vérifier la compatibilité';
+
+  @override
+  String get engineReading => 'Vérification de la configuration…';
+
+  @override
+  String get engineUpdated => 'Réglages modifiés. Réessayez.';
+
+  @override
+  String get tailnetProfile => 'Tailscale pour ce profil';
+
+  @override
+  String get meshNetworks => 'Réseau maillé';
+
+  @override
+  String get usageDay => 'Jour';
+
+  @override
+  String get usageWeek => 'Semaine';
+
+  @override
+  String get usageMonth => 'Mois';
+
+  @override
+  String get usageApps => 'Applications';
+
+  @override
+  String get usageDomains => 'Domaines';
+
+  @override
+  String get usageNodes => 'Nœuds';
+
+  @override
+  String get usageHosts => 'Noms d’hôte';
+
+  @override
+  String get usagePrevious => 'Précédent';
+
+  @override
+  String get usageNext => 'Suivant';
 }

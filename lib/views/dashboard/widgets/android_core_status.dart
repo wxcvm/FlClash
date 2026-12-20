@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:fl_clash/core/android_core_insight.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/state.dart';
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/providers/action.dart';
+import 'package:fl_clash/core/start_policy.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/config/android_core.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -17,11 +20,15 @@ class AndroidCoreStatusCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final runtime = Service();
+    final l = context.appLocalizations;
+    final message = ref.watch(commonActionProvider.notifier).startMessage;
     final hasProfile = ref.watch(
       currentProfileProvider.select((p) => p != null),
     );
     return ListenableBuilder(
       listenable: Listenable.merge([
+        preferences.startupCore,
+        message,
         runtime.nativeStatus,
         runtime.nativeStatusUnavailable,
       ]),
@@ -73,15 +80,11 @@ class AndroidCoreStatusCard extends ConsumerWidget {
                 ],
               ),
               Text(
-                status?.available == true &&
-                        !runtime.nativeStatusUnavailable.value &&
-                        !status!.ownsRuntime &&
-                        hasProfile &&
-                        status.state == 'STARTED'
-                    ? status.concordAvailable
-                          ? '三内核可用 · 检查订阅或切换到 Concord、sing-box'
-                          : '双内核可用 · 检查订阅兼容性或切换到 sing-box'
-                    : insight.suggestion,
+                message.value.isNotEmpty
+                    ? message.value
+                    : !hasProfile || runtime.nativeStatusUnavailable.value
+                    ? insight.suggestion
+                    : l.engineNext(preferences.startupCore.value.label(l)),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),

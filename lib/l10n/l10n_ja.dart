@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -4248,4 +4247,110 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get codexProxyStandardUserRequired =>
       'FlClash を終了し、管理者としてではなくスタート メニューから通常どおり開き直してから、ここで Codex を起動してください。';
+
+  @override
+  String get startupEngine => '既定のコア';
+
+  @override
+  String get smartEngine => '自動 · Concord 優先';
+
+  @override
+  String engineNext(Object name) {
+    return '次回の接続：$name';
+  }
+
+  @override
+  String engineUse(Object name) {
+    return '$name で接続';
+  }
+
+  @override
+  String engineSwitch(Object name) {
+    return '$name に切り替え';
+  }
+
+  @override
+  String get engineMissing => 'コア未インストール';
+
+  @override
+  String get engineListeners => 'カスタムポートまたは LAN 共有には Mihomo が必要です';
+
+  @override
+  String get engineAuth => 'プロキシ認証には Mihomo が必要です';
+
+  @override
+  String get engineVpn => 'Android VPN を有効にしてください';
+
+  @override
+  String get engineConcordOnly => 'Tailscale と MITM には Concord が必要です';
+
+  @override
+  String get engineRejected => '現在の設定でコアを起動できませんでした';
+
+  @override
+  String get engineRestart => '次回の接続時に反映されます。';
+
+  @override
+  String engineBlocked(Object reason) {
+    return '切替不可：$reason';
+  }
+
+  @override
+  String engineFallback(Object reason) {
+    return 'Mihomo を使用：$reason';
+  }
+
+  @override
+  String get engineStopFirst => '現在の VPN を切断してください';
+
+  @override
+  String get engineConnectFirst => 'Concord で接続してください';
+
+  @override
+  String get engineOptions => 'その他の接続方法';
+
+  @override
+  String get engineDisconnect => '切断';
+
+  @override
+  String get enginePreflight => '互換性を確認';
+
+  @override
+  String get engineReading => '設定を確認中…';
+
+  @override
+  String get engineUpdated => '接続設定が変更されました。再試行してください。';
+
+  @override
+  String get tailnetProfile => 'この設定で Tailscale を使用';
+
+  @override
+  String get meshNetworks => 'メッシュネットワーク';
+
+  @override
+  String get usageDay => '日';
+
+  @override
+  String get usageWeek => '週';
+
+  @override
+  String get usageMonth => '月';
+
+  @override
+  String get usageApps => 'アプリ';
+
+  @override
+  String get usageDomains => 'ドメイン';
+
+  @override
+  String get usageNodes => 'ノード';
+
+  @override
+  String get usageHosts => 'ホスト名';
+
+  @override
+  String get usagePrevious => '前へ';
+
+  @override
+  String get usageNext => '次へ';
 }

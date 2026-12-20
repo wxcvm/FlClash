@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/providers/concord_features.dart';
+import 'core_picker.dart';
 import 'package:fl_clash/common/boot_record.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -33,6 +35,7 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
   final Service _service = Service();
   AppExitInfo? _lastExit;
   String _result = '';
+  bool _more = false;
   bool _busy = false;
   bool _refreshFailed = false;
   bool _refreshing = false;
@@ -83,7 +86,7 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
     if (_busy || _refreshing) return;
     setState(() {
       _busy = true;
-      _progress = '正在处理…';
+      _progress = context.appLocalizations.engineReading;
       _result = '';
     });
     try {
@@ -101,39 +104,6 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
       await _refresh();
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  Map<String, dynamic>? _concordSnapshot;
-
-  Future<String> _refreshConcord() async {
-    final before = _service.nativeStatus.value;
-    if (before?.engine != 'concord') return 'Concord 未运行';
-    final data = await _service.getNativeSnapshot();
-    final current = _service.nativeStatus.value;
-    if (!mounted ||
-        current?.engine != 'concord' ||
-        current?.startedAt != before?.startedAt) {
-      return '内核会话已变化，请重新读取';
-    }
-    setState(
-      () => _concordSnapshot = {...data, 'startedAt': current!.startedAt},
-    );
-    return '已读取 Concord 运行快照';
-  }
-
-  Future<String> _selectConcord(
-    String name,
-    String value,
-    int generation,
-  ) async {
-    await _service.selectNativeOutbound(name, value, generation: generation);
-    final result = await _refreshConcord();
-    final data = _concordSnapshot;
-    if (data == null || data['generation'] != generation) return result;
-    final groups = (data['groups'] as List).whereType<Map>();
-    return groups.any((g) => g['name'] == name && g['now'] == value)
-        ? 'Concord 已确认切换至 $value'
-        : '未确认节点变化，请重新读取';
   }
 
   Future<String> _prepare({
@@ -167,6 +137,9 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
           directory,
           17890,
           androidSelection: original!.selectedMap,
+          profileId: original.id,
+          tailscale: preferences.tailnetProfiles.value.contains(original.id),
+          includeMitm: ref.read(patchClashConfigProvider).mitm.enable,
         );
         candidate = await prepared.rename('${directory.path}/concord.json');
       } else if (source != null) {
@@ -250,7 +223,19 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
     return start ? '已请求启动 Mihomo' : '已请求停止 Mihomo';
   }
 
+  Future<void> _flushUsage() async {
+    try {
+      await ref
+          .read(concordUsageProvider)
+          ?.collect()
+          .timeout(const Duration(seconds: 2));
+    } catch (_) {
+      commonPrint.log('Could not flush Concord usage on disconnect');
+    }
+  }
+
   Future<String> _switchToMihomo() async {
+    await _flushUsage();
     final latest = await _service.getNativeStatus();
     if (!mounted) return '已取消切换';
     if (!AndroidCoreActions(latest, refreshFailed: false).nativeRunning) {
@@ -262,6 +247,7 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
   }
 
   Future<String> _stop() async {
+    await _flushUsage();
     final latest = await _service.getNativeStatus();
     if (!mounted) return '已取消停止';
     if (!AndroidCoreActions(latest, refreshFailed: false).canStopNative) {
@@ -272,9 +258,10 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
 
   @override
   Widget build(BuildContext context) {
+    final l = context.appLocalizations;
     final profile = ref.watch(currentProfileProvider);
     return BaseScaffold(
-      title: widget.readOnly ? '内核状态' : '内核管理',
+      title: widget.readOnly ? l.coreStatus : l.core,
       body: ListenableBuilder(
         listenable: Listenable.merge([
           _service.nativeStatus,
@@ -300,276 +287,100 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
           final sdk = status?.sdk ?? 0;
           final colors = context.colorScheme;
           final active = native || running;
+          final current = !active
+              ? null
+              : switch (status?.engine) {
+                  'concord' => StartupCore.concord,
+                  'sing-box' => StartupCore.singBox,
+                  _ => StartupCore.mihomo,
+                };
           return ListView(
             padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
               top: context.sectionsTopPadding,
               bottom: 24 + context.bottomInset,
             ),
             children: [
-              DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: active
-                      ? colors.primaryContainer
-                      : colors.surfaceBright,
-                  shape: AppShape.all(AppCorner.xl),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 10,
-                    children: [
-                      Row(
-                        children: [
-                          GlyphIcon(
-                            AppGlyphs.cpu,
+              generateSection(
+                items: [
+                  ListItem(
+                    leading: const GlyphIcon(AppGlyphs.cpu),
+                    title: Text(
+                      insight.engine,
+                      style: AppTextStyle.title2.of(context, emphasized: true),
+                    ),
+                    trailing: Text(
+                      insight.status,
+                      style: AppTextStyle.subheadline
+                          .of(context)
+                          .copyWith(
                             color: active
-                                ? colors.onPrimaryContainer
-                                : colors.onSurface,
+                                ? colors.success
+                                : colors.onSurfaceVariant,
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              insight.engine,
-                              style: AppTextStyle.title2
-                                  .of(context, emphasized: true)
-                                  .copyWith(
-                                    color: active
-                                        ? colors.onPrimaryContainer
-                                        : colors.onSurface,
-                                  ),
-                            ),
-                          ),
-                          Text(
-                            insight.status,
-                            style: AppTextStyle.subheadline
-                                .of(context, emphasized: true)
-                                .copyWith(
-                                  color: active
-                                      ? colors.onPrimaryContainer
-                                      : colors.onSurface,
-                                ),
-                          ),
-                        ],
-                      ),
-                      Text(
-                        active && (status?.startedAt ?? 0) > 0
-                            ? '启动于 ${_stamp(status!.startedAt)}'
-                            : insight.explanation,
-                        style: AppTextStyle.footnote
-                            .of(context)
-                            .copyWith(
-                              color: active
-                                  ? colors.onPrimaryContainer
-                                  : colors.onSurfaceVariant,
-                            ),
-                      ),
-                    ],
+                    ),
+                    subtitle: Text(
+                      active && (status?.startedAt ?? 0) > 0
+                          ? _stamp(status!.startedAt)
+                          : insight.explanation,
+                    ),
                   ),
-                ),
+                  if (!widget.readOnly && !native)
+                    ListItem.open(
+                      leading: const GlyphIcon(AppGlyphs.proxies),
+                      title: Text(l.profile),
+                      subtitle: Text(profile?.realLabel ?? l.profiles),
+                      builder: (_) => const ProfilesView(),
+                    ),
+                  if (failed || !actions.settled)
+                    ListItem(
+                      leading: const GlyphIcon(AppGlyphs.refresh),
+                      title: Text(_refreshing ? l.engineReading : l.retry),
+                      onTap: _busy || _refreshing
+                          ? null
+                          : () => unawaited(_refresh()),
+                    ),
+                ],
               ),
               if (_busy || _result.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(top: 16),
+                  padding: const EdgeInsets.only(top: 12),
                   child: SelectableText(_busy ? _progress : _result),
                 ),
-              generateSection(
-                title: '连接配置',
-                items: [
-                  if (!widget.readOnly)
-                    ListItem.open(
-                      leading: const GlyphIcon(AppGlyphs.proxies),
-                      title: const Text('当前订阅'),
-                      subtitle: Text(profile?.realLabel ?? '导入或选择订阅'),
-                      widget: const ProfilesView(),
-                    )
-                  else
-                    ListItem(
-                      title: const Text('当前订阅'),
-                      subtitle: Text(profile?.realLabel ?? '未选择'),
-                    ),
-                  ListItem(
-                    leading: const GlyphIcon(AppGlyphs.refresh),
-                    title: Text(
-                      _refreshing
-                          ? '正在刷新…'
-                          : failed
-                          ? '重试读取状态'
-                          : '刷新运行状态',
-                    ),
-                    onTap: _busy || _refreshing
-                        ? null
-                        : () => unawaited(_refresh()),
-                  ),
-                ],
-              ),
               if (!widget.readOnly) ...[
-                generateSection(
-                  title: 'Mihomo',
-                  items: [
-                    if (native)
-                      ListItem(
-                        leading: const GlyphIcon(AppGlyphs.cpu),
-                        title: const Text('切回 Mihomo'),
-                        subtitle: const Text('使用原订阅与节点设置'),
-                        onTap: enabled ? () => _perform(_switchToMihomo) : null,
-                      )
-                    else if (actions.canControlMihomo)
-                      ListItem(
-                        leading: GlyphIcon(
-                          AppGlyphs.playPause(running ? 1 : 0),
-                        ),
-                        title: Text(running ? '停止 Mihomo' : '启动 Mihomo'),
-                        subtitle: Text(
-                          running
-                              ? '停止当前 VPN 连接'
-                              : profile == null
-                              ? '请先选择订阅'
-                              : '使用当前 Clash 配置',
-                        ),
-                        onTap: enabled && (running || profile != null)
-                            ? () => _perform(() => _mihomo(!running))
-                            : null,
-                      )
-                    else
-                      const ListItem(title: Text('等待服务状态稳定')),
-                  ],
+                CorePicker(
+                  android: status,
+                  active: current,
+                  enabled: enabled && actions.settled,
+                  perform: _perform,
+                  onMihomo: native ? _switchToMihomo : () => _mihomo(true),
+                  onStop: status?.ownsRuntime == true
+                      ? _stop
+                      : () => _mihomo(false),
+                  onCheck: (concord) =>
+                      _prepare(checkOnly: true, concord: concord),
                 ),
-                if (status?.concordAvailable == true ||
-                    status?.engine == 'concord')
+                if (native && status?.engine == 'sing-box')
                   generateSection(
-                    title: 'Concord',
                     items: [
-                      ListItem.toggle(
-                        title: const Text('主页启动时优先使用 Concord'),
-                        subtitle: const Text(
-                          '下次手动启动生效。未安装内核或网络设置不兼容时使用 Mihomo。',
-                        ),
-                        value: preferences.preferConcord,
-                        onChanged: !enabled
-                            ? null
-                            : (value) => _perform(
-                                () => preferences.setPreferConcord(value),
-                              ),
+                      ListItem.open(
+                        title: const Text('节点、流量与日志'),
+                        widget: const AndroidNativeDashboard(),
                       ),
-                      if (native && status?.engine == 'concord') ...[
-                        ListItem(
-                          title: const Text('读取 Concord 流量和策略组'),
-                          onTap: enabled
-                              ? () => _perform(_refreshConcord)
-                              : null,
-                        ),
-                        if (_concordSnapshot case final data?
-                            when data['startedAt'] == status?.startedAt) ...[
-                          ListItem(
-                            title: Text(
-                              "↑ ${data['upload']} B/s  ↓ ${data['download']} B/s",
-                            ),
-                          ),
-                          for (final group
-                              in (data['groups'] as List).whereType<Map>())
-                            if (group['type'].toString().toLowerCase() ==
-                                    'selector' &&
-                                group['hidden'] != true &&
-                                group['all'] is List &&
-                                (group['all'] as List).contains(group['now']))
-                              ListItem<String>.options(
-                                title: Text(group['name'] as String),
-                                options: (group['all'] as List).cast<String>(),
-                                value: group['now'] as String,
-                                textBuilder: (value) => value,
-                                onChanged: (value) => _perform(
-                                  () => _selectConcord(
-                                    group['name'] as String,
-                                    value,
-                                    data['generation'] as int,
-                                  ),
-                                ),
-                              ),
-                        ],
-                        ListItem(
-                          title: const Text('停止 Concord'),
-                          onTap: enabled ? () => _perform(_stop) : null,
-                        ),
-                      ] else ...[
-                        ListItem(
-                          title: const Text('检查 Concord 兼容性'),
-                          subtitle: const Text('在独立进程检查当前订阅，不切换 VPN'),
-                          onTap: ready && profile != null
-                              ? () => _perform(
-                                  () =>
-                                      _prepare(concord: true, checkOnly: true),
-                                )
-                              : null,
-                        ),
-                        ListItem(
-                          title: const Text('使用当前订阅切换到 Concord'),
-                          subtitle: const Text(
-                            '使用 Android VPN 接管流量，切换失败时尝试恢复原连接',
-                          ),
-                          onTap: ready && profile != null
-                              ? () => _perform(() => _prepare(concord: true))
-                              : null,
-                        ),
-                      ],
                     ],
                   ),
-                if (status?.engine != 'concord')
+                if (available && !native)
                   generateSection(
-                    title: 'sing-box',
                     items: [
-                      if (native)
-                        ListItem.open(
-                          leading: const GlyphIcon(AppGlyphs.bolt),
-                          title: const Text('节点、流量与日志'),
-                          subtitle: const Text('查看运行数据与策略组'),
-                          widget: const AndroidNativeDashboard(),
-                        ),
-                      if (actions.canStopNative)
-                        ListItem(
-                          title: Text(native ? '停止 sing-box' : '释放 VPN 并清理会话'),
-                          onTap: enabled ? () => _perform(_stop) : null,
-                        )
-                      else if (failed || !actions.settled)
-                        const ListItem(title: Text('等待服务确认状态'))
-                      else if (!available)
-                        ListItem(
-                          title: Text(
-                            sdk > 0 && sdk < 29
-                                ? '需要 Android 10 或更高版本'
-                                : '未检测到原生组件',
-                          ),
-                          subtitle: Text(
-                            sdk > 0 && sdk < 29
-                                ? '当前系统可继续使用 Mihomo'
-                                : '请安装包含双内核的 Android 安装包，再刷新状态。',
-                          ),
-                        )
-                      else ...[
-                        ListItem(
-                          leading: const GlyphIcon(AppGlyphs.checkCircle),
-                          title: const Text('检查订阅兼容性'),
-                          subtitle: const Text('只做配置预检，不切换 VPN'),
-                          onTap: ready && profile != null
-                              ? () => _perform(() => _prepare(checkOnly: true))
-                              : null,
-                        ),
-                        ListItem(
-                          leading: const GlyphIcon(AppGlyphs.bolt),
-                          title: const Text('使用当前订阅切换'),
-                          subtitle: Text(
-                            profile == null
-                                ? '请先选择订阅'
-                                : '先校验配置，启动失败时尝试恢复 Mihomo',
-                          ),
-                          onTap: ready && profile != null
-                              ? () => _perform(() => _prepare())
-                              : null,
-                        ),
+                      ListItem(
+                        title: Text(l.engineOptions),
+                        trailing: Text(_more ? '−' : '+'),
+                        onTap: () => setState(() => _more = !_more),
+                      ),
+                      if (_more) ...[
                         ListItem(
                           leading: const GlyphIcon(AppGlyphs.listAdd),
                           title: const Text('仅导入兼容节点'),
-                          subtitle: const Text('全局代理 · 系统 DNS · 确认后切换'),
+                          subtitle: const Text('sing-box · 全局代理 · 系统 DNS'),
                           onTap: ready && profile != null
                               ? () => _perform(() => _prepare(nodesOnly: true))
                               : null,
@@ -577,7 +388,7 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
                         ListItem(
                           leading: const GlyphIcon(AppGlyphs.code),
                           title: const Text('从 JSON 文件启动'),
-                          subtitle: const Text('选择包含 TUN 入站的 sing-box 原生配置'),
+                          subtitle: const Text('sing-box · TUN'),
                           onTap: ready
                               ? () => _perform(() => _prepare(fromFile: true))
                               : null,
@@ -596,6 +407,9 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
                       [
                         if (sdk > 0) 'Android API $sdk',
                         'Mihomo 内置',
+                        if (status?.concordAvailable == true && !failed)
+                          'Concord',
+                        if (sdk > 0 && sdk < 29) '需要 Android 10 或更高版本',
                         if (status != null && !failed)
                           available ? 'sing-box 已安装' : 'sing-box 不可用',
                       ].join(' · '),

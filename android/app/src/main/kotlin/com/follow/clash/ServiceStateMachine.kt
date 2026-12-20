@@ -199,11 +199,12 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         return host.scope.async { outcome.await() == StartOutcome.STARTED }
     }
 
-    fun requestNativeStart(config: File): Deferred<NativeStartResult> {
+    fun requestNativeStart(config: File, allowFallback: Boolean = false): Deferred<NativeStartResult> {
         val request = createRequest(running = true)
         return host.scope.async {
             val result = startPreparationLock.withLock preparation@ {
-                val options = sharedState.vpnOptions?.copy(enable = true, nativeConfigPath = config.path)
+                val source = sharedState
+                val options = source.vpnOptions?.copy(enable = true, nativeConfigPath = config.path)
                     ?: return@preparation NativeStartResult(false, false, MISSING_CONFIG_MESSAGE)
                 if (!isCurrent(request)) return@preparation NativeStartResult(false, false, "Superseded")
                 if (!prepareVpn(options)) return@preparation NativeStartResult(false, false, VPN_PERMISSION_MESSAGE)
@@ -211,11 +212,20 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
                     if (!isCurrent(request)) return@transition NativeStartResult(false, false, "Superseded")
                     transitioning(RunState.STARTING) {
                         try {
-                            host.startNativeService(options).also { outcome ->
-                                if (outcome.started) {
-                                    manualNativePath = config.path
-                                    nativeRunToken = request
-                                }
+                            val idle = host.runtime == null && !host.hasNativeOwner
+                            val outcome = host.startNativeService(options)
+                            if (outcome.started) {
+                                manualNativePath = config.path
+                                nativeRunToken = request
+                                outcome
+                            } else if (allowFallback && idle && isCurrent(request) && source == sharedState &&
+                                source.setupParams != null && host.runtime == null && !host.hasNativeOwner) {
+                                val fallback = options.copy(nativeConfigPath = null)
+                                val restored = host.startService(withLocalNetworkFallback(fallback))
+                                if (restored) manualNativePath = null
+                                outcome.copy(restoredMihomo = restored && isCurrent(request))
+                            } else {
+                                outcome
                             }
                         } catch (error: CancellationException) {
                             throw error

@@ -37,16 +37,35 @@ void main() {
         await preferences.setVersion(1);
         await preferences.initCorePreference(hasDatabase: true);
         expect(preferences.preferConcord, isTrue);
-        await preferences.setPreferConcord(false);
+        await preferences.setStartupCore(StartupCore.mihomo);
         await preferences.initCorePreference(hasDatabase: false);
         expect(preferences.preferConcord, isFalse);
+      },
+    );
+
+    test(
+      'legacy preference migrates once and pinned cores and tailnets survive restart',
+      () async {
+        await store.setBool('preferConcordOnStart', true);
+        await preferences.initCorePreference(hasDatabase: true);
+        expect(preferences.startupCore.value, StartupCore.automatic);
+        await preferences.setStartupCore(StartupCore.singBox);
+        await preferences.setTailnet(17, true);
+        await preferences.setTailnet(23, true);
+        await preferences.setTailnet(23, false);
+        await preferences.initCorePreference(hasDatabase: true);
+        expect(preferences.startupCore.value, StartupCore.singBox);
+        expect(preferences.tailnetProfiles.value, {17});
+        await preferences.setStartupCore(StartupCore.concord);
+        await preferences.initCorePreference(hasDatabase: true);
+        expect(preferences.startupCore.value, StartupCore.concord);
       },
     );
 
     test('a database alone is an existing installation', () async {
       await preferences.initCorePreference(hasDatabase: true);
       expect(preferences.preferConcord, isFalse);
-      await preferences.setPreferConcord(true);
+      await preferences.setStartupCore(StartupCore.automatic);
       await preferences.initCorePreference(hasDatabase: true);
       expect(preferences.preferConcord, isTrue);
     });

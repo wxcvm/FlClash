@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -4327,4 +4326,110 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get codexProxyStandardUserRequired =>
       'FlClash를 종료한 뒤 관리자 권한 없이 시작 메뉴에서 다시 열고, 여기에서 Codex를 시작하세요.';
+
+  @override
+  String get startupEngine => '기본 코어';
+
+  @override
+  String get smartEngine => '자동 · Concord 우선';
+
+  @override
+  String engineNext(Object name) {
+    return '다음 연결: $name';
+  }
+
+  @override
+  String engineUse(Object name) {
+    return '$name(으)로 연결';
+  }
+
+  @override
+  String engineSwitch(Object name) {
+    return '$name(으)로 전환';
+  }
+
+  @override
+  String get engineMissing => '코어 미설치';
+
+  @override
+  String get engineListeners => '사용자 포트나 LAN 공유에는 Mihomo가 필요합니다';
+
+  @override
+  String get engineAuth => '프록시 인증에는 Mihomo가 필요합니다';
+
+  @override
+  String get engineVpn => 'Android VPN을 먼저 켜세요';
+
+  @override
+  String get engineConcordOnly => 'Tailscale 및 MITM에는 Concord가 필요합니다';
+
+  @override
+  String get engineRejected => '현재 설정으로 코어를 시작하지 못했습니다';
+
+  @override
+  String get engineRestart => '다음 연결부터 적용됩니다.';
+
+  @override
+  String engineBlocked(Object reason) {
+    return '전환할 수 없음: $reason';
+  }
+
+  @override
+  String engineFallback(Object reason) {
+    return 'Mihomo 사용: $reason';
+  }
+
+  @override
+  String get engineStopFirst => '현재 VPN을 먼저 끊으세요';
+
+  @override
+  String get engineConnectFirst => 'Concord로 연결하세요';
+
+  @override
+  String get engineOptions => '추가 연결 방법';
+
+  @override
+  String get engineDisconnect => '연결 해제';
+
+  @override
+  String get enginePreflight => '호환성 확인';
+
+  @override
+  String get engineReading => '설정 확인 중…';
+
+  @override
+  String get engineUpdated => '설정이 변경되었습니다. 다시 시도하세요.';
+
+  @override
+  String get tailnetProfile => '이 프로필에서 Tailscale 사용';
+
+  @override
+  String get meshNetworks => '메시 네트워크';
+
+  @override
+  String get usageDay => '일';
+
+  @override
+  String get usageWeek => '주';
+
+  @override
+  String get usageMonth => '월';
+
+  @override
+  String get usageApps => '앱';
+
+  @override
+  String get usageDomains => '도메인';
+
+  @override
+  String get usageNodes => '노드';
+
+  @override
+  String get usageHosts => '호스트 이름';
+
+  @override
+  String get usagePrevious => '이전';
+
+  @override
+  String get usageNext => '다음';
 }

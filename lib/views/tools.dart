@@ -5,6 +5,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/about.dart';
+import 'package:fl_clash/views/config/concord_usage_view.dart';
 import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/backup_and_restore.dart';
 import 'package:fl_clash/views/config/codex_proxy.dart';
@@ -91,11 +92,15 @@ class _ToolViewState extends ConsumerState<ToolsView> {
       Consumer(
         builder: (_, ref, _) {
           final state = ref.watch(moreToolsSelectorStateProvider);
-          if (state.navigationItems.isEmpty) {
-            return Container();
-          }
           return generateSection(
-            items: state.navigationItems.map(_buildNavigationMenuItem),
+            items: [
+              ...state.navigationItems.map(_buildNavigationMenuItem),
+              ListItem.open(
+                leading: const GlyphIcon(AppGlyphs.dashboard),
+                title: Text(context.appLocalizations.trafficUsage),
+                builder: (_) => const ConcordUsageView(),
+              ),
+            ],
           );
         },
       ),

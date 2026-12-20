@@ -121,6 +121,8 @@ class AndroidCoreActions {
       native != null &&
       (native!.state == 'STARTED' || native!.state == 'STOPPED');
 
+  bool get canPrepareConcord => canControlMihomo && native!.concordAvailable;
+
   bool get canPrepareNative => canControlMihomo && native!.available;
 
   bool get canControlMihomo =>

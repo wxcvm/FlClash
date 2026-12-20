@@ -33,6 +33,23 @@ void main() {
     );
   });
 
+  test('Concord preflight is independent of the optional sing-box package', () {
+    const idle = AndroidNativeStatus(
+      available: false,
+      concordAvailable: true,
+      engine: 'idle',
+      nativeOwner: false,
+      state: 'STOPPED',
+    );
+    const actions = AndroidCoreActions(idle, refreshFailed: false);
+    expect(actions.canPrepareConcord, isTrue);
+    expect(actions.canPrepareNative, isFalse);
+    expect(
+      const AndroidCoreActions(idle, refreshFailed: true).canPrepareConcord,
+      isFalse,
+    );
+  });
+
   test('availability is not mistaken for an active sing-box runtime', () {
     final insight = AndroidCoreInsight.fromStatus(
       status(engine: 'mihomo', state: 'STARTED'),

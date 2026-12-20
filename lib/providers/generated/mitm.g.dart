@@ -33,7 +33,7 @@ final class MitmCaProvider
   MitmCa create() => MitmCa();
 }
 
-String _$mitmCaHash() => r'a3c0701e935a4b1949cca7baa07b0860cc814ba6';
+String _$mitmCaHash() => r'b988181a57d75cc89a5c17f750cd4e43304d6a9f';
 
 abstract class _$MitmCa extends $AsyncNotifier<MitmCertificate?> {
   FutureOr<MitmCertificate?> build();
@@ -127,7 +127,7 @@ final class MitmTrustStateProvider
   MitmTrustState create() => MitmTrustState();
 }
 
-String _$mitmTrustStateHash() => r'351876d39d532eb12a986d7b9dfb8052eb65f1d1';
+String _$mitmTrustStateHash() => r'34e267d48344c75e1d7de0ce2ec3839abbe58715';
 
 /// Whether this device trusts the CA. A check records the CA it found
 /// trusted, which is the one the Core decrypts HTTPS with.
@@ -605,7 +605,7 @@ final class EnabledMitmModulesProvider
 }
 
 String _$enabledMitmModulesHash() =>
-    r'5b135136f70420c16aba461ebd1dc05e8cc7ad9f';
+    r'd2160368d73532d43c570eab4cc7f194e979b9b3';
 
 @ProviderFor(mitmModuleExits)
 final mitmModuleExitsProvider = MitmModuleExitsProvider._();

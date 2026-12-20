@@ -178,29 +178,7 @@ final class ProxiesChanged extends ProxyUpdate {
 
 typedef SelectResult = ({bool changed, int seq});
 
-/// The Core as the app sees it: typed methods and streams, no transport.
-/// A method answers its result or throws a `CoreMethodException` for what the
-/// Core reports or a Core out of reach, and a `TimeoutException` for no answer
-/// (the call is cancelled in the Core first). A stream is subscribed when
-/// listened to and unsubscribed when cancelled; pausing it withholds credit, so
-/// the Core stops producing for it.
-abstract interface class CoreApi {
-  Future<void> init({required String home, int? sdkInt});
-
-  Future<void> releaseMemory();
-
-  Future<CoreStats> stats({StatsView? view});
-
-  Future<CapabilitiesInfo> capabilities();
-
-  Future<List<WarningInfo>> lastWarnings();
-
-  Future<void> debugCrash();
-
-  Future<EngineStatus> engineStatus();
-
-  Stream<EngineStatus> watchEngineStatus();
-
+abstract interface class ConcordFeatures {
   /// The tailnet as it stands, with traffic counters, which change without a
   /// [watchTailnet] event.
   Future<MeshStatus> tailnetStatus();
@@ -216,6 +194,52 @@ abstract interface class CoreApi {
   Future<void> loginTailnet();
 
   Future<MeshPingResult> pingPeer(String addr, {required Duration timeout});
+
+  /// The traffic counted and not yet acked, the empty batch when there is none.
+  /// A batch comes again until acked, and the first call starts the recording.
+  /// It asks the session that is ready as it is called, and fails when there is
+  /// none, rather than waiting for the next: what that session counts is for the
+  /// settings of its time.
+  Future<UsageBatch> takeUsage();
+
+  /// The session [takeUsage] would ask, null while none is ready.
+  int? get readySession;
+
+  Future<void> ackUsage(int id);
+
+  Future<void> stopUsage();
+
+  Future<JsonMap?> mitmCertificate();
+
+  Future<JsonMap> generateMitmCertificate();
+
+  Future<JsonMap> validateMitm(JsonMap config);
+
+  Future<String> issueMitmCertificate(String host);
+}
+
+/// The Core as the app sees it: typed methods and streams, no transport.
+/// A method answers its result or throws a `CoreMethodException` for what the
+/// Core reports or a Core out of reach, and a `TimeoutException` for no answer
+/// (the call is cancelled in the Core first). A stream is subscribed when
+/// listened to and unsubscribed when cancelled; pausing it withholds credit, so
+/// the Core stops producing for it.
+abstract interface class CoreApi implements ConcordFeatures {
+  Future<void> init({required String home, int? sdkInt});
+
+  Future<void> releaseMemory();
+
+  Future<CoreStats> stats({StatsView? view});
+
+  Future<CapabilitiesInfo> capabilities();
+
+  Future<List<WarningInfo>> lastWarnings();
+
+  Future<void> debugCrash();
+
+  Future<EngineStatus> engineStatus();
+
+  Stream<EngineStatus> watchEngineStatus();
 
   Future<void> startEngine();
 
@@ -306,20 +330,6 @@ abstract interface class CoreApi {
 
   Future<void> resetTraffic();
 
-  /// The traffic counted and not yet acked, the empty batch when there is none.
-  /// A batch comes again until acked, and the first call starts the recording.
-  /// It asks the session that is ready as it is called, and fails when there is
-  /// none, rather than waiting for the next: what that session counts is for the
-  /// settings of its time.
-  Future<UsageBatch> takeUsage();
-
-  /// The session [takeUsage] would ask, null while none is ready.
-  int? get readySession;
-
-  Future<void> ackUsage(int id);
-
-  Future<void> stopUsage();
-
   Stream<ConnectionUpdate> watchConnections({
     int? maxBatchMs,
     bool counters = true,
@@ -363,14 +373,6 @@ abstract interface class CoreApi {
     required int timeout,
     Duration? guard,
   });
-
-  Future<JsonMap?> mitmCertificate();
-
-  Future<JsonMap> generateMitmCertificate();
-
-  Future<JsonMap> validateMitm(JsonMap config);
-
-  Future<String> issueMitmCertificate(String host);
 
   Future<Object?> runMitmScript(String name, {Duration? guard});
 

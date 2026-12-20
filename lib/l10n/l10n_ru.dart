@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -4461,4 +4460,111 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get codexProxyStandardUserRequired =>
       'Закройте FlClash и заново откройте его из меню «Пуск» без прав администратора, затем запустите Codex отсюда.';
+
+  @override
+  String get startupEngine => 'Ядро по умолчанию';
+
+  @override
+  String get smartEngine => 'Авто · приоритет Concord';
+
+  @override
+  String engineNext(Object name) {
+    return 'Следующее подключение: $name';
+  }
+
+  @override
+  String engineUse(Object name) {
+    return 'Подключиться через $name';
+  }
+
+  @override
+  String engineSwitch(Object name) {
+    return 'Переключить на $name';
+  }
+
+  @override
+  String get engineMissing => 'Ядро не установлено';
+
+  @override
+  String get engineListeners => 'Для своих портов или LAN нужен Mihomo';
+
+  @override
+  String get engineAuth => 'Для авторизации прокси нужен Mihomo';
+
+  @override
+  String get engineVpn => 'Включите Android VPN';
+
+  @override
+  String get engineConcordOnly => 'Для Tailscale и MITM нужен Concord';
+
+  @override
+  String get engineRejected => 'Не удалось запустить ядро с этим профилем';
+
+  @override
+  String get engineRestart =>
+      'Изменения вступят в силу при следующем подключении.';
+
+  @override
+  String engineBlocked(Object reason) {
+    return 'Переключение невозможно: $reason';
+  }
+
+  @override
+  String engineFallback(Object reason) {
+    return 'Используется Mihomo: $reason';
+  }
+
+  @override
+  String get engineStopFirst => 'Сначала отключите VPN';
+
+  @override
+  String get engineConnectFirst => 'Подключитесь через Concord';
+
+  @override
+  String get engineOptions => 'Другие варианты подключения';
+
+  @override
+  String get engineDisconnect => 'Отключиться';
+
+  @override
+  String get enginePreflight => 'Проверить совместимость';
+
+  @override
+  String get engineReading => 'Проверка конфигурации…';
+
+  @override
+  String get engineUpdated => 'Настройки изменены. Повторите попытку.';
+
+  @override
+  String get tailnetProfile => 'Tailscale для этого профиля';
+
+  @override
+  String get meshNetworks => 'Mesh-сеть';
+
+  @override
+  String get usageDay => 'День';
+
+  @override
+  String get usageWeek => 'Неделя';
+
+  @override
+  String get usageMonth => 'Месяц';
+
+  @override
+  String get usageApps => 'Приложения';
+
+  @override
+  String get usageDomains => 'Домены';
+
+  @override
+  String get usageNodes => 'Узлы';
+
+  @override
+  String get usageHosts => 'Имена хостов';
+
+  @override
+  String get usagePrevious => 'Назад';
+
+  @override
+  String get usageNext => 'Вперёд';
 }

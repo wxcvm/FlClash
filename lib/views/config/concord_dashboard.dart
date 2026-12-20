@@ -36,12 +36,106 @@ class ConcordDashboard extends StatefulWidget {
 
 class _ConcordDashboardState extends State<ConcordDashboard> {
   late final _traffic = widget.api.watchTraffic(intervalMs: 1000);
-  late final _network = widget.api.watchTailnet();
   late Future<CoreStats> _stats = widget.api.stats(view: StatsView.detail);
   late final _certificate = widget.api.getMitmCertificate().then(
     (c) => c == null ? '未配置证书' : '${c.subject}\n${c.fingerprint}',
   );
   late final _modules = widget.api.getMitmModuleStatus();
+  @override
+  Widget build(BuildContext context) => BaseScaffold(
+    title: 'Concord 运行面板',
+    body: ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
+        top: context.sectionsTopPadding,
+        bottom: 16 + context.bottomInset,
+      ),
+      children: [
+        StreamBuilder<TrafficSample>(
+          stream: _traffic,
+          builder: (_, snapshot) {
+            final t = snapshot.data;
+            return ListItem(
+              title: const Text('当前会话流量'),
+              subtitle: Text(
+                snapshot.hasError ||
+                        snapshot.connectionState == ConnectionState.done
+                    ? '流量监测已断开'
+                    : t == null
+                    ? '等待采样'
+                    : '↓ ${_size(t.down)}/s · ↑ ${_size(t.up)}/s\n累计下载 ${_size(t.totalDown)} · 上传 ${_size(t.totalUp)}',
+              ),
+            );
+          },
+        ),
+        if (widget.usage case final recorder?)
+          ListItem.open(
+            title: const Text('流量历史'),
+            subtitle: const Text('按应用、域名、主机与节点统计 · 默认关闭'),
+            builder: (_) => ConcordUsageView(recorder: recorder),
+          ),
+        FutureBuilder<CoreStats>(
+          future: _stats,
+          builder: (_, snapshot) {
+            final s = snapshot.data;
+            return ListItem(
+              title: const Text('内核资源 · 点击刷新'),
+              subtitle: Text(
+                snapshot.hasError
+                    ? '资源状态不可用'
+                    : s == null
+                    ? '读取中'
+                    : '驻留内存 ${_size(s.rss)} · 连接 ${s.connections?.open ?? "—"} · DNS 缓存 ${s.cacheEntries ?? "—"}',
+              ),
+              onTap: () => setState(
+                () => _stats = widget.api.stats(view: StatsView.detail),
+              ),
+            );
+          },
+        ),
+        FutureBuilder<String>(
+          future: _certificate,
+          builder: (_, snapshot) => ListItem(
+            title: const Text('HTTPS 证书'),
+            subtitle: Text(
+              snapshot.hasError ? '证书状态不可用' : snapshot.data ?? '读取中',
+            ),
+          ),
+        ),
+        FutureBuilder<List<MitmModuleStatus>>(
+          future: _modules,
+          builder: (_, snapshot) => ListItem(
+            title: const Text('HTTPS 模块'),
+            subtitle: Text(
+              snapshot.hasError
+                  ? '模块状态不可用'
+                  : snapshot.hasData
+                  ? '${snapshot.data!.length} 个模块'
+                  : '读取中',
+            ),
+          ),
+        ),
+        if (widget.tailscale) TailnetPanel(api: widget.api),
+      ],
+    ),
+  );
+}
+
+String _size(int bytes) => bytes < 1024
+    ? '$bytes B'
+    : bytes < 1048576
+    ? '${(bytes / 1024).toStringAsFixed(1)} KiB'
+    : '${(bytes / 1048576).toStringAsFixed(2)} MiB';
+
+class TailnetPanel extends StatefulWidget {
+  const TailnetPanel({super.key, required this.api});
+  final ConcordFeatures api;
+
+  @override
+  State<TailnetPanel> createState() => _TailnetPanelState();
+}
+
+class _TailnetPanelState extends State<TailnetPanel> {
+  late final _network = widget.api.watchTailnet();
   bool _busy = false;
   String _message = '';
 
@@ -64,12 +158,6 @@ class _ConcordDashboardState extends State<ConcordDashboard> {
       });
     }
   }
-
-  String _size(int bytes) => bytes < 1024
-      ? '$bytes B'
-      : bytes < 1048576
-      ? '${(bytes / 1024).toStringAsFixed(1)} KiB'
-      : '${(bytes / 1048576).toStringAsFixed(2)} MiB';
 
   Widget _mesh(BuildContext context, AsyncSnapshot<MeshStatus> snapshot) {
     final status = snapshot.data;
@@ -181,81 +269,6 @@ class _ConcordDashboardState extends State<ConcordDashboard> {
   }
 
   @override
-  Widget build(BuildContext context) => BaseScaffold(
-    title: 'Concord 运行面板',
-    body: ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
-        top: context.sectionsTopPadding,
-        bottom: 16 + context.bottomInset,
-      ),
-      children: [
-        StreamBuilder<TrafficSample>(
-          stream: _traffic,
-          builder: (_, snapshot) {
-            final t = snapshot.data;
-            return ListItem(
-              title: const Text('当前会话流量'),
-              subtitle: Text(
-                snapshot.hasError ||
-                        snapshot.connectionState == ConnectionState.done
-                    ? '流量监测已断开'
-                    : t == null
-                    ? '等待采样'
-                    : '↓ ${_size(t.down)}/s · ↑ ${_size(t.up)}/s\n累计下载 ${_size(t.totalDown)} · 上传 ${_size(t.totalUp)}',
-              ),
-            );
-          },
-        ),
-        if (widget.usage case final recorder?)
-          ListItem.open(
-            title: const Text('流量历史'),
-            subtitle: const Text('按应用、域名、主机与节点统计 · 默认关闭'),
-            builder: (_) => ConcordUsageView(recorder: recorder),
-          ),
-        FutureBuilder<CoreStats>(
-          future: _stats,
-          builder: (_, snapshot) {
-            final s = snapshot.data;
-            return ListItem(
-              title: const Text('内核资源 · 点击刷新'),
-              subtitle: Text(
-                snapshot.hasError
-                    ? '资源状态不可用'
-                    : s == null
-                    ? '读取中'
-                    : '驻留内存 ${_size(s.rss)} · 连接 ${s.connections?.open ?? "—"} · DNS 缓存 ${s.cacheEntries ?? "—"}',
-              ),
-              onTap: () => setState(
-                () => _stats = widget.api.stats(view: StatsView.detail),
-              ),
-            );
-          },
-        ),
-        FutureBuilder<String>(
-          future: _certificate,
-          builder: (_, snapshot) => ListItem(
-            title: const Text('HTTPS 证书'),
-            subtitle: Text(
-              snapshot.hasError ? '证书状态不可用' : snapshot.data ?? '读取中',
-            ),
-          ),
-        ),
-        FutureBuilder<List<MitmModuleStatus>>(
-          future: _modules,
-          builder: (_, snapshot) => ListItem(
-            title: const Text('HTTPS 模块'),
-            subtitle: Text(
-              snapshot.hasError
-                  ? '模块状态不可用'
-                  : snapshot.hasData
-                  ? '${snapshot.data!.length} 个模块'
-                  : '读取中',
-            ),
-          ),
-        ),
-        if (widget.tailscale)
-          StreamBuilder<MeshStatus>(stream: _network, builder: _mesh),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) =>
+      StreamBuilder<MeshStatus>(stream: _network, builder: _mesh);
 }

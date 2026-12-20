@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -4193,4 +4192,110 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get codexProxyStandardUserRequired =>
       '请从托盘退出 FlClash，然后从开始菜单正常打开（不要以管理员身份运行），再从这里启动 Codex。';
+
+  @override
+  String get startupEngine => '默认内核';
+
+  @override
+  String get smartEngine => '智能 · 优先 Concord';
+
+  @override
+  String engineNext(Object name) {
+    return '下次连接：$name';
+  }
+
+  @override
+  String engineUse(Object name) {
+    return '使用 $name 连接';
+  }
+
+  @override
+  String engineSwitch(Object name) {
+    return '切换到 $name';
+  }
+
+  @override
+  String get engineMissing => '未安装此内核';
+
+  @override
+  String get engineListeners => '自定义监听端口或局域网共享需要 Mihomo';
+
+  @override
+  String get engineAuth => '本地代理认证需要 Mihomo';
+
+  @override
+  String get engineVpn => '需先启用 Android VPN';
+
+  @override
+  String get engineConcordOnly => 'Tailscale 和 MITM 仅由 Concord 提供';
+
+  @override
+  String get engineRejected => '此内核未能用当前配置启动';
+
+  @override
+  String get engineRestart => '更改将在下次连接时生效。';
+
+  @override
+  String engineBlocked(Object reason) {
+    return '暂不能切换：$reason';
+  }
+
+  @override
+  String engineFallback(Object reason) {
+    return '本次改用 Mihomo：$reason';
+  }
+
+  @override
+  String get engineStopFirst => '请先断开当前 VPN';
+
+  @override
+  String get engineConnectFirst => '连接 Concord 后可用';
+
+  @override
+  String get engineOptions => '更多连接方式';
+
+  @override
+  String get engineDisconnect => '断开连接';
+
+  @override
+  String get enginePreflight => '检查兼容性';
+
+  @override
+  String get engineReading => '正在检查配置…';
+
+  @override
+  String get engineUpdated => '连接设置已变化，请重试。';
+
+  @override
+  String get tailnetProfile => '为当前配置启用 Tailscale';
+
+  @override
+  String get meshNetworks => '组网';
+
+  @override
+  String get usageDay => '日';
+
+  @override
+  String get usageWeek => '周';
+
+  @override
+  String get usageMonth => '月';
+
+  @override
+  String get usageApps => '应用';
+
+  @override
+  String get usageDomains => '域名';
+
+  @override
+  String get usageNodes => '节点';
+
+  @override
+  String get usageHosts => '主机名';
+
+  @override
+  String get usagePrevious => '上一段';
+
+  @override
+  String get usageNext => '下一段';
 }

@@ -4,11 +4,11 @@ import 'package:fl_clash/database/usage.dart';
 
 import '../api/core_api.dart';
 
-/// One recorder per desktop process. No recording until the user opts in.
+/// One recorder per live session. No recording until the user opts in.
 class ConcordUsage {
   ConcordUsage(this.api, this.database);
 
-  final CoreApi api;
+  final ConcordFeatures api;
   final UsageDatabase database;
   Timer? _timer;
   Future<void> _queue = Future.value();

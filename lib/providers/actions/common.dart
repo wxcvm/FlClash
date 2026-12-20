@@ -1,23 +1,5 @@
 part of '../action.dart';
 
-// The embedded desktop listener is loopback-only. Do not silently discard
-// custom listeners or PAC settings when choosing the homepage engine.
-bool supportsConcordQuickStart(
-  PatchClashConfig config,
-  NetworkProps network, {
-  required bool desktop,
-}) =>
-    !config.mitm.enable &&
-    !config.allowLan &&
-    !network.authentication.enable &&
-    config.mode == Mode.rule &&
-    config.socksPort == 0 &&
-    config.port == 0 &&
-    config.redirPort == 0 &&
-    config.tproxyPort == 0 &&
-    (!desktop ||
-        (!config.tun.enable && !network.pacMode && config.mixedPort > 0));
-
 @Riverpod(keepAlive: true)
 class CommonAction extends _$CommonAction {
   CoreController get _core => ref.read(coreHandlerProvider);
@@ -25,156 +7,276 @@ class CommonAction extends _$CommonAction {
   CancelToken? _updateCancelToken;
 
   @override
-  void build() {}
-
-  bool _startingPreferred = false;
-
-  void toggleRunning() {
-    if (_startingPreferred || nativeCoreHandoff.busy) return;
-    if (system.isDesktop &&
-        nativeCoreRuntime.activeKind == NativeCoreKind.concord) {
-      unawaited(
-        globalState.safeRun(nativeCoreHandoff.deactivate, silence: false),
-      );
-      return;
-    }
-    if (preferences.preferConcord &&
-        ref.read(initProvider) &&
-        !ref.read(isStartProvider) &&
-        service?.nativeOwnsRuntime != true &&
-        (system.isDesktop || system.isAndroid)) {
-      _startingPreferred = true;
-      unawaited(
-        globalState
-            .safeRun(_startPreferred, silence: false)
-            .whenComplete(() => _startingPreferred = false),
-      );
-      return;
-    }
-    _toggleMihomo();
+  void build() {
+    ref.onDispose(startMessage.dispose);
   }
 
-  Future<void> _startPreferred() async {
+  Future<String>? _starting;
+  final startMessage = ValueNotifier<String>('');
+
+  void toggleRunning() {
+    if (_starting != null || nativeCoreHandoff.busy) return;
+    if (system.isDesktop && nativeCoreRuntime.isRunning) {
+      unawaited(
+        globalState.safeRun(
+          () => nativeCoreHandoff.deactivate(restoreMihomo: false),
+          silence: false,
+        ),
+      );
+    } else if (ref.read(isStartProvider) ||
+        service?.nativeOwnsRuntime == true) {
+      unawaited(
+        globalState.safeRun(
+          () => ref.read(setupActionProvider.notifier).setRunning(false),
+        ),
+      );
+    } else {
+      unawaited(globalState.safeRun(() => startPreferred(), silence: false));
+    }
+  }
+
+  Future<String> startPreferred({
+    bool initialize = false,
+    bool switchNow = false,
+  }) => _starting ??= _startPreferred(
+    initialize: initialize,
+    switchNow: switchNow,
+  ).whenComplete(() => _starting = null);
+
+  Future<String> _startPreferred({
+    required bool initialize,
+    required bool switchNow,
+  }) async {
+    final setup = ref.read(setupActionProvider.notifier);
+    final intent = setup.runIntentRevision;
     final profile = ref.read(currentProfileProvider);
     final config = ref.read(patchClashConfigProvider);
     final network = ref.read(networkSettingProvider);
-    final android = system.isAndroid ? service : null;
-    if (profile == null ||
-        !supportsConcordQuickStart(
-          config,
-          network,
-          desktop: system.isDesktop,
-        )) {
-      _toggleMihomo();
-      return;
+    final vpn = ref.read(vpnSettingProvider);
+    final choice = preferences.startupCore.value;
+    final android = service;
+    final tailnet = preferences.tailnetProfiles.value.contains(profile?.id);
+    final running = ref.read(isStartProvider);
+    final l = currentAppLocalizations;
+    startMessage.value = '';
+    if (!switchNow && (running || android?.nativeOwnsRuntime == true)) {
+      return '';
     }
     bool current() =>
         ref.mounted &&
-        preferences.preferConcord &&
+        choice == preferences.startupCore.value &&
+        tailnet == preferences.tailnetProfiles.value.contains(profile?.id) &&
         ref.read(currentProfileProvider) == profile &&
         ref.read(patchClashConfigProvider) == config &&
         ref.read(networkSettingProvider) == network &&
-        !ref.read(isStartProvider) &&
+        ref.read(vpnSettingProvider) == vpn &&
+        setup.runIntentRevision == intent &&
+        ref.read(isStartProvider) == running &&
         !nativeCoreHandoff.blocksMihomoStart &&
         android?.nativeOwnsRuntime != true;
-    String? executable;
-    if (android != null) {
-      final status = await android.getNativeStatus();
-      if (!current() || status.state != 'STOPPED' || status.engine != 'idle') {
-        return;
+    String report(String message) {
+      if (ref.mounted) {
+        if (!switchNow && message.isNotEmpty) {
+          startMessage.value = message;
+          dialogs.showBanner(message);
+        }
       }
-      if (!status.concordAvailable ||
-          !AndroidCoreActions(status, refreshFailed: false).canPrepareNative) {
-        _toggleMihomo();
-        return;
-      }
-    } else {
-      executable = await nativeCoreInstaller.installedExecutable(
-        NativeCoreKind.concord,
-      );
-      if (!current()) return;
-      if (executable == null) {
-        _toggleMihomo();
-        return;
-      }
+      return message;
     }
-    final yaml = await ref
-        .read(setupActionProvider.notifier)
-        .getProfileWithId(profile.id);
-    if (!current()) return;
+
+    Future<String> mihomo([CoreConstraint? reason]) async {
+      if (running) {
+        return reason == null
+            ? ''
+            : report(l.engineBlocked(reason.describe(l)));
+      }
+      if (!initialize &&
+          ref.read(coreStatusProvider) == CoreStatus.disconnected) {
+        setup.resumeOnRestart();
+        await ref.read(coreActionProvider.notifier).restartCore();
+      } else if (!await setup.setRunning(
+        true,
+        initialize: initialize || !ref.read(initProvider),
+      )) {
+        return report(l.engineRejected);
+      }
+      return reason == null ? '' : report(l.engineFallback(reason.describe(l)));
+    }
+
+    if (choice == StartupCore.mihomo ||
+        ref.read(safeModeProvider) ||
+        (!system.isDesktop && android == null) ||
+        profile == null) {
+      return mihomo();
+    }
+    if (nativeCoreHandoff.blocksMihomoStart ||
+        android?.nativeOwnsRuntime == true) {
+      return report(l.engineStopFirst);
+    }
+    final kind = choice == StartupCore.singBox
+        ? NativeCoreKind.singBox
+        : NativeCoreKind.concord;
+    final concord = kind == NativeCoreKind.concord;
+    StartPlan plan(bool available) => planStart(
+      choice,
+      config,
+      network,
+      desktop: system.isDesktop,
+      available: available,
+      vpnEnabled: vpn.enable,
+      tailnet: tailnet,
+    );
+    Future<String> blocked(StartPlan plan) {
+      if (plan.target == StartupCore.mihomo) return mihomo(plan.reason);
+      return Future.value(report(l.engineBlocked(plan.reason!.describe(l))));
+    }
+
+    final initial = plan(true);
+    if (initial.reason != null) return blocked(initial);
+    String? executable;
+    AndroidNativeStatus? prior;
+    if (android != null) {
+      prior = await android.getNativeStatus();
+      if (!current() ||
+          !AndroidCoreActions(prior, refreshFailed: false).canControlMihomo ||
+          (prior.state == 'STARTED') != running) {
+        return report(l.engineUpdated);
+      }
+      final actions = AndroidCoreActions(prior, refreshFailed: false);
+      final available = concord
+          ? actions.canPrepareConcord
+          : actions.canPrepareNative;
+      if (!available) return blocked(plan(false));
+      await ref.read(vpnOptionsProvider.future);
+      if (!current()) return report(l.engineUpdated);
+      final error = await android.syncState(ref.read(sharedStateProvider));
+      if (error.isNotEmpty) return report(l.engineRejected);
+    } else {
+      executable = await nativeCoreInstaller.installedExecutable(kind);
+      if (!current()) return report(l.engineUpdated);
+      if (executable == null && switchNow) {
+        executable = (await nativeCoreInstaller.installLatest(kind)).executable;
+        if (!current()) return report(l.engineUpdated);
+      }
+      if (executable == null) return blocked(plan(false));
+    }
+    if (!current()) return report(l.engineUpdated);
+    final canFallback =
+        choice == StartupCore.automatic &&
+        !tailnet &&
+        !config.mitm.enable &&
+        !running;
+    var readyToRestore = false;
+    if (android != null && canFallback) {
+      readyToRestore =
+          await setup.inputsApplied() ||
+          await setup.applyProfile(force: true, silence: true);
+      if (!current()) return report(l.engineUpdated);
+    }
+    final yaml = await setup.getProfileWithId(profile.id);
+    if (!current()) return report(l.engineUpdated);
+    final home = await appPath.homeDirPath;
     final directory = await Directory(
-      await appPath.homeDirPath,
-    ).createTemp('concord-clash-');
+      home,
+    ).createTemp(concord ? 'concord-clash-' : 'singbox-clash-');
     var retained = false;
+    var submitted = false;
     try {
-      final file = await createConcordCandidate(
-        yaml,
-        directory,
-        android != null || config.mixedPort <= 0 ? 17890 : config.mixedPort,
-        androidSelection: android == null ? null : profile.selectedMap,
-      );
-      if (!current()) return;
+      final file = concord
+          ? await createConcordCandidate(
+              yaml,
+              directory,
+              android == null ? config.mixedPort : 17890,
+              androidSelection: android == null ? null : profile.selectedMap,
+              profileId: profile.id,
+              tailscale: tailnet,
+              includeMitm: config.mitm.enable,
+            )
+          : await createClashNativeCandidateFromYaml(
+              yaml,
+              directory,
+              selected: profile.selectedMap,
+              inbounds: nativeSubscriptionInbounds(
+                tun: android != null || config.tun.enable,
+                ipv6: android == null ? config.ipv6 : vpn.ipv6,
+                mixedPort: android == null && config.mixedPort > 0
+                    ? config.mixedPort
+                    : null,
+              ),
+            );
+      if (!current()) return report(l.engineUpdated);
       if (android != null) {
-        final candidate = await file.rename(
-          join(directory.path, 'concord.json'),
-        );
+        final candidate = concord
+            ? await file.rename(join(directory.path, 'concord.json'))
+            : file;
         final latest = await android.getNativeStatus();
         if (!current() ||
-            !latest.concordAvailable ||
-            latest.state != 'STOPPED' ||
-            !AndroidCoreActions(
-              latest,
-              refreshFailed: false,
-            ).canPrepareNative) {
-          return;
+            latest.engine != prior!.engine ||
+            latest.startedAt != prior.startedAt ||
+            latest.state != prior.state ||
+            !(concord ? latest.concordAvailable : latest.available)) {
+          return report(l.engineUpdated);
         }
+        submitted = true;
         retained = true;
-        final outcome = await android.startNativeCore(candidate.path);
+        final outcome = await android.startNativeCore(
+          candidate.path,
+          allowFallback: readyToRestore,
+        );
         retained = outcome.started;
         if (!outcome.started) {
-          throw StateError('Concord 启动失败，请在内核管理中检查订阅或切回 Mihomo');
+          if (outcome.restoredMihomo) {
+            final status = android.nativeStatus.value;
+            if (status?.engine == 'mihomo') {
+              setup.adoptAndroidNativeStatus(status!);
+            }
+            return report(l.engineFallback(l.engineRejected));
+          }
+          return report(l.engineRejected);
         }
       } else {
+        final persistentHome = concord
+            ? join(home, 'concord-tailnet', profile.id.toString())
+            : null;
+        if (persistentHome != null) {
+          await Directory(persistentHome).create(recursive: true);
+        }
+        if (!current()) return report(l.engineUpdated);
         try {
           await nativeCoreHandoff.activate(
             NativeCoreSpec(
-              kind: NativeCoreKind.concord,
+              kind: kind,
               executable: executable!,
               configPath: file.path,
               profileId: profile.id,
-              selection: profile.selectedMap,
+              selection: concord ? profile.selectedMap : const {},
+              tailnetHome: tailnet ? persistentHome : null,
+              concordHome: persistentHome,
             ),
+            stillWanted: () =>
+                ref.mounted &&
+                setup.runIntentRevision == intent &&
+                ref.read(currentProfileProvider) == profile &&
+                ref.read(patchClashConfigProvider) == config &&
+                ref.read(networkSettingProvider) == network &&
+                tailnet ==
+                    preferences.tailnetProfiles.value.contains(profile.id) &&
+                choice == preferences.startupCore.value,
           );
         } finally {
           retained = nativeCoreRuntime.activeSpec?.configPath == file.path;
         }
       }
-    } finally {
-      if (!retained && await directory.exists()) {
-        await directory.delete(recursive: true);
+      return '';
+    } catch (_) {
+      if (!submitted && canFallback && current()) {
+        return mihomo(CoreConstraint.rejected);
       }
+      return report(l.engineRejected);
+    } finally {
+      if (!retained && await directory.exists())
+        await directory.delete(recursive: true);
     }
-  }
-
-  void _toggleMihomo() {
-    final running = !ref.read(isStartProvider);
-    if (running && ref.read(coreStatusProvider) == CoreStatus.disconnected) {
-      ref.read(setupActionProvider.notifier).resumeOnRestart();
-      unawaited(
-        globalState.safeRun(ref.read(coreActionProvider.notifier).restartCore),
-      );
-      return;
-    }
-    unawaited(
-      globalState.safeRun(
-        () => ref
-            .read(setupActionProvider.notifier)
-            .setRunning(
-              running,
-              initialize: running && !ref.read(initProvider),
-            ),
-      ),
-    );
   }
 
   void updateSpeedStatistics() {

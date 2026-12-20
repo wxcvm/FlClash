@@ -60,6 +60,7 @@ final class NativeCoreSpec {
   final Map<String, String> selection;
   final int? profileId;
   final String? tailnetHome;
+  final String? concordHome;
 
   const NativeCoreSpec({
     required this.kind,
@@ -68,6 +69,7 @@ final class NativeCoreSpec {
     this.selection = const {},
     this.profileId,
     this.tailnetHome,
+    this.concordHome,
   });
 
   String get absoluteConfigPath => p.absolute(configPath);
@@ -317,7 +319,8 @@ final class NativeCoreRuntime {
             _concord = await ConcordSession.attach(
               listener,
               process,
-              home: spec.tailnetHome ?? spec.workingDirectory,
+              home:
+                  spec.concordHome ?? spec.tailnetHome ?? spec.workingDirectory,
               config: spec.absoluteConfigPath,
               selection: spec.selection,
             );

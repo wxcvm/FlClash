@@ -6,6 +6,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/views/config/android_native_dashboard.dart';
 import 'package:fl_clash/views/config/android_core.dart';
+import 'package:fl_clash/views/dashboard/concord_home.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
@@ -77,6 +78,12 @@ class AndroidRuntimeHome extends StatelessWidget {
         if (owner?.ownsRuntime != true) return normal!;
         if (owner?.engine == 'sing-box') {
           return const AndroidNativeDashboard(home: true);
+        }
+        if (owner?.engine == 'concord' && owner?.state == 'STARTED') {
+          return ConcordHome(
+            key: ValueKey(owner!.startedAt),
+            startedAt: owner.startedAt,
+          );
         }
         return const AndroidCoreView(readOnly: false);
       },

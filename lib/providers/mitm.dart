@@ -18,6 +18,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:rust_api/rust_api.dart' show transcodeCharset;
 
 import 'app.dart';
+import 'concord_features.dart';
+import 'package:fl_clash/core/api/model_api.dart';
 import 'config.dart';
 import 'core.dart';
 import 'database.dart';
@@ -31,13 +33,18 @@ const _exchangesRefreshInterval = Duration(seconds: 2);
 class MitmCa extends _$MitmCa {
   @override
   Future<MitmCertificate?> build() {
-    return ref.read(coreHandlerProvider).getMitmCertificate();
+    final api = ref.watch(concordFeaturesProvider);
+    if (api == null) return ref.read(coreHandlerProvider).getMitmCertificate();
+    return api.mitmCertificate().then(
+      (cert) => cert == null ? null : MitmCertificate.fromJson(cert),
+    );
   }
 
   Future<void> generate() async {
-    final certificate = await ref
-        .read(coreHandlerProvider)
-        .generateMitmCertificate();
+    final api = ref.read(concordFeaturesProvider);
+    final certificate = api == null
+        ? await ref.read(coreHandlerProvider).generateMitmCertificate()
+        : MitmCertificate.fromJson(await api.generateMitmCertificate());
     if (!ref.mounted) {
       return;
     }
@@ -65,10 +72,13 @@ class MitmTrustState extends _$MitmTrustState {
     } else if (store == null) {
       check = const MitmTrustCheck(MitmTrust.notInstalled);
     } else {
+      final api = ref.read(concordFeaturesProvider);
       final core = ref.read(coreHandlerProvider);
       check = await store.check(
         ca,
-        () => core.issueMitmCertificate(mitmCheckHost),
+        () =>
+            api?.issueMitmCertificate(mitmCheckHost) ??
+            core.issueMitmCertificate(mitmCheckHost),
       );
     }
     if (ref.mounted) {
@@ -300,7 +310,12 @@ typedef _MitmLineCheck = ({
 });
 
 Future<_MitmLineCheck> _checkOf(Ref ref, MitmRules mitm) async {
-  final issues = await ref.read(coreHandlerProvider).validateMitm(mitm);
+  final api = ref.watch(concordFeaturesProvider);
+  final details = api == null
+      ? null
+      : ModelApi.mitmCheckOf(await api.validateMitm(mitm.toJson()));
+  final issues =
+      details?.issues ?? await ref.read(coreHandlerProvider).validateMitm(mitm);
   Map<MitmList, Map<String, T>> byLine<T>(Map<MitmList, Map<int, T>> lists) => {
     for (final MapEntry(key: list, value: lines) in lists.entries)
       list: {
@@ -310,7 +325,9 @@ Future<_MitmLineCheck> _checkOf(Ref ref, MitmRules mitm) async {
   };
   return (
     issues: byLine(issues),
-    views: const <MitmList, Map<String, MitmLineView>>{},
+    views: details == null
+        ? const <MitmList, Map<String, MitmLineView>>{}
+        : byLine(details.views),
   );
 }
 
@@ -319,10 +336,9 @@ Future<_MitmLineCheck> _checkOf(Ref ref, MitmRules mitm) async {
 Future<List<({String name, MitmModuleContent content})>> enabledMitmModules(
   Ref ref,
 ) async {
-  if (!(rsFeature &&
-      ref.watch(
-        patchClashConfigProvider.select((state) => state.mitm.enable),
-      ))) {
+  if (!ref.watch(
+    patchClashConfigProvider.select((state) => state.mitm.enable),
+  )) {
     return const [];
   }
   final modules = await ref.watch(mitmModulesProvider.future);

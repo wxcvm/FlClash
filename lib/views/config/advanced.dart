@@ -1,6 +1,11 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/app.dart';
+import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/providers/state.dart';
+import 'package:fl_clash/providers/config.dart';
+import 'package:fl_clash/providers/concord_features.dart';
+import 'package:fl_clash/views/config/concord_dashboard.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/config/dns.dart';
@@ -28,14 +33,16 @@ class AdvancedConfigView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
     final isAndroid = this.isAndroid ?? system.isAndroid;
+    final concord = ref.watch(concordFeaturesProvider);
+    final enabled = ref.watch(
+      patchClashConfigProvider.select((cfg) => cfg.mitm.enable),
+    );
     final items = [
       if (system.isDesktop || system.isAndroid)
         ListItem.open(
-          title: const Text('内核管理'),
+          title: Text(appLocalizations.core),
           leading: const GlyphIcon(AppGlyphs.cpu),
-          widget: system.isDesktop
-              ? const NativeCoreView()
-              : const AndroidCoreView(readOnly: false),
+          builder: (_) => _coreView(),
         ),
       ListItem.open(
         title: Text(appLocalizations.network),
@@ -94,25 +101,137 @@ class AdvancedConfigView extends ConsumerWidget {
         children: [
           generateSection(items: items),
           generateSection(
+            title: appLocalizations.meshNetworks,
+            items: const [TailnetEntry()],
+          ),
+          generateSection(
             title: appLocalizations.customResources,
             items: customItems,
           ),
-          if (rsFeature)
-            generateSection(
-              title: appLocalizations.mitm,
-              footer: isAndroid ? appLocalizations.mitmAndroidRootDesc : null,
-              last: true,
-              items: [
-                const MitmEnableItem(),
-                const MitmModulesItem(),
-                const MitmHostnameItem(),
+          generateSection(
+            title: appLocalizations.mitm,
+            footer: [
+              appLocalizations.engineConcordOnly,
+              appLocalizations.engineRestart,
+              if (isAndroid) appLocalizations.mitmAndroidRootDesc,
+            ].join(' '),
+            last: true,
+            items: [
+              if (concord != null || enabled)
+                const MitmEnableItem()
+              else
+                ListItem.open(
+                  title: Text(appLocalizations.httpsDecryption),
+                  subtitle: Text(appLocalizations.engineConnectFirst),
+                  leading: const GlyphIcon(AppGlyphs.lockOpen),
+                  builder: (_) => _coreView(),
+                ),
+              const MitmModulesItem(),
+              const MitmHostnameItem(),
+              if (concord != null)
                 ListItem.open(
                   title: Text(appLocalizations.options),
                   leading: const GlyphIcon(AppGlyphs.sliders),
                   widget: MitmOptionsView(isAndroid: isAndroid),
                 ),
-              ],
-            ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Widget _coreView() => system.isDesktop
+    ? const NativeCoreView()
+    : const AndroidCoreView(readOnly: false);
+
+class TailnetEntry extends ConsumerWidget {
+  const TailnetEntry({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.appLocalizations;
+    final id = ref.watch(currentProfileProvider)?.id;
+    final live = ref.watch(activeTailnetProfileProvider).value;
+    return ValueListenableBuilder(
+      valueListenable: preferences.tailnetProfiles,
+      builder: (context, profiles, _) => ListItem.open(
+        leading: const GlyphIcon(AppGlyphs.link),
+        title: const Text('Tailscale'),
+        subtitle: Text(
+          live != null && live == id
+              ? l.running
+              : profiles.contains(id)
+              ? l.engineRestart
+              : l.engineConnectFirst,
+        ),
+        builder: (_) => const _TailnetSettings(),
+      ),
+    );
+  }
+}
+
+class _TailnetSettings extends ConsumerStatefulWidget {
+  const _TailnetSettings();
+
+  @override
+  ConsumerState<_TailnetSettings> createState() => _TailnetSettingsState();
+}
+
+class _TailnetSettingsState extends ConsumerState<_TailnetSettings> {
+  bool _busy = false;
+
+  Future<void> _change(int profile, bool enabled) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await preferences.setTailnet(profile, enabled);
+    } catch (_) {
+      if (mounted) dialogs.showBanner(context.appLocalizations.engineRejected);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    final profile = ref.watch(currentProfileProvider);
+    final live = ref.watch(activeTailnetProfileProvider).value;
+    final api = ref.watch(concordFeaturesProvider);
+    return BaseScaffold(
+      title: 'Tailscale',
+      body: ListView(
+        padding: context.listInsets.page().copyWith(
+          top: context.sectionsTopPadding,
+          bottom: 16 + context.bottomInset,
+        ),
+        children: [
+          generateSection(
+            footer: l.engineRestart,
+            items: [
+              ValueListenableBuilder(
+                valueListenable: preferences.tailnetProfiles,
+                builder: (_, ids, _) => ListItem.toggle(
+                  title: Text(l.tailnetProfile),
+                  subtitle: Text(profile?.realLabel ?? l.profiles),
+                  value: ids.contains(profile?.id),
+                  onChanged: profile == null || _busy
+                      ? null
+                      : (value) => _change(profile.id, value),
+                ),
+              ),
+              if (live == null || live != profile?.id)
+                ListItem.open(
+                  title: Text(l.core),
+                  subtitle: Text(l.engineConnectFirst),
+                  builder: (_) => _coreView(),
+                ),
+            ],
+          ),
+          if (api != null && live != null && live == profile?.id)
+            TailnetPanel(key: ObjectKey(api), api: api),
         ],
       ),
     );

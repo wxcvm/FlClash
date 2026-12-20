@@ -23,9 +23,29 @@ class QuickActionActivity : Activity() {
         handle(intent)
     }
 
+    private fun needsProfilePlanner(): Boolean {
+        val prefs = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE).all
+        return when (prefs["flutter.startupCore"]) {
+            "automatic", "concord", "singBox" -> true
+            null -> prefs["flutter.preferConcordOnStart"] == true
+            else -> false
+        }
+    }
+
     private fun handle(intent: Intent) {
         val action = QuickAction.entries.firstOrNull { it.action == intent.action } ?: return
         ShortcutManagerCompat.reportShortcutUsed(this, action.shortcutId)
+        if (action == QuickAction.STOP) ServiceState.takeQuickStart()
+        if (action == QuickAction.TOGGLE && ServiceState.takeQuickStart()) return
+        if (action != QuickAction.STOP && !ServiceState.isRunRequested &&
+            AndroidServiceStateHost.tile() == null && needsProfilePlanner()) {
+            if (ServiceState.queueQuickStart()) {
+                startActivity(Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                })
+            }
+            return
+        }
         GlobalState.launch {
             when (action) {
                 QuickAction.START -> ServiceState.handleStartAction()

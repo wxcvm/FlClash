@@ -4,16 +4,19 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/usage_period.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/providers/concord_features.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class ConcordUsageView extends StatefulWidget {
-  const ConcordUsageView({super.key, required this.recorder});
-  final ConcordUsage recorder;
+class ConcordUsageView extends ConsumerStatefulWidget {
+  const ConcordUsageView({super.key, this.recorder});
+  final ConcordUsage? recorder;
 
   @override
-  State<ConcordUsageView> createState() => _ConcordUsageViewState();
+  ConsumerState<ConcordUsageView> createState() => _ConcordUsageViewState();
 }
 
-class _ConcordUsageViewState extends State<ConcordUsageView> {
+class _ConcordUsageViewState extends ConsumerState<ConcordUsageView> {
   UsagePeriod _period = UsagePeriod.day;
   UsageDimension _dimension = UsageDimension.app;
   int _offset = 0;
@@ -22,7 +25,7 @@ class _ConcordUsageViewState extends State<ConcordUsageView> {
   String? _error;
   UsageSum _total = const UsageSum();
   List<UsageRank> _rows = const [];
-  ConcordUsage get _recorder => widget.recorder;
+  UsageDatabase get _database => widget.recorder?.database ?? usageDatabase;
   UsageRange get _range => UsageRange(_period, _offset, DateTime.now());
 
   @override
@@ -41,7 +44,7 @@ class _ConcordUsageViewState extends State<ConcordUsageView> {
     try {
       await action?.call();
       final range = _range;
-      final db = _recorder.database;
+      final db = _database;
       final days = await db.days(range.from, range.to);
       final rows = await db.ranking(
         _dimension,
@@ -76,51 +79,69 @@ class _ConcordUsageViewState extends State<ConcordUsageView> {
   @override
   Widget build(BuildContext context) {
     final range = _range;
+    final l = context.appLocalizations;
+    final recorder = widget.recorder ?? ref.watch(concordUsageProvider);
     return BaseScaffold(
-      title: '流量历史',
+      title: l.trafficUsage,
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
           top: context.sectionsTopPadding,
           bottom: 16 + context.bottomInset,
         ),
         children: [
-          ListItem.toggle(
-            title: const Text('记录本次 Concord 会话'),
-            subtitle: const Text(
-              '开启后每 30 秒将应用、域名、主机、节点与流量写入本地数据库。历史合并所有订阅，关闭后保留。',
+          if (recorder == null)
+            ListItem(
+              title: const Text('Concord'),
+              subtitle: Text(l.engineConnectFirst),
+            )
+          else
+            ListItem.toggle(
+              title: const Text('记录本次 Concord 会话'),
+              subtitle: const Text(
+                '开启后每 30 秒将应用、域名、主机、节点与流量写入本地数据库。历史合并所有订阅，关闭后保留。',
+              ),
+              value: recorder.active,
+              onChanged: _busy || recorder.closed
+                  ? null
+                  : (value) => _load(value ? recorder.start : recorder.stop),
             ),
-            value: _recorder.active,
-            onChanged: _busy || _recorder.closed
-                ? null
-                : (value) => _load(value ? _recorder.start : _recorder.stop),
-          ),
-          _button(
-            _error ?? (_busy ? '读取中' : '刷新统计'),
-            () => _load(_recorder.collect),
-          ),
-          if (!_recorder.active)
+          if (recorder != null)
+            _button(
+              _error ?? (_busy ? '读取中' : '刷新统计'),
+              () => _load(recorder.collect),
+            ),
+          if (recorder?.active != true)
             _button(_confirm ? '确认永久清除全部流量历史' : '清除全部流量历史', () {
               if (_confirm) {
-                _load(_recorder.database.clearHistory);
+                _load(_database.clearHistory);
               } else {
                 setState(() => _confirm = true);
               }
             }),
-          _button(
-            '统计周期：${const ["日", "周", "月"][_period.index]} · ${range.from} – ${range.to}',
-            () {
-              _period = UsagePeriod
-                  .values[(_period.index + 1) % UsagePeriod.values.length];
+          ListItem<UsagePeriod>.options(
+            title: Text(
+              [
+                range.first,
+                if (range.first != range.last) range.last,
+              ].map((day) => day.toString().split(' ').first).join(' – '),
+            ),
+            options: UsagePeriod.values,
+            value: _period,
+            textBuilder: (p) =>
+                [l.usageDay, l.usageWeek, l.usageMonth][p.index],
+            onChanged: (value) {
+              if (_busy || value == _period) return;
+              _period = value;
               _offset = 0;
               _load();
             },
           ),
-          _button('上一周期', () {
+          _button(l.usagePrevious, () {
             _offset++;
             _load();
           }),
           if (_offset > 0)
-            _button('下一周期', () {
+            _button(l.usageNext, () {
               _offset--;
               _load();
             }),

@@ -67,6 +67,20 @@ object Core {
         client.call("proxy.select", mapOf("group" to group, "proxy" to tag), 10000)
     }
 
+    fun sessionCommand(method: String, argument: String): String {
+        val params: Any? = when (method) {
+            "mesh.status", "mesh.login", "mesh.logout" -> mapOf("network" to "tailscale")
+            "mesh.setExitNode" -> mapOf("network" to "tailscale", "exitNode" to argument)
+            "mesh.ping" -> mapOf("network" to "tailscale", "addr" to argument, "timeoutMs" to 5000)
+            "usage.take", "usage.stop", "mitm.certificate", "mitm.generateCertificate" -> null
+            "usage.ack" -> mapOf("id" to argument.toLong())
+            "mitm.validate" -> mapOf("config" to JsonParser.parseString(argument).asJsonObject)
+            "mitm.issueCertificate" -> mapOf("host" to argument)
+            else -> error("Unsupported Concord session command")
+        }
+        return client.call(method, params, 10000)?.toString() ?: "{}"
+    }
+
     fun forceGC() {
         if (!releasing.compareAndSet(false, true)) return
         client.callAsync("core.releaseMemory").whenComplete { _, _ -> releasing.set(false) }

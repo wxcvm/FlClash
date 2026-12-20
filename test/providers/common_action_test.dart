@@ -4,6 +4,8 @@ import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/interface.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/core/start_policy.dart';
+import 'package:fl_clash/common/preferences.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
@@ -48,7 +50,14 @@ void main() {
   group('Concord quick start', () {
     const config = PatchClashConfig();
     const network = NetworkProps();
-    test('keeps custom listeners, authentication, PAC and MITM on Mihomo', () {
+    bool supportsConcordQuickStart(
+      PatchClashConfig cfg,
+      NetworkProps net, {
+      required bool desktop,
+    }) =>
+        planStart(StartupCore.automatic, cfg, net, desktop: desktop).target ==
+        StartupCore.concord;
+    test('keeps custom listeners, authentication and PAC on Mihomo', () {
       expect(supportsConcordQuickStart(config, network, desktop: true), isTrue);
       for (final patch in [
         config.copyWith(allowLan: true),
@@ -57,8 +66,6 @@ void main() {
         config.copyWith(redirPort: 1234),
         config.copyWith(tproxyPort: 1234),
         config.copyWith(mixedPort: 0),
-        config.copyWith(mode: Mode.direct),
-        config.copyWith(mitm: config.mitm.copyWith(enable: true)),
       ]) {
         expect(
           supportsConcordQuickStart(patch, network, desktop: true),
@@ -77,6 +84,68 @@ void main() {
         );
       }
     });
+    test(
+      'fixed cores never silently fall back and auto preserves required features',
+      () {
+        for (final mode in Mode.values) {
+          final cfg = config.copyWith(mode: mode);
+          expect(
+            supportsConcordQuickStart(cfg, network, desktop: false),
+            isTrue,
+          );
+        }
+        final mitm = config.copyWith(mitm: config.mitm.copyWith(enable: true));
+        expect(
+          planStart(StartupCore.automatic, mitm, network, desktop: true).target,
+          StartupCore.concord,
+        );
+        expect(
+          planStart(
+            StartupCore.concord,
+            config,
+            network,
+            desktop: true,
+            available: false,
+          ).target,
+          isNull,
+        );
+        expect(
+          planStart(
+            StartupCore.automatic,
+            config,
+            network,
+            desktop: false,
+            available: false,
+          ).target,
+          StartupCore.mihomo,
+        );
+        expect(
+          planStart(
+            StartupCore.automatic,
+            config,
+            network,
+            desktop: false,
+            tailnet: true,
+            available: false,
+          ).target,
+          isNull,
+        );
+        expect(
+          planStart(
+            StartupCore.automatic,
+            config,
+            network,
+            desktop: false,
+            vpnEnabled: false,
+          ).reason,
+          CoreConstraint.vpn,
+        );
+        expect(
+          planStart(StartupCore.singBox, mitm, network, desktop: false).target,
+          isNull,
+        );
+      },
+    );
     test('desktop TUN requires Mihomo but Android uses the VPN service', () {
       final tun = config.copyWith(tun: config.tun.copyWith(enable: true));
       expect(supportsConcordQuickStart(tun, network, desktop: true), isFalse);
