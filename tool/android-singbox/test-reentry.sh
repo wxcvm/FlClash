@@ -138,11 +138,22 @@ if node(docs,"ConcordLocalSmoke.yaml") is None:
     docs=snapshot("downloads")
 tap(docs,"ConcordLocalSmoke.yaml")
 profiles=snapshot("imported")
-if node(profiles,"ConcordLocalSmoke") is not None:
-    tap(profiles,"ConcordLocalSmoke")
-adb("shell","input","keyevent","KEYCODE_BACK")
-time.sleep(2)
+if node(profiles,"ConcordLocalSmoke.yaml") is None:
+    raise RuntimeError("Synthetic local profile was not imported")
+tap(profiles,"Dashboard")
+dashboard=snapshot("dashboard-after-import")
+entry=next((label for label in ("内核状态","内核管理") if node(dashboard,label) is not None), None)
+if entry is None:
+    # The initial dashboard selector also allows a multiline combined node.
+    entry=next((line.strip() for n in dashboard for key in ("text","content-desc")
+                for line in n.get(key,"").splitlines()
+                if "内核状态" in line or "内核管理" in line), None)
+if entry is None:
+    raise RuntimeError("No core entry on Dashboard after profile import")
+tap(dashboard,entry)
 core=snapshot("ready")
+if node(core,"ConcordLocalSmoke.yaml") is None:
+    raise RuntimeError("Imported profile is not selected in Core")
 tap(core,"Connect with Concord")
 consent=snapshot("consent")
 if any(n.get("package")=="com.android.vpndialogs" for n in consent):
