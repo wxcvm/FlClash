@@ -83,7 +83,7 @@ class _CurrentOutboundCardState extends ConsumerState<CurrentOutboundCard> {
     final hasProfile = ref.watch(
       profilesProvider.select((state) => state.isNotEmpty),
     );
-    final concord = nativeCoreRuntime.activeKind == NativeCoreKind.concord;
+    final concord = nativeCoreRuntime.isRunning;
     final isStart = ref.watch(isStartProvider) || concord;
     final suspended = isStart && ref.watch(suspendProvider);
     final rootAccess =

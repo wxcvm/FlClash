@@ -32,6 +32,9 @@ const _allowed = {
   // `Window` is the process-wide desktop window singleton; the notifier tracks
   // whether it is shown for the whole run.
   'lib/common/window.dart#_shown',
+  // The private Preferences singleton keeps these live across screens and VPN sessions.
+  'lib/common/preferences.dart#startupCore',
+  'lib/common/preferences.dart#tailnetProfiles',
 };
 
 final _declaration = RegExp(

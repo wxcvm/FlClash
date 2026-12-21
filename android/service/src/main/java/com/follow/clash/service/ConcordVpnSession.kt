@@ -21,8 +21,9 @@ import java.io.File
 
 /** Runs only in the private native VPN process, after the config lease was claimed. */
 internal class ConcordVpnSession(private val service: VpnService) : AutoCloseable {
-    private val home = File(service.noBackupFilesDir, "concord")
-    private val candidate = File(home, "candidate.json")
+    private var candidate: File? = null
+    private var profileId: Long? = null
+    private var tailscale = false
     private var watch: AutoCloseable? = null
     private var traffic: AutoCloseable? = null
     private val generation = android.os.SystemClock.elapsedRealtimeNanos()
@@ -33,12 +34,28 @@ internal class ConcordVpnSession(private val service: VpnService) : AutoCloseabl
     private var listening = false
 
     fun prepare(config: String) {
-        check(home.mkdirs() || home.isDirectory)
         val profile = JsonParser.parseString(config).asJsonObject
+        val id = profile.remove("flclash-profile")?.asLong
+        val root = File(service.noBackupFilesDir, "concord")
+        val home = if (id == null) root else File(root, id.toString())
+        check(home.mkdirs() || home.isDirectory)
+        val file = File(home, "candidate.json")
+        candidate = file
+        profileId = id
+        tailscale = profile.has("mesh")
         val selection = profile.remove("flclash-selection") ?: JsonObject()
         require(selection.isJsonObject)
-        candidate.writeText(profile.toString())
-        Core.prepareVpn(home.absolutePath, candidate.absolutePath, Build.VERSION.SDK_INT, selection)
+        profile.addProperty("mixed-port", 0)
+        profile.addProperty("allow-lan", false)
+        profile.remove("external-controller")
+        profile.remove("listeners")
+        file.writeText(profile.toString())
+        Core.prepareVpn(home.absolutePath, file.absolutePath, Build.VERSION.SDK_INT, selection) { pem ->
+            val certificate = java.security.cert.CertificateFactory.getInstance("X.509")
+                .generateCertificate(pem.byteInputStream())
+            val store = java.security.KeyStore.getInstance("AndroidCAStore").apply { load(null) }
+            store.getCertificateAlias(certificate) != null
+        }
     }
 
     fun start(options: VpnOptions, onFailure: () -> Unit) {
@@ -104,11 +121,18 @@ internal class ConcordVpnSession(private val service: VpnService) : AutoCloseabl
 
     fun snapshot(withGroups: Boolean): String = JsonObject().apply {
         addProperty("generation", generation)
+        addProperty("profileId", profileId)
+        addProperty("tailscale", tailscale)
         addProperty("upload", up)
         addProperty("download", down)
         addProperty("trafficAvailable", true)
         if (withGroups) add("groups", Core.vpnGroups())
     }.toString()
+
+    fun command(method: String, argument: String): String {
+        check(attached && (tailscale || !method.startsWith("mesh.")))
+        return Core.sessionCommand(method, argument)
+    }
 
     fun select(group: String, proxy: String, expectedGeneration: Long) {
         check(expectedGeneration == generation) { "Concord session has changed" }
@@ -175,7 +199,7 @@ internal class ConcordVpnSession(private val service: VpnService) : AutoCloseabl
             if (attached) Core.stopTun()
         } finally {
             if (listening) Core.stopListener()
-            candidate.delete()
+            candidate?.delete()
         }
     }
 }

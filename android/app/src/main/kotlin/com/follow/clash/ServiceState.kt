@@ -8,6 +8,11 @@ import java.io.File
 object ServiceState {
     private val machine = ServiceStateMachine(AndroidServiceStateHost)
 
+    private val pendingQuickStart = java.util.concurrent.atomic.AtomicBoolean()
+
+    internal fun queueQuickStart() = pendingQuickStart.compareAndSet(false, true)
+    internal fun takeQuickStart() = pendingQuickStart.getAndSet(false)
+
     val runState = machine.runState
 
     val isRunRequested: Boolean
@@ -33,11 +38,15 @@ object ServiceState {
 
     fun requestStart(): Deferred<Boolean> = machine.requestStart()
 
-    internal fun requestNativeStart(config: File): Deferred<NativeStartResult> = machine.requestNativeStart(config)
+    internal fun requestNativeStart(config: File, allowFallback: Boolean = false): Deferred<NativeStartResult> =
+        machine.requestNativeStart(config, allowFallback)
 
     internal fun requestMihomoStart(): Deferred<Boolean> = machine.requestMihomoStart()
 
-    fun requestStop(): Deferred<Boolean> = machine.requestStop()
+    fun requestStop(): Deferred<Boolean> {
+        takeQuickStart()
+        return machine.requestStop()
+    }
 
     fun syncSharedState(state: SharedState) {
         ServiceController.rememberSharedState(state)

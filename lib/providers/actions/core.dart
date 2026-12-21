@@ -100,10 +100,12 @@ class CoreAction extends _$CoreAction {
   }
 
   Future<void> closeConnection(String id) =>
+      ref.read(androidConcordProvider)?.closeOne(id) ??
       nativeCoreRuntime.closeTrackedConnection(id, _core.closeConnection);
 
   Future<void> closeConnections() async {
-    await (nativeCoreRuntime.concord?.api.closeConnections() ??
+    await (ref.read(androidConcordProvider)?.closeAll() ??
+        nativeCoreRuntime.concord?.api.closeConnections() ??
         _core.closeConnections());
   }
 

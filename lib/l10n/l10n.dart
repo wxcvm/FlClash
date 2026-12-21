@@ -7798,6 +7798,348 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Exit FlClash and reopen it normally from the Start menu, not as administrator, then start Codex here.'**
   String get codexProxyStandardUserRequired;
+
+  /// No description provided for @startupEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'Default core'**
+  String get startupEngine;
+
+  /// No description provided for @smartEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto · prefer Concord'**
+  String get smartEngine;
+
+  /// No description provided for @engineNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next connection: {name}'**
+  String engineNext(Object name);
+
+  /// No description provided for @engineUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect with {name}'**
+  String engineUse(Object name);
+
+  /// No description provided for @engineSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to {name}'**
+  String engineSwitch(Object name);
+
+  /// No description provided for @engineMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Core not installed'**
+  String get engineMissing;
+
+  /// No description provided for @engineListeners.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom ports or LAN sharing need Mihomo'**
+  String get engineListeners;
+
+  /// No description provided for @engineAuth.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy authentication needs Mihomo'**
+  String get engineAuth;
+
+  /// No description provided for @engineVpn.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable Android VPN first'**
+  String get engineVpn;
+
+  /// No description provided for @engineConcordOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Tailscale and MITM require Concord'**
+  String get engineConcordOnly;
+
+  /// No description provided for @engineRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start this core with the current profile'**
+  String get engineRejected;
+
+  /// No description provided for @engineRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes take effect on the next connection.'**
+  String get engineRestart;
+
+  /// No description provided for @engineBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot switch: {reason}'**
+  String engineBlocked(Object reason);
+
+  /// No description provided for @engineFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Using Mihomo: {reason}'**
+  String engineFallback(Object reason);
+
+  /// No description provided for @engineStopFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect the current VPN first'**
+  String get engineStopFirst;
+
+  /// No description provided for @engineConnectFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect with Concord to use this feature'**
+  String get engineConnectFirst;
+
+  /// No description provided for @engineOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'More connection options'**
+  String get engineOptions;
+
+  /// No description provided for @engineDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get engineDisconnect;
+
+  /// No description provided for @enginePreflight.
+  ///
+  /// In en, this message translates to:
+  /// **'Check compatibility'**
+  String get enginePreflight;
+
+  /// No description provided for @engineReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking configuration…'**
+  String get engineReading;
+
+  /// No description provided for @engineUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection settings changed. Try again.'**
+  String get engineUpdated;
+
+  /// No description provided for @tailnetProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Tailscale for this profile'**
+  String get tailnetProfile;
+
+  /// No description provided for @meshNetworks.
+  ///
+  /// In en, this message translates to:
+  /// **'Mesh network'**
+  String get meshNetworks;
+
+  /// No description provided for @usageDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get usageDay;
+
+  /// No description provided for @usageWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get usageWeek;
+
+  /// No description provided for @usageMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get usageMonth;
+
+  /// No description provided for @usageApps.
+  ///
+  /// In en, this message translates to:
+  /// **'Apps'**
+  String get usageApps;
+
+  /// No description provided for @usageDomains.
+  ///
+  /// In en, this message translates to:
+  /// **'Domains'**
+  String get usageDomains;
+
+  /// No description provided for @usageNodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Nodes'**
+  String get usageNodes;
+
+  /// No description provided for @usageHosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Hostnames'**
+  String get usageHosts;
+
+  /// No description provided for @usagePrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous'**
+  String get usagePrevious;
+
+  /// No description provided for @usageNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get usageNext;
+
+  /// No description provided for @usageToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get usageToday;
+
+  /// No description provided for @usageYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get usageYesterday;
+
+  /// No description provided for @usageThisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get usageThisWeek;
+
+  /// No description provided for @usageLastWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Last week'**
+  String get usageLastWeek;
+
+  /// No description provided for @usageThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get usageThisMonth;
+
+  /// No description provided for @usageLastMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Last month'**
+  String get usageLastMonth;
+
+  /// No description provided for @usageProxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Proxy'**
+  String get usageProxy;
+
+  /// No description provided for @usageAllDay.
+  ///
+  /// In en, this message translates to:
+  /// **'{period}, all day'**
+  String usageAllDay(Object period);
+
+  /// No description provided for @usageProxyShare.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% proxied'**
+  String usageProxyShare(Object percent);
+
+  /// No description provided for @usageLargestShown.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the largest {count} are shown'**
+  String usageLargestShown(Object count);
+
+  /// No description provided for @usageAllApps.
+  ///
+  /// In en, this message translates to:
+  /// **'All apps'**
+  String get usageAllApps;
+
+  /// No description provided for @usageAllDomains.
+  ///
+  /// In en, this message translates to:
+  /// **'All domains'**
+  String get usageAllDomains;
+
+  /// No description provided for @usageAllNodes.
+  ///
+  /// In en, this message translates to:
+  /// **'All nodes'**
+  String get usageAllNodes;
+
+  /// No description provided for @usageAppDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'App details'**
+  String get usageAppDetail;
+
+  /// No description provided for @usageDomainDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Domain details'**
+  String get usageDomainDetail;
+
+  /// No description provided for @usageNodeDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Node details'**
+  String get usageNodeDetail;
+
+  /// No description provided for @usageShare.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% of total'**
+  String usageShare(Object percent);
+
+  /// No description provided for @usageOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Traffic statistics are off'**
+  String get usageOff;
+
+  /// No description provided for @usageOffNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'New traffic isn\'t recorded'**
+  String get usageOffNotice;
+
+  /// No description provided for @usageOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on to record usage by app, domain and node. The data stays on this device.'**
+  String get usageOffDesc;
+
+  /// No description provided for @usageNotRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Not recording'**
+  String get usageNotRecording;
+
+  /// No description provided for @usageNoTraffic.
+  ///
+  /// In en, this message translates to:
+  /// **'No traffic yet'**
+  String get usageNoTraffic;
+
+  /// No description provided for @usageTodayNarrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get usageTodayNarrow;
+
+  /// No description provided for @coreGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Core'**
+  String get coreGroup;
+
+  /// No description provided for @weeksAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 week ago} other{{count} weeks ago}}'**
+  String weeksAgo(num count);
 }
 
 class _AppLocalizationsDelegate

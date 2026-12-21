@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -621,7 +620,8 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other:
           '¿Cerrar las $count conexiones activas? Las apps que las usan se vuelven a conectar solas, pero las descargas y llamadas en curso pueden cortarse.',
-      one: '¿Cerrar la conexión activa? La app que la usa se vuelve a conectar sola, pero una descarga o llamada en curso puede cortarse.',
+      one:
+          '¿Cerrar la conexión activa? La app que la usa se vuelve a conectar sola, pero una descarga o llamada en curso puede cortarse.',
     );
     return '$_temp0';
   }
@@ -3515,7 +3515,8 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other:
           'Se descartaron $label reglas SUB-RULE, porque los perfiles personalizados no admiten subreglas',
-      one: 'Se descartó 1 regla SUB-RULE, porque los perfiles personalizados no admiten subreglas',
+      one:
+          'Se descartó 1 regla SUB-RULE, porque los perfiles personalizados no admiten subreglas',
     );
     return '$_temp0';
   }
@@ -4510,4 +4511,203 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get codexProxyStandardUserRequired =>
       'Cierra FlClash y ábrelo normalmente desde el menú Inicio, sin permisos de administrador. Después inicia Codex aquí.';
+
+  @override
+  String get startupEngine => 'Núcleo predeterminado';
+
+  @override
+  String get smartEngine => 'Auto · preferir Concord';
+
+  @override
+  String engineNext(Object name) {
+    return 'Siguiente conexión: $name';
+  }
+
+  @override
+  String engineUse(Object name) {
+    return 'Conectar con $name';
+  }
+
+  @override
+  String engineSwitch(Object name) {
+    return 'Cambiar a $name';
+  }
+
+  @override
+  String get engineMissing => 'Núcleo no instalado';
+
+  @override
+  String get engineListeners =>
+      'Los puertos personalizados o la LAN requieren Mihomo';
+
+  @override
+  String get engineAuth => 'La autenticación del proxy requiere Mihomo';
+
+  @override
+  String get engineVpn => 'Activa la VPN de Android';
+
+  @override
+  String get engineConcordOnly => 'Tailscale y MITM requieren Concord';
+
+  @override
+  String get engineRejected => 'No se pudo iniciar con este perfil';
+
+  @override
+  String get engineRestart => 'Se aplicará en la siguiente conexión.';
+
+  @override
+  String engineBlocked(Object reason) {
+    return 'No se puede cambiar: $reason';
+  }
+
+  @override
+  String engineFallback(Object reason) {
+    return 'Se usa Mihomo: $reason';
+  }
+
+  @override
+  String get engineStopFirst => 'Desconecta la VPN actual';
+
+  @override
+  String get engineConnectFirst => 'Conéctate con Concord';
+
+  @override
+  String get engineOptions => 'Más opciones de conexión';
+
+  @override
+  String get engineDisconnect => 'Desconectar';
+
+  @override
+  String get enginePreflight => 'Comprobar compatibilidad';
+
+  @override
+  String get engineReading => 'Comprobando configuración…';
+
+  @override
+  String get engineUpdated => 'La configuración cambió. Reinténtalo.';
+
+  @override
+  String get tailnetProfile => 'Tailscale para este perfil';
+
+  @override
+  String get meshNetworks => 'Red en malla';
+
+  @override
+  String get usageDay => 'Día';
+
+  @override
+  String get usageWeek => 'Semana';
+
+  @override
+  String get usageMonth => 'Mes';
+
+  @override
+  String get usageApps => 'Aplicaciones';
+
+  @override
+  String get usageDomains => 'Dominios';
+
+  @override
+  String get usageNodes => 'Nodos';
+
+  @override
+  String get usageHosts => 'Nombres de host';
+
+  @override
+  String get usagePrevious => 'Anterior';
+
+  @override
+  String get usageNext => 'Siguiente';
+
+  @override
+  String get usageToday => 'Hoy';
+
+  @override
+  String get usageYesterday => 'Ayer';
+
+  @override
+  String get usageThisWeek => 'Esta semana';
+
+  @override
+  String get usageLastWeek => 'Semana pasada';
+
+  @override
+  String get usageThisMonth => 'Este mes';
+
+  @override
+  String get usageLastMonth => 'Mes pasado';
+
+  @override
+  String get usageProxy => 'Proxy';
+
+  @override
+  String usageAllDay(Object period) {
+    return '$period, todo el día';
+  }
+
+  @override
+  String usageProxyShare(Object percent) {
+    return '$percent % por proxy';
+  }
+
+  @override
+  String usageLargestShown(Object count) {
+    return 'Solo se muestran los $count de mayor uso';
+  }
+
+  @override
+  String get usageAllApps => 'Todas las aplicaciones';
+
+  @override
+  String get usageAllDomains => 'Todos los dominios';
+
+  @override
+  String get usageAllNodes => 'Todos los nodos';
+
+  @override
+  String get usageAppDetail => 'Detalles de la aplicación';
+
+  @override
+  String get usageDomainDetail => 'Detalles del dominio';
+
+  @override
+  String get usageNodeDetail => 'Detalles del nodo';
+
+  @override
+  String usageShare(Object percent) {
+    return '$percent % del total';
+  }
+
+  @override
+  String get usageOff => 'Las estadísticas de tráfico están desactivadas';
+
+  @override
+  String get usageOffNotice => 'El tráfico nuevo no se registra';
+
+  @override
+  String get usageOffDesc =>
+      'Actívalas para registrar el uso por aplicación, dominio y nodo. Los datos se quedan en este dispositivo.';
+
+  @override
+  String get usageNotRecording => 'Sin registrar';
+
+  @override
+  String get usageNoTraffic => 'Aún no hay tráfico';
+
+  @override
+  String get usageTodayNarrow => 'Hoy';
+
+  @override
+  String get coreGroup => 'Núcleo';
+
+  @override
+  String weeksAgo(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'hace $count semanas',
+      one: 'hace 1 semana',
+    );
+    return '$_temp0';
+  }
 }

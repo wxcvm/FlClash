@@ -306,6 +306,24 @@ class ServiceStateMachineTest {
     }
 
     @Test
+    fun `smart start recovers once but never retries a denied VPN request`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+        host.nativeStartResult = NativeStartResult(false, false, "invalid")
+        host.vpnPermissionGranted = false
+        assertFalse(machine.requestNativeStart(File("concord.json"), true).await().restoredMihomo)
+        assertEquals(0, host.startCalls)
+        host.vpnPermissionGranted = true
+        assertTrue(machine.requestNativeStart(File("concord.json"), true).await().restoredMihomo)
+        assertEquals(1, host.startCalls)
+        assertEquals(RunState.STARTED, machine.runState.value)
+        assertEquals(null, host.runtime?.nativeConfigPath)
+        machine.requestNativeStart(File("concord.json"), true).await()
+        assertEquals(1, host.startCalls)
+    }
+
+    @Test
     fun `manual native rejection preserves Mihomo`() = runTest {
         val host = FakeHost(backgroundScope)
         val machine = ServiceStateMachine(host)

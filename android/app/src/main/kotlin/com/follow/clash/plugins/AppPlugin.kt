@@ -46,6 +46,7 @@ import com.follow.clash.common.quickIntent
 import com.follow.clash.common.registerReceiverCompat
 import com.follow.clash.common.shortcutId
 import com.follow.clash.getPackageIconPath
+import com.follow.clash.getPackageLabel
 import com.follow.clash.packages.PackageResolver
 import com.follow.clash.showToast
 import com.google.gson.Gson
@@ -231,6 +232,11 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
                 }
             }
 
+            "getPackageLabel" -> reply(result) {
+                GlobalState.application.packageManager.getPackageLabel(
+                    call.argument<String>("packageName") ?: "",
+                )
+            }
             "getPackages" -> reply(result) {
                 gson.toJson(packageResolver.installedPackages)
             }

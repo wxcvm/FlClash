@@ -1,13 +1,11 @@
 import 'dart:async';
-import 'dart:io';
+import 'core_picker.dart';
 import 'concord_dashboard.dart';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/core/clash_native_file.dart';
 import 'package:fl_clash/core/connection_topology.dart';
 import 'package:fl_clash/core/desktop/native_clash_controller.dart';
 import 'package:fl_clash/core/desktop/native_core.dart';
-import 'package:fl_clash/core/desktop/native_installer.dart';
 import 'package:fl_clash/core/desktop/network_diagnostics.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/native_core.dart';
@@ -73,83 +71,13 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
     super.dispose();
   }
 
-  Future<String> _useCurrentSubscription() =>
-      _activateSubscription(NativeCoreKind.singBox);
-
-  Future<String> _activateSubscription(
-    NativeCoreKind kind, {
-    bool tailscale = false,
-  }) async {
-    final profile = ref.read(currentProfileProvider);
-    if (profile == null) return '请先在订阅页导入链接';
-    if (ref.read(networkSettingProvider).authentication.enable) {
-      return '当前代理入口需要认证，保留 Mihomo 和原连接';
+  Future<String> _disconnect() async {
+    if (nativeCoreRuntime.isRunning) {
+      await nativeCoreHandoff.deactivate(restoreMihomo: false);
+    } else {
+      await ref.read(setupActionProvider.notifier).setRunning(false);
     }
-    final settings = ref.read(patchClashConfigProvider);
-    final concord = kind == NativeCoreKind.concord;
-    if (concord && settings.tun.enable) return 'Concord 独立模式使用本机代理，当前 TUN 保持不变';
-    final yaml = await ref
-        .read(setupActionProvider.notifier)
-        .getProfileWithId(profile.id);
-    if (!mounted || yaml.isEmpty) return '未读取到当前订阅，原连接保持不变';
-    final directory = await Directory(
-      await appPath.homeDirPath,
-    ).createTemp('${kind.executableName}-clash-');
-    String? preparedPath;
-    final tailnetHome = concord && tailscale
-        ? Directory('${directory.parent.path}/concord-tailnet/${profile.id}')
-        : null;
-    try {
-      await tailnetHome?.create(recursive: true);
-      final candidate = concord
-          ? await createConcordCandidate(
-              yaml,
-              directory,
-              settings.mixedPort > 0 ? settings.mixedPort : 17890,
-              tailscale: tailscale,
-            )
-          : await createClashNativeCandidateFromYaml(
-              yaml,
-              directory,
-              recoveryGroup: ref.read(downloadSpeedAutoGroupProvider),
-              selected: profile.selectedMap,
-              inbounds: nativeSubscriptionInbounds(
-                tun: settings.tun.enable,
-                ipv6: settings.ipv6,
-                mixedPort: settings.mixedPort > 0 ? settings.mixedPort : 17890,
-              ),
-            );
-      preparedPath = candidate.path;
-      final executable =
-          await nativeCoreInstaller.installedExecutable(kind) ??
-          (await nativeCoreInstaller.installLatest(kind)).executable;
-      if (!mounted ||
-          ref.read(currentProfileProvider) != profile ||
-          ref.read(patchClashConfigProvider) != settings) {
-        await directory.delete(recursive: true);
-        return '订阅或网络设置已变化，原连接保持不变';
-      }
-      await nativeCoreHandoff.activate(
-        NativeCoreSpec(
-          kind: kind,
-          executable: executable,
-          configPath: candidate.path,
-          selection: concord ? profile.selectedMap : const {},
-          profileId: profile.id,
-          tailnetHome: tailnetHome?.path,
-        ),
-      );
-      if (concord) return 'Concord 已启动，使用独立配置；外网连通性待验证';
-      return settings.tun.enable
-          ? '已使用当前订阅启动 sing-box TUN，外网连通性待验证'
-          : '已使用当前订阅启动 sing-box';
-    } catch (_) {
-      if (preparedPath == null ||
-          nativeCoreRuntime.activeSpec?.configPath != preparedPath) {
-        await directory.delete(recursive: true);
-      }
-      rethrow;
-    }
+    return '';
   }
 
   Future<void> _perform(Future<String> Function() task) async {
@@ -166,7 +94,8 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
   }
 
   Future<String> _stop() async {
-    await nativeCoreHandoff.deactivate();
+    if (nativeCoreRuntime.isRunning || nativeCoreHandoff.recoveryPending)
+      await nativeCoreHandoff.deactivate();
     if (!mounted) return '独立内核已停止';
     if (!ref.read(isStartProvider) &&
         ref.read(currentProfileProvider) != null) {
@@ -389,9 +318,14 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
   Widget build(BuildContext context) {
     final active = nativeCoreRuntime.activeKind;
     final recoveryPending = nativeCoreHandoff.recoveryPending;
-    final hasSubscription = ref.watch(currentProfileProvider) != null;
+    final running = ref.watch(isStartProvider);
+    final current = switch (active) {
+      NativeCoreKind.singBox => StartupCore.singBox,
+      NativeCoreKind.concord => StartupCore.concord,
+      _ => running ? StartupCore.mihomo : null,
+    };
     return BaseScaffold(
-      title: '内核切换',
+      title: context.appLocalizations.core,
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
           top: context.sectionsTopPadding,
@@ -430,97 +364,23 @@ class _NativeCoreViewState extends ConsumerState<NativeCoreView> {
                         nativeCoreRuntime.activeSpec?.tailnetHome != null,
                   ),
                 ),
-              if (active != null ||
-                  nativeCoreHandoff.hasMihomoToRestore ||
-                  nativeCoreHandoff.ownsNativeSystemProxy)
+              if (recoveryPending)
                 ListItem(
-                  title: const Text('切回 Mihomo'),
-                  onTap: _busy || nativeCoreHandoff.busy
-                      ? null
-                      : () => _perform(_stop),
+                  title: Text(context.appLocalizations.retry),
+                  onTap: _busy ? null : () => _perform(_stop),
                 ),
             ],
           ),
-          generateSection(
-            title: '切换内核',
-            items: [
-              ListItem.toggle(
-                title: const Text('主页启动时优先使用 Concord'),
-                subtitle: const Text('下次手动启动生效。未安装内核或网络设置不兼容时使用 Mihomo。'),
-                value: preferences.preferConcord,
-                onChanged: _busy
-                    ? null
-                    : (value) =>
-                          _perform(() => preferences.setPreferConcord(value)),
-              ),
-              ListItem(
-                title: const Text('使用当前订阅切换到 Concord'),
-                subtitle: const Text(
-                  '优先使用内置内核，缺失时下载并校验官方版本。启动时同步节点选择，仅使用本机混合代理。',
-                ),
-                onTap:
-                    _busy ||
-                        !hasSubscription ||
-                        !nativeCoreInstaller.supported ||
-                        active != null ||
-                        nativeCoreHandoff.blocksMihomoStart
-                    ? null
-                    : () => _perform(
-                        () => _activateSubscription(NativeCoreKind.concord),
-                      ),
-              ),
-              ListItem(
-                title: const Text('启动 Concord 并加入 Tailscale'),
-                subtitle: const Text('按订阅保存设备身份，不接收子网路由。启动后在运行面板登录。'),
-                onTap:
-                    _busy ||
-                        !hasSubscription ||
-                        !nativeCoreInstaller.supported ||
-                        active != null ||
-                        nativeCoreHandoff.blocksMihomoStart
-                    ? null
-                    : () => _perform(
-                        () => _activateSubscription(
-                          NativeCoreKind.concord,
-                          tailscale: true,
-                        ),
-                      ),
-              ),
-              ListItem(
-                title: const Text('使用当前订阅切换到 sing-box'),
-                subtitle: Text(
-                  !nativeCoreInstaller.supported
-                      ? '当前安装包不支持'
-                      : !hasSubscription
-                      ? '请先在订阅页导入链接'
-                      : '自动转换、预检；启动失败时尝试恢复 Mihomo',
-                ),
-                onTap:
-                    _busy ||
-                        !hasSubscription ||
-                        !nativeCoreInstaller.supported ||
-                        active != null ||
-                        nativeCoreHandoff.blocksMihomoStart
-                    ? null
-                    : () => _perform(_useCurrentSubscription),
-              ),
-            ],
+          CorePicker(
+            active: current,
+            enabled: !_busy && !nativeCoreHandoff.busy && !recoveryPending,
+            perform: _perform,
+            onMihomo: _stop,
+            onStop: _disconnect,
           ),
           generateSection(
-            title: '运行',
+            title: context.appLocalizations.network,
             items: [
-              ListItem(
-                title: const Text('运行状态'),
-                subtitle: Text(
-                  recoveryPending
-                      ? '恢复尚未完成'
-                      : active == null
-                      ? ref.watch(isStartProvider)
-                            ? 'Mihomo 已启动（外网连通性未验证）'
-                            : '内核未运行'
-                      : '${active.label} 进程运行中（外网连通性未验证）',
-                ),
-              ),
               ListItem(
                 title: const Text('系统代理接管'),
                 subtitle: Text(

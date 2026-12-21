@@ -236,7 +236,9 @@ class SetupAction extends _$SetupAction {
   }
 
   Future<void> _restoreStatus() async {
+    var quickStart = false;
     if (service case final android?) {
+      quickStart = await android.takeQuickStart();
       final status = await android.getNativeStatus();
       if (_initialRun != null) return;
       if (status.ownsRuntime) {
@@ -254,8 +256,11 @@ class SetupAction extends _$SetupAction {
     if (running) {
       globalState.lastConfigMd5 = digest;
       await _run(true, initialize: true, resume: true);
-    } else if (ref.read(appSettingProvider).autoRun) {
-      await setRunning(true, initialize: true);
+    } else if (quickStart || ref.read(appSettingProvider).autoRun) {
+      await ref
+          .read(commonActionProvider.notifier)
+          .startPreferred(initialize: true);
+      skipInitialStatus();
     } else {
       await globalState.safeRun(() => applyProfile(force: true));
       skipInitialStatus();

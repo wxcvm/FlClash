@@ -222,6 +222,12 @@ object ServiceController {
     internal suspend fun nativeQualitySnapshot(): String = nativeCommand { it.qualitySnapshot() }
     internal suspend fun cancelNativeQuality() = nativeCommand { it.cancelQuality() }
 
+    internal suspend fun concordCommand(startedAt: Long, method: String, argument: String) = nativeCommand {
+        val current = requireNotNull(runtime)
+        check(current.startedAtMillis == startedAt && SingBoxVpnControl.isConcord(File(requireNotNull(current.nativeConfigPath))))
+        it.concordCommand(method, argument)
+    }
+
     internal suspend fun nativeStatusSnapshot(): String = nativeCommand { it.statusSnapshot() }
     internal suspend fun nativeSnapshot(): String = nativeCommand { it.snapshot() }
     internal suspend fun selectNativeOutbound(group: String, tag: String, expectedGeneration: Long) =
@@ -232,7 +238,7 @@ object ServiceController {
     internal suspend fun validateNativeProfile(profile: File): String = lock.withLock {
         check(!hasNativeOwner) { "Stop the native VPN before checking another profile" }
         val app = GlobalState.application
-        check(SingBoxVpnControl.isAvailable(app)) { "Native sing-box VPN is unavailable" }
+        check(SingBoxVpnControl.supports(app, profile)) { "Requested VPN engine is unavailable" }
         check(profile.isFile) { "Native profile is missing" }
         val candidate = ManagedServiceBinding(SingBoxVpnControl.bindIntent(app), {}, profile)
         try {
@@ -277,16 +283,16 @@ object ServiceController {
     private suspend fun startNative(options: VpnOptions): NativeStartResult {
         val app = GlobalState.application
         val path = options.nativeConfigPath ?: return NativeStartResult(false, false, "Native profile is missing")
-        if (!options.enable || !SingBoxVpnControl.isAvailable(app)) {
-            return NativeStartResult(false, false, "Native sing-box VPN is unavailable")
+        val profile = File(path)
+        if (!options.enable || !SingBoxVpnControl.supports(app, profile)) {
+            return NativeStartResult(false, false, "Requested VPN engine is unavailable")
         }
         if (hasNativeOwner) {
             return NativeStartResult(false, false, "Stop the current native session first")
         }
-        val profile = File(path)
         if (!profile.isFile) return NativeStartResult(false, false, "Native profile is missing")
         if (!canSwitchToNative()) {
-            return NativeStartResult(false, false, "Disable always-on/lockdown VPN before switching to sing-box")
+            return NativeStartResult(false, false, "Disable always-on/lockdown VPN before switching engines")
         }
         val previous = runtime
         val previousOptions = ServiceConfig.vpnOptions
@@ -621,6 +627,8 @@ private class NativeManagedService(
     fun startQuality(tag: String) = SingBoxVpnControl.startQuality(remote, tag)
     fun qualitySnapshot(): String = SingBoxVpnControl.qualitySnapshot(remote)
     fun cancelQuality() = SingBoxVpnControl.cancelQuality(remote)
+    fun concordCommand(method: String, argument: String) =
+        SingBoxVpnControl.concord(remote, GlobalState.application, method, argument)
     fun statusSnapshot(): String = SingBoxVpnControl.statusSnapshot(remote)
     fun snapshot(): String = SingBoxVpnControl.snapshot(remote)
     fun selectOutbound(group: String, tag: String, expectedGeneration: Long) = SingBoxVpnControl.selectOutbound(remote, group, tag, expectedGeneration)

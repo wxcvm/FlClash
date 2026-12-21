@@ -159,6 +159,8 @@ Future<File> createConcordCandidate(
   int port, {
   Map<String, String>? androidSelection,
   bool tailscale = false,
+  int? profileId,
+  bool includeMitm = false,
 }) async {
   final contents = await Isolate.run(() {
     final source = loadYaml(yaml);
@@ -191,6 +193,9 @@ Future<File> createConcordCandidate(
       ])
         if (source.containsKey(key)) key: source[key],
       if (dns is Map) 'dns': {...dns}..remove('listen'),
+      if (includeMitm && source['mitm'] is Map) 'mitm': source['mitm'],
+      if (androidSelection != null && profileId != null)
+        'flclash-profile': profileId,
       if (tailscale)
         'mesh': {
           'tailscale': {

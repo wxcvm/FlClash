@@ -144,6 +144,9 @@ class Service {
     }
   }
 
+  Future<bool> takeQuickStart() async =>
+      await methodChannel.invokeMethod<bool>('takeQuickStart') ?? false;
+
   Future<AndroidNativeStatus> getNativeStatus() async {
     final revision = ++_nativeStatusRevision;
     final command = _commandRevision;
@@ -201,6 +204,34 @@ class Service {
     return Map<String, dynamic>.from(jsonDecode(json ?? '{}') as Map);
   }
 
+  Future<String> concordCommand(
+    int startedAt,
+    String method,
+    String argument,
+  ) async {
+    final current = nativeStatus.value;
+    if (current?.engine != 'concord' ||
+        current?.state != 'STARTED' ||
+        current?.startedAt != startedAt ||
+        nativeStatusUnavailable.value) {
+      throw StateError('Concord session ended');
+    }
+    final result = await methodChannel.invokeMethod<String>('concordCommand', {
+      'startedAt': startedAt,
+      'method': method,
+      'argument': argument,
+    });
+    final latest = nativeStatus.value;
+    if (latest?.startedAt != startedAt ||
+        latest?.state != 'STARTED' ||
+        latest?.engine != 'concord' ||
+        nativeStatusUnavailable.value ||
+        result == null) {
+      throw StateError('Concord session changed');
+    }
+    return result;
+  }
+
   Future<Map<String, dynamic>> getNativeSnapshot() async {
     final json = await methodChannel.invokeMethod<String>('nativeSnapshot');
     return Map<String, dynamic>.from(jsonDecode(json ?? '{}') as Map);
@@ -232,13 +263,16 @@ class Service {
       }) ??
       '';
 
-  Future<AndroidNativeStartResult> startNativeCore(String path) async {
+  Future<AndroidNativeStartResult> startNativeCore(
+    String path, {
+    bool allowFallback = false,
+  }) async {
     final revision = ++_commandRevision;
     _startRequested = true;
     try {
       final data = await methodChannel.invokeMapMethod<Object?, Object?>(
         'startNativeCore',
-        {'path': path, 'revision': revision},
+        {'path': path, 'revision': revision, 'allowFallback': allowFallback},
       );
       return AndroidNativeStartResult.fromMap(data ?? const {});
     } finally {

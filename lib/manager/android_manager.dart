@@ -96,6 +96,16 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
     if (!wasNative && !_wasNative) return;
     final revision = ++_nativeRevision;
     if (_wasNative) {
+      if (status.state == 'STARTED') {
+        ref.read(requestsProvider.notifier).value = ConnectionLog(
+          maxRequestsLength,
+        );
+        ref.read(dnsQueriesProvider.notifier).value = FixedList(
+          maxDnsQueriesLength,
+        );
+        ref.read(requestCountProvider.notifier).value = 0;
+        ref.read(dnsQueryCountProvider.notifier).value = 0;
+      }
       ref.read(setupActionProvider.notifier).adoptAndroidNativeStatus(status);
       return;
     }
@@ -103,6 +113,7 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
       _wasNative = true;
       return;
     }
+    ref.read(requestsProvider.notifier).closeAll();
     ref.read(setupActionProvider.notifier).adoptAndroidNativeStatus(status);
     unawaited(_restoreMihomoView(revision));
   }

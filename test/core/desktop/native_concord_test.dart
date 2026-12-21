@@ -153,6 +153,31 @@ dns: {enable: true, listen: '0.0.0.0:53'}
     },
   );
 
+  test(
+    'Concord metadata and opt-ins come from the app, not the subscription',
+    () async {
+      const yaml =
+          'proxies: []\nmitm: {enable: true}\nflclash-profile: 2\nmesh: {tailscale: {enable: true}}';
+      final ordinary = await createConcordCandidate(yaml, home, 17890);
+      final plain = jsonDecode(await ordinary.readAsString()) as Map;
+      for (final key in ['mitm', 'flclash-profile', 'mesh']) {
+        expect(plain.containsKey(key), isFalse);
+      }
+      final file = await createConcordCandidate(
+        yaml,
+        home,
+        17890,
+        androidSelection: const {},
+        profileId: 12,
+        includeMitm: true,
+      );
+      final selected = jsonDecode(await file.readAsString()) as Map;
+      expect(selected['mitm'], {'enable': true});
+      expect(selected['flclash-profile'], 12);
+      expect(selected.containsKey('mesh'), isFalse);
+    },
+  );
+
   final cli = Platform.environment['FLCLASH_TEST_CONCORD'];
   if (cli != null) {
     test(
@@ -183,8 +208,10 @@ dns: {enable: true, listen: '0.0.0.0:53'}
             home,
             port,
           );
+          final persistent = await Directory('${home.path}/session').create();
           final spec = NativeCoreSpec(
             kind: kind,
+            concordHome: persistent.path,
             executable: cli,
             configPath: file.path,
           );

@@ -1,5 +1,8 @@
 import 'package:fl_clash/pages/home.dart';
+import 'package:fl_clash/core/android_concord.dart';
 import 'package:fl_clash/common/constant.dart';
+import 'package:fl_clash/common/preferences.dart';
+import '../helpers/preferences.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/state.dart';
@@ -15,7 +18,9 @@ void main() {
   const channel = MethodChannel('$packageName/service');
   late Map<String, Object?> status;
   final reads = <String>[];
-  setUp(() {
+  setUp(() async {
+    await mockPreferences();
+    await preferences.initCorePreference(hasDatabase: false);
     status = {
       'engine': 'mihomo',
       'state': 'STARTED',
@@ -29,6 +34,12 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
           reads.add(call.method);
+          if (call.method == 'nativeStatusSnapshot') {
+            return '{"generation":1,"upload":43,"download":302,"profileId":42}';
+          }
+          if (call.method == 'nativeSnapshot') {
+            return '{"generation":1,"profileId":42,"groups":[{"type":"selector","name":"Route","now":"B","all":["A","B"]}]}';
+          }
           if (call.method != 'nativeCoreStatus') {
             throw PlatformException(code: 'unexpected');
           }
@@ -59,6 +70,7 @@ void main() {
         ],
         child: HostApp(
           builder: (context, child) => wrapAppScopes(context, child!),
+          locale: const Locale('en'),
           home: home ?? const AndroidCoreView(readOnly: false),
         ),
       ),
@@ -70,9 +82,12 @@ void main() {
     're-entry refreshes ownership without restarting either service',
     (tester) async {
       await open(tester);
-      expect(find.text('检查订阅兼容性'), findsOneWidget);
+      expect(find.text('Default core'), findsOneWidget);
+      expect(find.text('Disconnect'), findsOneWidget);
+      expect(find.text('从 JSON 文件启动'), findsNothing);
+      await tester.tap(find.text('More connection options'));
+      await tester.pumpAndSettle();
       expect(find.text('从 JSON 文件启动'), findsOneWidget);
-      expect(find.text('停止 Mihomo'), findsOneWidget);
       for (var i = 0; i < 5; i++) {
         tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
         status['engine'] = i.isEven ? 'sing-box' : 'mihomo';
@@ -80,7 +95,7 @@ void main() {
           AppLifecycleState.resumed,
         );
         await tester.pumpAndSettle();
-        expect(find.text(i.isEven ? '切回 Mihomo' : '停止 Mihomo'), findsOneWidget);
+        expect(find.text('Disconnect'), findsOneWidget);
       }
       expect(reads, List.filled(6, 'nativeCoreStatus'));
       expect(tester.takeException(), isNull);
@@ -92,10 +107,9 @@ void main() {
     status['engine'] = 'concord';
     status['concordAvailable'] = true;
     await open(tester);
-    expect(find.text('停止 Concord'), findsOneWidget);
-    expect(find.text('切回 Mihomo'), findsOneWidget);
-    expect(find.text('读取 Concord 流量和策略组'), findsOneWidget);
-    expect(find.text('停止 sing-box'), findsNothing);
+    expect(find.text('Disconnect'), findsOneWidget);
+    expect(find.text('Default core'), findsOneWidget);
+    expect(find.text('More connection options'), findsNothing);
     expect(reads, ['nativeCoreStatus']);
   });
   testWidgets(
@@ -112,26 +126,92 @@ void main() {
           child: const Text('normal home'),
         ),
       );
-      expect(find.text('停止 Concord'), findsOneWidget);
-      expect(find.text('FlClash · sing-box'), findsNothing);
+      expect(find.text('Disconnect'), findsOneWidget);
       expect(find.text('normal home'), findsNothing);
-      expect(reads, ['nativeCoreStatus']);
+      expect(find.textContaining('302 B/s'), findsOneWidget);
+      expect(reads, ['nativeStatusSnapshot']);
+      await tester.tap(find.text('Proxies'));
+      await tester.pumpAndSettle();
+      expect(find.text('Route'), findsOneWidget);
+      expect(find.text('B'), findsOneWidget);
+      expect(reads, ['nativeStatusSnapshot', 'nativeSnapshot']);
       status['engine'] = 'idle';
       status['state'] = 'STOPPED';
       owner.value = AndroidNativeStatus.fromMap(status);
       await tester.pumpAndSettle();
       expect(find.text('normal home'), findsOneWidget);
-      expect(find.text('停止 Concord'), findsNothing);
+      expect(find.text('Disconnect'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'Concord needs no sing-box package and the default is not the active engine',
+    (tester) async {
+      status['available'] = false;
+      status['concordAvailable'] = true;
+      await open(tester);
+      expect(find.text('Switch to Concord'), findsOneWidget);
+      expect(find.text('Check compatibility'), findsOneWidget);
+      expect(find.text('Mihomo'), findsOneWidget);
+      expect(find.text('More connection options'), findsNothing);
+      expect(reads, ['nativeCoreStatus']);
+    },
+  );
+
+  testWidgets('Concord commands use only the confirmed live VPN session', (
+    tester,
+  ) async {
+    final service = Service();
+    status['engine'] = 'concord';
+    service.nativeStatus.value = AndroidNativeStatus.fromMap(status);
+    final startedAt = status['startedAt'] as int;
+    final api = AndroidConcord(service, startedAt);
+    final commands = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          expect(call.method, 'concordCommand');
+          final data = call.arguments as Map;
+          expect(data['startedAt'], startedAt);
+          commands.add(data['method'] as String);
+          return switch (data['method']) {
+            'connection.watch' =>
+              '{"connections":[{"id":7,"network":"tcp","sourceIp":"127.0.0.1","sourcePort":1234,"destinationPort":80,"inboundType":"Tun","start":10,"chains":[],"providerChains":[],"upload":7,"download":10,"rule":"Match","dnsQueries":[]}]}',
+            'connection.close' when data['argument'] == '7' => '{}',
+            'usage.take' => '{"id":42,"entries":[]}',
+            'usage.ack' when data['argument'] == '42' => '{}',
+            'mitm.certificate' => '{}',
+            _ => throw StateError('Unexpected command'),
+          };
+        });
+    final connection = (await api.connections()).single;
+    expect(connection.download, 10);
+    await api.closeOne('concord:android:8:7');
+    expect(commands, ['connection.watch']);
+    await api.closeOne(connection.id);
+    expect(await api.mitmCertificate(), isNull);
+    final batch = await api.takeUsage();
+    await api.ackUsage(batch.id);
+    status['startedAt'] = startedAt + 1;
+    service.nativeStatus.value = AndroidNativeStatus.fromMap(status);
+    expect(api.readySession, isNull);
+    await expectLater(api.closeAll(), throwsStateError);
+    await expectLater(api.ackUsage(batch.id), throwsStateError);
+    expect(commands, [
+      'connection.watch',
+      'connection.close',
+      'mitm.certificate',
+      'usage.take',
+      'usage.ack',
+    ]);
+  });
 
   testWidgets('older Android keeps useful Mihomo controls', (tester) async {
     status['available'] = false;
     status['sdk'] = 28;
     await open(tester);
-    expect(find.text('停止 Mihomo'), findsOneWidget);
-    expect(find.text('需要 Android 10 或更高版本'), findsOneWidget);
+    expect(find.text('Disconnect'), findsOneWidget);
+    expect(find.textContaining('需要 Android 10 或更高版本'), findsOneWidget);
     expect(find.text('从 JSON 文件启动'), findsNothing);
   });
 }

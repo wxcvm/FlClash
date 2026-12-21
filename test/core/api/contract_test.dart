@@ -11,10 +11,12 @@ import 'schema_core.dart';
 /// Methods of the schema this app never calls: the Kotlin service owns the
 /// first three, the next four serve the views of a dashboard on the external
 /// controller, the app follows `proxy.watch` rather than ask for
-/// `proxy.groups`, a config is checked by `config.read` and then by applying
+/// `proxy.groups`, a config is checked by `profile.inspect` and then by applying
 /// it, and rule sets load from their source, so none is compiled.
 const _notCalledByDart = {
   'config.validate',
+  'config.compose',
+  'profile.preview',
   'core.setPressure',
   'tun.start',
   'tun.stop',
@@ -66,9 +68,10 @@ final Map<String, _Call> _calls = {
   'mesh.ping': (api) =>
       api.pingPeer('100.64.0.1', timeout: const Duration(seconds: 5)),
   'engine.stop': (api) => api.stopEngine(),
-  'config.apply': (api) => api.applyConfig(
-    profilePath: '/profile.yaml',
-    overlay: const {'rules': <Object?>[]},
+  'config.apply': (api) => (api as RpcCoreApi).applyCandidate(
+    path: '/profile.yaml',
+    inspected: const {'rules': <Object?>[]},
+    trustedCa: 'ca',
     selection: const {'g': 'p'},
     options: const CoreOptionsArg(
       testUrl: 'http://t',
@@ -76,15 +79,6 @@ final Map<String, _Call> _calls = {
       delayTestTimeout: 3000,
       mitmCapture: true,
     ),
-    host: const {
-      'externalController': '127.0.0.1:9090',
-      'secret': 's',
-      'externalControllerCors': {
-        'allowOrigins': ['*'],
-        'allowPrivateNetwork': true,
-      },
-      'hostCredential': 'h:s',
-    },
   ),
   'config.patch': (api) => api.patchConfig(
     const ConfigPatch(
@@ -115,10 +109,7 @@ final Map<String, _Call> _calls = {
   ),
   'config.general': (api) => api.general(),
   'config.decrypt': (api) => api.decryptConfig('/p.yaml', 'key'),
-  'config.read': (api) => api.readConfig('/p.yaml'),
   'profile.inspect': (api) => api.inspectProfile('/p.yaml'),
-  'profile.outbounds': (api) => api.profileOutbounds('/p.yaml'),
-  'profile.build': (api) => api.buildProfile('/p.yaml', const {'rules': []}),
   'profile.clearEffect': (api) => api.clearEffect(1),
   'proxy.watch': (api) async =>
       (await api.watchProxies().first.timeout(const Duration(seconds: 2))

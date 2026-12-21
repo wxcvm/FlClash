@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -3477,7 +3476,8 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other:
           '$label SUB-RULE rules were dropped, since custom profiles do not support sub-rules',
-      one: '1 SUB-RULE rule was dropped, since custom profiles do not support sub-rules',
+      one:
+          '1 SUB-RULE rule was dropped, since custom profiles do not support sub-rules',
     );
     return '$_temp0';
   }
@@ -4461,4 +4461,203 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get codexProxyStandardUserRequired =>
       'Exit FlClash and reopen it normally from the Start menu, not as administrator, then start Codex here.';
+
+  @override
+  String get startupEngine => 'Default core';
+
+  @override
+  String get smartEngine => 'Auto · prefer Concord';
+
+  @override
+  String engineNext(Object name) {
+    return 'Next connection: $name';
+  }
+
+  @override
+  String engineUse(Object name) {
+    return 'Connect with $name';
+  }
+
+  @override
+  String engineSwitch(Object name) {
+    return 'Switch to $name';
+  }
+
+  @override
+  String get engineMissing => 'Core not installed';
+
+  @override
+  String get engineListeners => 'Custom ports or LAN sharing need Mihomo';
+
+  @override
+  String get engineAuth => 'Proxy authentication needs Mihomo';
+
+  @override
+  String get engineVpn => 'Enable Android VPN first';
+
+  @override
+  String get engineConcordOnly => 'Tailscale and MITM require Concord';
+
+  @override
+  String get engineRejected =>
+      'Could not start this core with the current profile';
+
+  @override
+  String get engineRestart => 'Changes take effect on the next connection.';
+
+  @override
+  String engineBlocked(Object reason) {
+    return 'Cannot switch: $reason';
+  }
+
+  @override
+  String engineFallback(Object reason) {
+    return 'Using Mihomo: $reason';
+  }
+
+  @override
+  String get engineStopFirst => 'Disconnect the current VPN first';
+
+  @override
+  String get engineConnectFirst => 'Connect with Concord to use this feature';
+
+  @override
+  String get engineOptions => 'More connection options';
+
+  @override
+  String get engineDisconnect => 'Disconnect';
+
+  @override
+  String get enginePreflight => 'Check compatibility';
+
+  @override
+  String get engineReading => 'Checking configuration…';
+
+  @override
+  String get engineUpdated => 'Connection settings changed. Try again.';
+
+  @override
+  String get tailnetProfile => 'Use Tailscale for this profile';
+
+  @override
+  String get meshNetworks => 'Mesh network';
+
+  @override
+  String get usageDay => 'Day';
+
+  @override
+  String get usageWeek => 'Week';
+
+  @override
+  String get usageMonth => 'Month';
+
+  @override
+  String get usageApps => 'Apps';
+
+  @override
+  String get usageDomains => 'Domains';
+
+  @override
+  String get usageNodes => 'Nodes';
+
+  @override
+  String get usageHosts => 'Hostnames';
+
+  @override
+  String get usagePrevious => 'Previous';
+
+  @override
+  String get usageNext => 'Next';
+
+  @override
+  String get usageToday => 'Today';
+
+  @override
+  String get usageYesterday => 'Yesterday';
+
+  @override
+  String get usageThisWeek => 'This week';
+
+  @override
+  String get usageLastWeek => 'Last week';
+
+  @override
+  String get usageThisMonth => 'This month';
+
+  @override
+  String get usageLastMonth => 'Last month';
+
+  @override
+  String get usageProxy => 'Proxy';
+
+  @override
+  String usageAllDay(Object period) {
+    return '$period, all day';
+  }
+
+  @override
+  String usageProxyShare(Object percent) {
+    return '$percent% proxied';
+  }
+
+  @override
+  String usageLargestShown(Object count) {
+    return 'Only the largest $count are shown';
+  }
+
+  @override
+  String get usageAllApps => 'All apps';
+
+  @override
+  String get usageAllDomains => 'All domains';
+
+  @override
+  String get usageAllNodes => 'All nodes';
+
+  @override
+  String get usageAppDetail => 'App details';
+
+  @override
+  String get usageDomainDetail => 'Domain details';
+
+  @override
+  String get usageNodeDetail => 'Node details';
+
+  @override
+  String usageShare(Object percent) {
+    return '$percent% of total';
+  }
+
+  @override
+  String get usageOff => 'Traffic statistics are off';
+
+  @override
+  String get usageOffNotice => 'New traffic isn\'t recorded';
+
+  @override
+  String get usageOffDesc =>
+      'Turn on to record usage by app, domain and node. The data stays on this device.';
+
+  @override
+  String get usageNotRecording => 'Not recording';
+
+  @override
+  String get usageNoTraffic => 'No traffic yet';
+
+  @override
+  String get usageTodayNarrow => 'Now';
+
+  @override
+  String get coreGroup => 'Core';
+
+  @override
+  String weeksAgo(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count weeks ago',
+      one: '1 week ago',
+    );
+    return '$_temp0';
+  }
 }

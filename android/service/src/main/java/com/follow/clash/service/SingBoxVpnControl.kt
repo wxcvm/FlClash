@@ -29,6 +29,7 @@ object SingBoxVpnControl {
     internal const val QUALITY_CANCEL = VALIDATE + 10
     internal const val STATUS_SNAPSHOT = VALIDATE + 11
     internal const val PID = VALIDATE + 12
+    internal const val CONCORD = VALIDATE + 13
 
     fun isAvailable(context: Context): Boolean = IsolatedSingBoxRuntime.isPackaged(context)
 
@@ -37,6 +38,9 @@ object SingBoxVpnControl {
             listOf("libconcord.so", "libcore_jni.so", "libconcord_tsnet.so").all {
                 File(context.applicationInfo.nativeLibraryDir, it).isFile
             }
+
+    fun supports(context: Context, profile: File): Boolean =
+        if (isConcord(profile)) concordAvailable(context) else isAvailable(context)
 
     fun isConcord(profile: File): Boolean = profile.name == "concord.json"
 
@@ -81,6 +85,23 @@ object SingBoxVpnControl {
     fun startQuality(remote: IBinder, tag: String) { call(remote, QUALITY_START) { it.writeString(tag) } }
     fun qualitySnapshot(remote: IBinder): String = transact(remote, QUALITY_STATUS) { it.readString().orEmpty() }
     fun cancelQuality(remote: IBinder) { call(remote, QUALITY_CANCEL) }
+
+    fun concord(remote: IBinder, context: Context, method: String, argument: String): String {
+        require(argument.length <= 100_000)
+        val response = File.createTempFile("concord-", ".reply", context.cacheDir)
+        try {
+            ParcelFileDescriptor.open(response, ParcelFileDescriptor.MODE_WRITE_ONLY).use { fd ->
+                call(remote, CONCORD) {
+                    it.writeString(method)
+                    it.writeString(argument)
+                    fd.writeToParcel(it, 0)
+                }
+            }
+            return response.readText()
+        } finally {
+            response.delete()
+        }
+    }
 
     fun statusSnapshot(remote: IBinder): String = transact(remote, STATUS_SNAPSHOT) { it.readString().orEmpty() }
     fun snapshot(remote: IBinder): String = transact(remote, SNAPSHOT) { it.readString().orEmpty() }

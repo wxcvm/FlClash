@@ -89,7 +89,10 @@ final class NativeCoreHandoff {
   bool get blocksMihomoStart =>
       _busy || runtime.isRunning || _nativeProxyOwned || _restoreMihomo;
 
-  Future<void> activate(NativeCoreSpec spec) async {
+  Future<void> activate(
+    NativeCoreSpec spec, {
+    bool Function()? stillWanted,
+  }) async {
     if (_busy || runtime.isRunning || _restoreMihomo || _nativeProxyOwned) {
       throw StateError('An external core is active or switching');
     }
@@ -121,6 +124,9 @@ final class NativeCoreHandoff {
         );
       }
       await _checkConfig(spec, config);
+      if (stillWanted?.call() == false) {
+        throw StateError('Connection settings changed');
+      }
       runtime.setNativeMode(true);
       try {
         if (isMihomoRunning()) {
@@ -196,7 +202,7 @@ final class NativeCoreHandoff {
     }
   }
 
-  Future<void> deactivate() async {
+  Future<void> deactivate({bool restoreMihomo = true}) async {
     if (_busy) throw StateError('Core switching is already in progress');
     _setBusy(true);
     try {
@@ -206,6 +212,7 @@ final class NativeCoreHandoff {
       await _releaseProxy();
       _nativeTunConfigured = false;
       runtime.setNativeMode(false);
+      if (!restoreMihomo) _restoreMihomo = false;
       await _restore();
       _unexpectedExit = false;
     } finally {

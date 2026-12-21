@@ -38,7 +38,7 @@ class SingBoxVpnService : VpnService() {
 
     private val control = object : Binder() {
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
-            if (code !in SingBoxVpnControl.VALIDATE..SingBoxVpnControl.PID || reply == null) {
+            if (code !in SingBoxVpnControl.VALIDATE..SingBoxVpnControl.CONCORD || reply == null) {
                 return super.onTransact(code, data, reply, flags)
             }
             data.enforceInterface(SingBoxVpnControl.TOKEN)
@@ -63,6 +63,17 @@ class SingBoxVpnService : VpnService() {
                     if (retiring && code == SingBoxVpnControl.STOP) return@synchronized 0
                     check(!destroyed && !retiring && !processRetiring) { "VPN owner is retiring" }
                     when (code) {
+                        SingBoxVpnControl.CONCORD -> {
+                            check(running)
+                            val method = requireNotNull(data.readString())
+                            val argument = requireNotNull(data.readString())
+                            val fd = ParcelFileDescriptor.CREATOR.createFromParcel(data)
+                            ParcelFileDescriptor.AutoCloseOutputStream(fd).use { output ->
+                                val json = requireNotNull(concord).command(method, argument)
+                                output.write(json.toByteArray())
+                            }
+                            1
+                        }
                         SingBoxVpnControl.VALIDATE -> {
                             check(!running && session == null) { "Stop the active VPN before preflight" }
                             val token = requireNotNull(data.readStrongBinder())
@@ -159,7 +170,7 @@ class SingBoxVpnService : VpnService() {
     }
 
     private fun startLocked(config: String, options: String?) {
-        check(Build.VERSION.SDK_INT >= 29 && SingBoxVpnControl.isAvailable(this)) { "sing-box is unavailable" }
+        check(Build.VERSION.SDK_INT >= 29) { "Android 10 or later is required" }
         check(prepare(this) == null) { "Android VPN consent required" }
         check(session == null && !running) { "Native VPN already running" }
         try {
@@ -173,6 +184,7 @@ class SingBoxVpnService : VpnService() {
                 promote("Concord VPN is running")
                 return
             }
+            check(SingBoxVpnControl.isAvailable(this)) { "sing-box is unavailable" }
             promote("Starting sing-box")
             val next = IsolatedSingBoxRuntime.create(this)
             session = next

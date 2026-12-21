@@ -77,6 +77,7 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             "syncState" -> syncState(call, result)
             "start" -> start(call, result)
             "stop" -> stop(call, result)
+            "takeQuickStart" -> result.success(ServiceState.takeQuickStart())
             "nativeCoreStatus" -> result.success(nativeStatus())
             "startNativeQuality" -> nativeOperation(result) {
                 ServiceController.startNativeQuality(requireNotNull(call.argument<String>("tag")))
@@ -86,6 +87,13 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             "cancelNativeQuality" -> nativeOperation(result) {
                 ServiceController.cancelNativeQuality()
                 true
+            }
+            "concordCommand" -> nativeOperation(result) {
+                ServiceController.concordCommand(
+                    requireNotNull(call.argument<Number>("startedAt")).toLong(),
+                    requireNotNull(call.argument<String>("method")),
+                    call.argument<String>("argument").orEmpty(),
+                )
             }
             "nativeSnapshot" -> nativeOperation(result) { ServiceController.nativeSnapshot() }
             "nativeStatusSnapshot" -> nativeOperation(result) { ServiceController.nativeStatusSnapshot() }
@@ -207,7 +215,7 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             return
         }
         commandRevision = call.argument<Int>("revision") ?: commandRevision
-        val request = ServiceState.requestNativeStart(File(path))
+        val request = ServiceState.requestNativeStart(File(path), call.argument<Boolean>("allowFallback") == true)
         scope.launch {
             runCatching { request.await() }
                 .onSuccess { outcome ->

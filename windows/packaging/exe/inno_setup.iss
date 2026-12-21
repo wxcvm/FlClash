@@ -8,6 +8,7 @@ AppSupportURL={{PUBLISHER_URL}}
 AppUpdatesURL={{PUBLISHER_URL}}
 DefaultDirName={{INSTALL_DIR_NAME}}
 DisableProgramGroupPage=yes
+SetupMutex=FlClash.Setup.Exclusive
 CloseApplications=no
 RestartApplications=no
 OutputDir=.
@@ -39,8 +40,14 @@ function GetLastError(): DWORD;
 function CreateFile(lpFileName: String; dwDesiredAccess, dwShareMode: DWORD; lpSecurityAttributes: Integer; dwCreationDisposition, dwFlagsAndAttributes: DWORD; hTemplateFile: THandle): THandle;
   external 'CreateFileW@kernel32.dll stdcall';
 
-// Legacy callers also pass /updatefrom=<pid>.
-// and exits on its own, stopping the Core and clearing the system proxy.
+function NextRunner(Parent, Previous: HWND; ClassName: String; Title: Integer): HWND;
+  external 'FindWindowExW@user32.dll stdcall';
+function RunnerPid(Window: HWND; var ProcessId: DWORD): DWORD;
+  external 'GetWindowThreadProcessId@user32.dll stdcall';
+function QuitMessage(Name: String): DWORD;
+  external 'RegisterWindowMessageW@user32.dll stdcall';
+
+// /updatefrom exits via the application's own update coordinator.
 function UpdatingAppPid: Integer;
 begin
   Result := StrToIntDef(ExpandConstant('{param:updatefrom|0}'), 0);
@@ -63,9 +70,10 @@ function WaitForCoreFiles: String;
 var
   Attempt: Integer;
 begin
-  for Attempt := 1 to 20 do
+  for Attempt := 1 to 80 do
   begin
-    if InstalledFileAvailable('FlClashCore.exe') and
+    if InstalledFileAvailable('concord\concord.exe') and
+       InstalledFileAvailable('FlClashCore.exe') and
        InstalledFileAvailable('FlClashHelperService.exe') and
        InstalledFileAvailable('{{EXECUTABLE_NAME}}') then
     begin
@@ -74,7 +82,7 @@ begin
     end;
     Sleep(100);
   end;
-  Result := 'FlClash or its Core/Helper still has files open. No files were replaced.';
+  Result := CustomMessage('CoreBusy');
 end;
 
 function IsAppUpdate: Boolean;
@@ -122,6 +130,57 @@ begin
   finally
     CloseHandle(Handle);
   end;
+end;
+
+procedure AskRunningAppToQuit;
+var
+  Window: HWND;
+  Handle: THandle;
+  Image: String;
+  Size, ProcessId, MessageId: DWORD;
+begin
+  MessageId := QuitMessage('flclash.window.setup.quit.v1');
+  if MessageId = 0 then Exit;
+  Window := 0;
+  repeat
+    Window := NextRunner(0, Window, 'FLUTTER_RUNNER_WIN32_WINDOW', 0);
+    if Window = 0 then Exit;
+    if RunnerPid(Window, ProcessId) <> 0 then
+    begin
+      Handle := OpenProcess(SYNCHRONIZE or PROCESS_QUERY_LIMITED_INFORMATION, False, ProcessId);
+      if Handle <> 0 then
+      try
+        Size := 32768;
+        SetLength(Image, Size);
+        if QueryFullProcessImageName(Handle, 0, Image, Size) then
+        begin
+          SetLength(Image, Size);
+          if CompareText(Image, ExpandConstant('{app}\{{EXECUTABLE_NAME}}')) = 0 then
+          begin
+            if (RunnerPid(Window, Size) <> 0) and (Size = ProcessId) then
+            begin
+              PostMessage(Window, MessageId, 0, 0);
+              WaitForSingleObject(Handle, 2500);
+            end;
+            Exit;
+          end;
+        end;
+      finally
+        CloseHandle(Handle);
+      end;
+    end;
+  until False;
+end;
+
+function WaitForInteractiveExit(Silent: Boolean): Boolean;
+begin
+  Result := InstalledFileAvailable('{{EXECUTABLE_NAME}}');
+  if Result or Silent then Exit;
+  if MsgBox(CustomMessage('AskToQuit'), mbConfirmation, MB_OKCANCEL) <> IDOK then Exit;
+  AskRunningAppToQuit;
+  while not InstalledFileAvailable('{{EXECUTABLE_NAME}}') do
+    if MsgBox(CustomMessage('ExitFromTray'), mbInformation, MB_RETRYCANCEL) <> IDRETRY then Exit;
+  Result := True;
 end;
 
 function StartsWithExecutable(ImagePath, Executable: String): Boolean;
@@ -207,9 +266,9 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := WaitForUpdatingApp;
   if Result <> '' then Exit;
-  if not InstalledFileAvailable('{{EXECUTABLE_NAME}}') then
+  if not WaitForInteractiveExit(WizardSilent or IsAppUpdate) then
   begin
-    Result := 'Close the FlClash instance from this installation before updating.';
+    Result := CustomMessage('ExitFromTray');
     Exit;
   end;
   Result := UnregisterHelperService;
@@ -228,12 +287,8 @@ function InitializeUninstall(): Boolean;
 var
   Error: String;
 begin
-  Result := InstalledFileAvailable('{{EXECUTABLE_NAME}}');
-  if not Result then
-  begin
-    MsgBox('Close the FlClash instance from this installation before uninstalling.', mbError, MB_OK);
-    Exit;
-  end;
+  Result := WaitForInteractiveExit(UninstallSilent);
+  if not Result then Exit;
   Error := UnregisterHelperService;
   if Error = '' then Error := WaitForCoreFiles;
   Result := Error = '';
@@ -272,6 +327,12 @@ Name: "chineseSimplified"; MessagesFile: "{{CHINESE_SIMPLIFIED_MESSAGES}}"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
+chineseSimplified.AskToQuit=FlClash 正在运行。是否让它保存设置、退出并继续？%n%n代理连接会暂时中断。选择“取消”将保留当前连接。
+english.AskToQuit=Let FlClash save its settings and quit before continuing?%n%nThis briefly interrupts proxy connections. Cancel to keep the current session.
+chineseSimplified.ExitFromTray=FlClash 仍在运行。请在任务栏右下角展开隐藏图标，右键单击 FlClash，选择“退出”，然后单击“重试”。%n%n关闭窗口只会隐藏应用。若已退出，请等待几秒后重试。
+english.ExitFromTray=FlClash is still in use. In the taskbar notification area, show hidden icons, right-click FlClash and choose Exit, then click Retry.%n%nClosing the window may only hide it. If already closed, wait a few seconds and retry.
+chineseSimplified.CoreBusy=内核或辅助服务仍在退出，尚未替换文件。请稍后再试。
+english.CoreBusy=FlClash or its Core/Helper still has files open. No files were replaced.
 english.RemoveUserData=Also delete your profiles and settings?
 
 [Tasks]

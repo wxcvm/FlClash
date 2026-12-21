@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'l10n.dart';
 
 // ignore_for_file: type=lint
@@ -4461,4 +4460,205 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get codexProxyStandardUserRequired =>
       'Закройте FlClash и заново откройте его из меню «Пуск» без прав администратора, затем запустите Codex отсюда.';
+
+  @override
+  String get startupEngine => 'Ядро по умолчанию';
+
+  @override
+  String get smartEngine => 'Авто · приоритет Concord';
+
+  @override
+  String engineNext(Object name) {
+    return 'Следующее подключение: $name';
+  }
+
+  @override
+  String engineUse(Object name) {
+    return 'Подключиться через $name';
+  }
+
+  @override
+  String engineSwitch(Object name) {
+    return 'Переключить на $name';
+  }
+
+  @override
+  String get engineMissing => 'Ядро не установлено';
+
+  @override
+  String get engineListeners => 'Для своих портов или LAN нужен Mihomo';
+
+  @override
+  String get engineAuth => 'Для авторизации прокси нужен Mihomo';
+
+  @override
+  String get engineVpn => 'Включите Android VPN';
+
+  @override
+  String get engineConcordOnly => 'Для Tailscale и MITM нужен Concord';
+
+  @override
+  String get engineRejected => 'Не удалось запустить ядро с этим профилем';
+
+  @override
+  String get engineRestart =>
+      'Изменения вступят в силу при следующем подключении.';
+
+  @override
+  String engineBlocked(Object reason) {
+    return 'Переключение невозможно: $reason';
+  }
+
+  @override
+  String engineFallback(Object reason) {
+    return 'Используется Mihomo: $reason';
+  }
+
+  @override
+  String get engineStopFirst => 'Сначала отключите VPN';
+
+  @override
+  String get engineConnectFirst => 'Подключитесь через Concord';
+
+  @override
+  String get engineOptions => 'Другие варианты подключения';
+
+  @override
+  String get engineDisconnect => 'Отключиться';
+
+  @override
+  String get enginePreflight => 'Проверить совместимость';
+
+  @override
+  String get engineReading => 'Проверка конфигурации…';
+
+  @override
+  String get engineUpdated => 'Настройки изменены. Повторите попытку.';
+
+  @override
+  String get tailnetProfile => 'Tailscale для этого профиля';
+
+  @override
+  String get meshNetworks => 'Mesh-сеть';
+
+  @override
+  String get usageDay => 'День';
+
+  @override
+  String get usageWeek => 'Неделя';
+
+  @override
+  String get usageMonth => 'Месяц';
+
+  @override
+  String get usageApps => 'Приложения';
+
+  @override
+  String get usageDomains => 'Домены';
+
+  @override
+  String get usageNodes => 'Узлы';
+
+  @override
+  String get usageHosts => 'Имена хостов';
+
+  @override
+  String get usagePrevious => 'Назад';
+
+  @override
+  String get usageNext => 'Вперёд';
+
+  @override
+  String get usageToday => 'Сегодня';
+
+  @override
+  String get usageYesterday => 'Вчера';
+
+  @override
+  String get usageThisWeek => 'Эта неделя';
+
+  @override
+  String get usageLastWeek => 'Прошлая неделя';
+
+  @override
+  String get usageThisMonth => 'Этот месяц';
+
+  @override
+  String get usageLastMonth => 'Прошлый месяц';
+
+  @override
+  String get usageProxy => 'Прокси';
+
+  @override
+  String usageAllDay(Object period) {
+    return '$period, весь день';
+  }
+
+  @override
+  String usageProxyShare(Object percent) {
+    return 'Через прокси: $percent%';
+  }
+
+  @override
+  String usageLargestShown(Object count) {
+    return 'Показаны только $count с наибольшим расходом';
+  }
+
+  @override
+  String get usageAllApps => 'Все приложения';
+
+  @override
+  String get usageAllDomains => 'Все домены';
+
+  @override
+  String get usageAllNodes => 'Все узлы';
+
+  @override
+  String get usageAppDetail => 'О приложении';
+
+  @override
+  String get usageDomainDetail => 'О домене';
+
+  @override
+  String get usageNodeDetail => 'Об узле';
+
+  @override
+  String usageShare(Object percent) {
+    return '$percent% от общего';
+  }
+
+  @override
+  String get usageOff => 'Статистика трафика выключена';
+
+  @override
+  String get usageOffNotice => 'Новый трафик не записывается';
+
+  @override
+  String get usageOffDesc =>
+      'Включите, чтобы учитывать трафик по приложениям, доменам и узлам. Данные хранятся только на этом устройстве.';
+
+  @override
+  String get usageNotRecording => 'Не записывается';
+
+  @override
+  String get usageNoTraffic => 'Трафика пока нет';
+
+  @override
+  String get usageTodayNarrow => 'Сег.';
+
+  @override
+  String get coreGroup => 'Ядро';
+
+  @override
+  String weeksAgo(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count недели назад',
+      many: '$count недель назад',
+      few: '$count недели назад',
+      one: '$count неделю назад',
+    );
+    return '$_temp0';
+  }
 }

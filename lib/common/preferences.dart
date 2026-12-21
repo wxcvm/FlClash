@@ -9,6 +9,8 @@ import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+enum StartupCore { automatic, concord, mihomo, singBox }
+
 class Preferences {
   static Preferences? _instance;
   var _store = ResolveOnce(_open);
@@ -37,20 +39,36 @@ class Preferences {
   }
 
   static const _preferConcordKey = 'preferConcordOnStart';
-  bool _preferConcord = false;
-  bool get preferConcord => _preferConcord;
+  static const _startupKey = 'startupCore';
+  final startupCore = ValueNotifier(StartupCore.mihomo);
+  final tailnetProfiles = ValueNotifier<Set<int>>(const {});
+  static const _tailnetKey = 'concordTailnetProfiles';
+  bool get preferConcord =>
+      startupCore.value == StartupCore.automatic ||
+      startupCore.value == StartupCore.concord;
 
-  // Call before the first migration writes a config. Never infer a fresh
-  // install from a failed config decode or a reset version alone.
   Future<void> initCorePreference({required bool hasDatabase}) async {
     final store = await _store.value;
-    _preferConcord = false;
+    startupCore.value = StartupCore.mihomo;
+    tailnetProfiles.value = const {};
     if (store == null) return;
-    final saved = store.get(_preferConcordKey);
-    if (saved != null) {
-      _preferConcord = saved == true;
+    final profiles = store.get(_tailnetKey);
+    if (profiles is List) {
+      tailnetProfiles.value = profiles
+          .whereType<String>()
+          .map(int.tryParse)
+          .whereType<int>()
+          .toSet();
+    }
+    final chosen = store.get(_startupKey);
+    if (chosen != null) {
+      startupCore.value = StartupCore.values.firstWhere(
+        (core) => core.name == chosen,
+        orElse: () => StartupCore.mihomo,
+      );
       return;
     }
+    final saved = store.get(_preferConcordKey);
     final fresh =
         !hasDatabase &&
         ![
@@ -61,16 +79,36 @@ class Preferences {
           'sharedState',
           appliedConfigMd5Key,
         ].any(store.containsKey);
-    if (await store.setBool(_preferConcordKey, fresh)) _preferConcord = fresh;
+    final automatic = saved == null ? fresh : saved == true;
+    await setStartupCore(
+      automatic ? StartupCore.automatic : StartupCore.mihomo,
+    );
   }
 
-  Future<String> setPreferConcord(bool enabled) async {
+  Future<void> setStartupCore(StartupCore core) async {
     final store = await _store.value;
-    if (store == null || !await store.setBool(_preferConcordKey, enabled)) {
-      throw StateError('未能保存启动内核偏好');
+    if (store == null || !await store.setString(_startupKey, core.name)) {
+      throw StateError('Failed to save the startup core');
     }
-    _preferConcord = enabled;
-    return enabled ? '主页启动时优先使用 Concord' : '主页启动时使用 Mihomo';
+    startupCore.value = core;
+  }
+
+  Future<void> setTailnet(int profile, bool enable) async {
+    final store = await _store.value;
+    final ids = {...tailnetProfiles.value};
+    if (enable) {
+      ids.add(profile);
+    } else {
+      ids.remove(profile);
+    }
+    if (store == null ||
+        !await store.setStringList(
+          _tailnetKey,
+          ids.map((id) => id.toString()).toList(),
+        )) {
+      throw StateError('Failed to save Tailscale settings');
+    }
+    tailnetProfiles.value = ids;
   }
 
   Future<int> getVersion() async {
