@@ -28,22 +28,22 @@ const
   WAIT_OBJECT_0 = 0;
   HELPER_NAME = 'FlClashHelperService';
   HELPER_REG_KEY = 'SYSTEM\CurrentControlSet\Services\FlClashHelperService';
-  SCM_CONNECT = $0001;
-  SERVICE_QUERY_STATUS = $0004;
-  SERVICE_STOP = $0020;
-  SERVICE_DELETE = $00010000;
-  SERVICE_CONTROL_STOP = 1;
-  SERVICE_STOPPED = 1;
-  SERVICE_STOP_PENDING = 3;
-  ERROR_SERVICE_NOT_ACTIVE = 1062;
-  ERROR_SERVICE_DOES_NOT_EXIST = 1060;
-  ERROR_SERVICE_MARKED_FOR_DELETE = 1072;
-  FILE_ATTRIBUTE_DIRECTORY = $10;
-  FILE_ATTRIBUTE_REPARSE_POINT = $400;
-  INVALID_FILE_ATTRIBUTES = $FFFFFFFF;
+  FIC_SCM_CONNECT = $0001;
+  FIC_SERVICE_QUERY_STATUS = $0004;
+  FIC_SERVICE_STOP = $0020;
+  FIC_SERVICE_DELETE = $00010000;
+  FIC_SERVICE_CONTROL_STOP = 1;
+  FIC_SERVICE_STOPPED = 1;
+  FIC_SERVICE_STOP_PENDING = 3;
+  FIC_ERROR_SERVICE_NOT_ACTIVE = 1062;
+  FIC_ERROR_SERVICE_DOES_NOT_EXIST = 1060;
+  FIC_ERROR_SERVICE_MARKED_FOR_DELETE = 1072;
+  FIC_FILE_ATTRIBUTE_DIRECTORY = $10;
+  FIC_FILE_ATTRIBUTE_REPARSE_POINT = $400;
+  FIC_INVALID_FILE_ATTRIBUTES = $FFFFFFFF;
 
 type
-  TServiceStatus = record
+  FIC_TServiceStatus = record
     ServiceType, CurrentState, ControlsAccepted, Win32ExitCode,
       ServiceSpecificExitCode, CheckPoint, WaitHint: DWORD;
   end;
@@ -51,19 +51,19 @@ type
 var
   HelperWhoAmILine: String;
 
-function GetFileAttributes(Name: String): DWORD;
+function FIC_GetFileAttributes(Name: String): DWORD;
   external 'GetFileAttributesW@kernel32.dll stdcall';
-function OpenSCManager(MachineName, DatabaseName, DesiredAccess: DWORD): THandle;
+function FIC_OpenSCManager(MachineName, DatabaseName, DesiredAccess: DWORD): THandle;
   external 'OpenSCManagerW@advapi32.dll stdcall';
-function OpenService(Manager: THandle; ServiceName: String; DesiredAccess: DWORD): THandle;
+function FIC_OpenService(Manager: THandle; ServiceName: String; DesiredAccess: DWORD): THandle;
   external 'OpenServiceW@advapi32.dll stdcall';
-function QueryServiceStatus(Service: THandle; var Status: TServiceStatus): Integer;
+function FIC_QueryServiceStatus(Service: THandle; var Status: FIC_TServiceStatus): Integer;
   external 'QueryServiceStatus@advapi32.dll stdcall';
-function ControlService(Service: THandle; Control: DWORD; var Status: TServiceStatus): Integer;
+function FIC_ControlService(Service: THandle; Control: DWORD; var Status: FIC_TServiceStatus): Integer;
   external 'ControlService@advapi32.dll stdcall';
-function DeleteService(Service: THandle): Integer;
+function FIC_DeleteService(Service: THandle): Integer;
   external 'DeleteService@advapi32.dll stdcall';
-function CloseServiceHandle(Handle: THandle): Integer;
+function FIC_CloseServiceHandle(Handle: THandle): Integer;
   external 'CloseServiceHandle@advapi32.dll stdcall';
 
 function OpenProcess(dwDesiredAccess: DWORD; bInheritHandle: BOOL; dwProcessId: DWORD): THandle;
@@ -263,10 +263,10 @@ function HasPlainAttributes(Path: String; Directory: Boolean): Boolean;
 var
   Attr: DWORD;
 begin
-  Attr := GetFileAttributes(Path);
-  Result := (Attr <> INVALID_FILE_ATTRIBUTES) and
-            ((Attr and FILE_ATTRIBUTE_REPARSE_POINT) = 0) and
-            (((Attr and FILE_ATTRIBUTE_DIRECTORY) <> 0) = Directory);
+  Attr := FIC_GetFileAttributes(Path);
+  Result := (Attr <> FIC_INVALID_FILE_ATTRIBUTES) and
+            ((Attr and FIC_FILE_ATTRIBUTE_REPARSE_POINT) = 0) and
+            (((Attr and FIC_FILE_ATTRIBUTE_DIRECTORY) <> 0) = Directory);
 end;
 
 function IsVerifiedLegacyHelper(ImagePath, InstalledHelper: String): Boolean;
@@ -298,58 +298,58 @@ end;
 function RetireVerifiedLegacyHelper(ExpectedImagePath: String): Boolean;
 var
   Manager, Service: THandle;
-  Status: TServiceStatus;
+  Status: FIC_TServiceStatus;
   CurrentImage: String;
   i: Integer;
   ErrorCode: DWORD;
 begin
   Result := False;
-  Manager := OpenSCManager(0, 0, SCM_CONNECT);
+  Manager := FIC_OpenSCManager(0, 0, FIC_SCM_CONNECT);
   if Manager = 0 then Exit;
   try
-    Service := OpenService(Manager, HELPER_NAME, SERVICE_QUERY_STATUS or SERVICE_STOP or SERVICE_DELETE);
+    Service := FIC_OpenService(Manager, HELPER_NAME, FIC_SERVICE_QUERY_STATUS or FIC_SERVICE_STOP or FIC_SERVICE_DELETE);
     if Service = 0 then Exit;
     try
       if not RegQueryStringValue(HKLM, HELPER_REG_KEY, 'ImagePath', CurrentImage) then Exit;
       if CompareText(Trim(CurrentImage), ExpectedImagePath) <> 0 then Exit;
-      if QueryServiceStatus(Service, Status) = 0 then Exit;
-      if (Status.CurrentState <> SERVICE_STOPPED) and
-         (Status.CurrentState <> SERVICE_STOP_PENDING) then
-        if ControlService(Service, SERVICE_CONTROL_STOP, Status) = 0 then
-          if DLLGetLastError <> ERROR_SERVICE_NOT_ACTIVE then Exit;
+      if FIC_QueryServiceStatus(Service, Status) = 0 then Exit;
+      if (Status.CurrentState <> FIC_SERVICE_STOPPED) and
+         (Status.CurrentState <> FIC_SERVICE_STOP_PENDING) then
+        if FIC_ControlService(Service, FIC_SERVICE_CONTROL_STOP, Status) = 0 then
+          if DLLGetLastError <> FIC_ERROR_SERVICE_NOT_ACTIVE then Exit;
       for i := 1 to 120 do
       begin
-        if QueryServiceStatus(Service, Status) = 0 then Exit;
-        if Status.CurrentState = SERVICE_STOPPED then Break;
+        if FIC_QueryServiceStatus(Service, Status) = 0 then Exit;
+        if Status.CurrentState = FIC_SERVICE_STOPPED then Break;
         Sleep(250);
       end;
-      if Status.CurrentState <> SERVICE_STOPPED then Exit;
+      if Status.CurrentState <> FIC_SERVICE_STOPPED then Exit;
       if not RegQueryStringValue(HKLM, HELPER_REG_KEY, 'ImagePath', CurrentImage) then Exit;
       if CompareText(Trim(CurrentImage), ExpectedImagePath) <> 0 then Exit;
-      if DeleteService(Service) = 0 then
-        if DLLGetLastError <> ERROR_SERVICE_MARKED_FOR_DELETE then Exit;
+      if FIC_DeleteService(Service) = 0 then
+        if DLLGetLastError <> FIC_ERROR_SERVICE_MARKED_FOR_DELETE then Exit;
     finally
-      CloseServiceHandle(Service);
+      FIC_CloseServiceHandle(Service);
     end;
     for i := 1 to 120 do
     begin
-      Service := OpenService(Manager, HELPER_NAME, SERVICE_QUERY_STATUS);
+      Service := FIC_OpenService(Manager, HELPER_NAME, FIC_SERVICE_QUERY_STATUS);
       if Service = 0 then
       begin
         ErrorCode := DLLGetLastError;
-        if ErrorCode = ERROR_SERVICE_DOES_NOT_EXIST then
+        if ErrorCode = FIC_ERROR_SERVICE_DOES_NOT_EXIST then
         begin
           Result := True;
           Exit;
         end;
-        if ErrorCode <> ERROR_SERVICE_MARKED_FOR_DELETE then Exit;
+        if ErrorCode <> FIC_ERROR_SERVICE_MARKED_FOR_DELETE then Exit;
       end
       else
-        CloseServiceHandle(Service);
+        FIC_CloseServiceHandle(Service);
       Sleep(250);
     end;
   finally
-    CloseServiceHandle(Manager);
+    FIC_CloseServiceHandle(Manager);
   end;
 end;
 
