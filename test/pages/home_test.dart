@@ -581,6 +581,9 @@ void main() {
             )
             .first,
       );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(generalItem);
+      await tester.pumpAndSettle();
       await tester.tap(generalItem);
       await tester.pumpAndSettle();
       expect(find.byType(GeneralView), findsOneWidget);
