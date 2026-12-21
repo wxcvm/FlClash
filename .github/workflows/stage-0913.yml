@@ -30,6 +30,7 @@ jobs:
           repo="repos/$GITHUB_REPOSITORY"
           gh api "$repo/actions/runs/50784287662" | jq -e --arg sha "$SOURCE" '.head_sha==$sha and .head_branch=="v0.9.13" and .event=="push"'
           gh api "$repo/actions/runs/50784287662/artifacts" > list.json
+          mkdir -p artifacts
           for platform in android windows-arm64 windows-amd64 linux-arm64 linux-amd64; do
             name="artifact-$platform"
             read -r id digest < <(jq -er --arg name "$name" --arg sha "$SOURCE" '.artifacts[]|select(.name==$name and .workflow_run.head_sha==$sha and .expired==false)|[.id,.digest]|@tsv' list.json)
