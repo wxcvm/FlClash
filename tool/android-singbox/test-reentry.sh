@@ -81,7 +81,89 @@ missing = sorted(required - labels)
 if missing:
     raise SystemExit("Candidate core UI missing: " + ", ".join(missing))
 PY
-  echo 'Verified candidate Concord controls; VPN start, active re-entry and stop were not tested'
+  echo 'Verified candidate Concord controls; starting isolated local-profile VPN test'
+  python3 - <<'PY'
+import os, re, subprocess, time, tempfile
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+pkg = os.environ["FLCLASH_TEST_PACKAGE"]
+assert pkg == "com.follow.clash.dev"
+
+def adb(*args):
+    return subprocess.check_output(["adb", *map(str,args)], timeout=25).decode(errors="replace").strip()
+
+def snapshot(stage):
+    adb("shell","uiautomator","dump","/sdcard/flclash.xml")
+    xml=adb("exec-out","cat","/sdcard/flclash.xml")
+    Path("reentry", "concord-"+stage+".xml").write_text(xml)
+    return list(ET.fromstring(xml).iter("node"))
+
+def node(nodes, label):
+    return next((n for n in nodes if label in {
+        line.strip() for k in ("text","content-desc") for line in n.get(k,"").splitlines()
+    }), None)
+
+def tap(nodes,label):
+    target=node(nodes,label)
+    if target is None:
+        raise RuntimeError("Missing control: "+label)
+    x1,y1,x2,y2=map(int,re.findall(r"\d+",target.attrib["bounds"]))
+    adb("shell","input","tap",(x1+x2)//2,(y1+y2)//2)
+    time.sleep(2)
+
+def assert_active(nodes):
+    if not all(node(nodes,k) is not None for k in ("Concord","已启动","Disconnect")):
+        raise RuntimeError("Runtime did not acknowledge Concord as STARTED")
+    # This notification is promoted only after ConcordVpnSession.start returns successfully.
+    notes=adb("shell","dumpsys","notification","--noredact")
+    records=re.split(r"(?=NotificationRecord\()",notes)
+    if not any(("pkg="+pkg+" ") in rec and "Concord VPN is running" in rec for rec in records):
+        raise RuntimeError("App-owned Concord foreground acknowledgement missing")
+
+assert adb("shell","getprop","ro.kernel.qemu") == "1"
+with tempfile.TemporaryDirectory() as d:
+    fixture=Path(d,"ConcordLocalSmoke.yaml")
+    fixture.write_text("mode: rule\nallow-lan: false\nproxies: []\nproxy-groups: []\nrules:\n  - MATCH,REJECT\n")
+    adb("push",fixture,"/sdcard/Download/ConcordLocalSmoke.yaml")
+adb("shell","am","broadcast","-a","android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+    "-d","file:///sdcard/Download/ConcordLocalSmoke.yaml")
+tap(snapshot("core"),"Profile")
+tap(snapshot("profiles"),"Add profile")
+tap(snapshot("add-profile"),"File")
+docs=snapshot("finder")
+if node(docs,"ConcordLocalSmoke.yaml") is None:
+    tap(docs,"Show roots")
+    tap(snapshot("roots"),"Downloads")
+    docs=snapshot("downloads")
+tap(docs,"ConcordLocalSmoke.yaml")
+profiles=snapshot("imported")
+if node(profiles,"ConcordLocalSmoke") is not None:
+    tap(profiles,"ConcordLocalSmoke")
+adb("shell","input","keyevent","KEYCODE_BACK")
+time.sleep(2)
+core=snapshot("ready")
+tap(core,"Connect with Concord")
+consent=snapshot("consent")
+if any(n.get("package")=="com.android.vpndialogs" for n in consent):
+    tap(consent,"OK")
+time.sleep(6)
+assert_active(snapshot("started"))
+pid=adb("shell","pidof","-s",pkg)
+adb("shell","input","keyevent","KEYCODE_HOME")
+time.sleep(2)
+adb("shell","am","start","-W","-a","android.intent.action.MAIN","-c",
+    "android.intent.category.LAUNCHER","-f","0x10200000","-n",pkg+"/com.follow.clash.MainActivity")
+resumed=snapshot("resumed")
+assert adb("shell","pidof","-s",pkg)==pid, "Foreground process changed on re-entry"
+assert_active(resumed)
+tap(resumed,"Disconnect")
+time.sleep(5)
+stopped=snapshot("stopped")
+if node(stopped,"已停止") is None or node(stopped,"Disconnect") is not None:
+    raise RuntimeError("Concord did not return to stopped state")
+print("Verified local-profile Concord VPN backend acknowledgement, re-entry and stop")
+PY
 else
   grep -q '内核管理' reentry/core.xml
   grep -q 'Mihomo' reentry/core.xml
