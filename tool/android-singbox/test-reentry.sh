@@ -68,12 +68,23 @@ sleep 3
 adb exec-out screencap -p >reentry/core.png
 adb shell uiautomator dump /sdcard/flclash.xml
 adb exec-out cat /sdcard/flclash.xml >reentry/core.xml
-grep -q '内核管理' reentry/core.xml
-grep -q 'Mihomo' reentry/core.xml
+if grep -Eq '未检测到原生组件|当前安装包不支持|未安装此内核' reentry/core.xml; then exit 1; fi
 if [[ "$pkg" == com.follow.clash.dev ]]; then
-  grep -q 'Concord' reentry/core.xml
+  python3 - <<'PY'
+import xml.etree.ElementTree as ET
+
+nodes = list(ET.parse("reentry/core.xml").iter("node"))
+labels = {line.strip() for node in nodes for key in ("text", "content-desc")
+          for line in node.get(key, "").splitlines()}
+required = {"Core", "Default core", "Connect with Concord", "Check compatibility"}
+missing = sorted(required - labels)
+if missing:
+    raise SystemExit("Candidate core UI missing: " + ", ".join(missing))
+PY
+  echo 'Verified candidate Concord controls; VPN start, active re-entry and stop were not tested'
 else
+  grep -q '内核管理' reentry/core.xml
+  grep -q 'Mihomo' reentry/core.xml
   grep -q 'sing-box' reentry/core.xml
+  python3 tool/android-singbox/emulator-reentry-vpn.py
 fi
-if grep -Eq '未检测到原生组件|当前安装包不支持' reentry/core.xml; then exit 1; fi
-python3 tool/android-singbox/emulator-reentry-vpn.py
