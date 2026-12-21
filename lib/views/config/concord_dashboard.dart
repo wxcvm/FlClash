@@ -4,7 +4,7 @@ import 'package:fl_clash/core/api/model_api.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:fl_clash/core/desktop/concord_usage.dart';
-import 'concord_usage_view.dart';
+import 'package:fl_clash/views/usage/usage.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 Uri? tailnetLoginUri(String value) {
@@ -67,11 +67,11 @@ class _ConcordDashboardState extends State<ConcordDashboard> {
             );
           },
         ),
-        if (widget.usage case final recorder?)
+        if (widget.usage != null)
           ListItem.open(
             title: const Text('流量历史'),
             subtitle: const Text('按应用、域名、主机与节点统计 · 默认关闭'),
-            builder: (_) => ConcordUsageView(recorder: recorder),
+            builder: (_) => const UsageView(),
           ),
         FutureBuilder<CoreStats>(
           future: _stats,

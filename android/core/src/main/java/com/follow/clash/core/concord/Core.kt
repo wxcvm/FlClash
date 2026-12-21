@@ -35,27 +35,22 @@ object Core {
 
     fun load() = NativeCore.load()
 
-    fun prepareVpn(home: String, path: String, sdk: Int, selection: JsonElement) {
+    fun prepareVpn(home: String, path: String, sdk: Int, selection: JsonElement, trustsCa: (String) -> Boolean) {
         load()
         client.call("core.init", mapOf("home" to home, "sdkInt" to sdk))
         val profile = mapOf("path" to path)
         val validation = requireNotNull(client.call("config.validate", mapOf("profile" to profile)))
         check(validation.asJsonObject.getAsJsonArray("issues").size() == 0) { "Concord rejected this profile" }
-        val inspected = requireNotNull(client.call("profile.inspect", mapOf("profile" to profile)))
-        val overlay = inspected.asJsonObject.getAsJsonObject("config")
-        overlay.addProperty("mixed-port", 0)
-        overlay.addProperty("allow-lan", false)
-        overlay.remove("external-controller")
-        overlay.remove("listeners")
-        client.call(
-            "config.apply",
-            mapOf(
-                "profile" to profile,
-                "overlay" to overlay,
-                "selection" to selection,
-                "options" to mapOf("testUrl" to "https://www.gstatic.com/generate_204"),
-            ),
-        )
+        val whole = com.google.gson.JsonObject().apply {
+            addProperty("path", path)
+            add("selection", selection)
+            add("options", com.google.gson.JsonObject().apply {
+                addProperty("testUrl", "https://www.gstatic.com/generate_204")
+            })
+        }
+        val ca = runCatching { client.call("mitm.certificate") }.getOrNull()
+        val setup = withTrustedCa(whole, ca, trustsCa)
+        client.call("config.apply", mapOf("source" to mapOf("whole" to setup)))
     }
 
     fun vpnGroups(): JsonElement {
@@ -68,7 +63,13 @@ object Core {
     }
 
     fun sessionCommand(method: String, argument: String): String {
+        if (method == "connection.watch") {
+            val frame = requireNotNull(client.snapshot(method, mapOf("counters" to true), 5000))
+            return frame.getAsJsonObject("snapshot").toString()
+        }
         val params: Any? = when (method) {
+            "dns.clearCache" -> null
+            "connection.close" -> if (argument == "all") mapOf("all" to true) else mapOf("ids" to listOf(argument.toLong()))
             "mesh.status", "mesh.login", "mesh.logout" -> mapOf("network" to "tailscale")
             "mesh.setExitNode" -> mapOf("network" to "tailscale", "exitNode" to argument)
             "mesh.ping" -> mapOf("network" to "tailscale", "addr" to argument, "timeoutMs" to 5000)

@@ -45,8 +45,17 @@ internal class ConcordVpnSession(private val service: VpnService) : AutoCloseabl
         tailscale = profile.has("mesh")
         val selection = profile.remove("flclash-selection") ?: JsonObject()
         require(selection.isJsonObject)
+        profile.addProperty("mixed-port", 0)
+        profile.addProperty("allow-lan", false)
+        profile.remove("external-controller")
+        profile.remove("listeners")
         file.writeText(profile.toString())
-        Core.prepareVpn(home.absolutePath, file.absolutePath, Build.VERSION.SDK_INT, selection)
+        Core.prepareVpn(home.absolutePath, file.absolutePath, Build.VERSION.SDK_INT, selection) { pem ->
+            val certificate = java.security.cert.CertificateFactory.getInstance("X.509")
+                .generateCertificate(pem.byteInputStream())
+            val store = java.security.KeyStore.getInstance("AndroidCAStore").apply { load(null) }
+            store.getCertificateAlias(certificate) != null
+        }
     }
 
     fun start(options: VpnOptions, onFailure: () -> Unit) {

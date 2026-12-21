@@ -31,6 +31,9 @@ val Application.sharedState: SharedState
         SharedState()
     }
 
+fun PackageManager.getPackageLabel(packageName: String): String? =
+    runCatching { getPackageInfo(packageName, 0).applicationInfo?.loadLabel(this)?.toString() }.getOrNull()
+
 private var lastToast: Toast? = null
 
 fun Application.showToast(text: String?) {

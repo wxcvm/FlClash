@@ -35,6 +35,11 @@ final concordFeaturesProvider = Provider<ConcordFeatures?>((ref) {
   return id == null ? null : AndroidConcord(android, id);
 });
 
+final androidConcordProvider = Provider<AndroidConcord?>((ref) {
+  final api = ref.watch(concordFeaturesProvider);
+  return api is AndroidConcord ? api : null;
+});
+
 final concordUsageProvider = Provider<ConcordUsage?>((ref) {
   final api = ref.watch(concordFeaturesProvider);
   if (api == null) return null;

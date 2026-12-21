@@ -4432,4 +4432,94 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get usageNext => '다음';
+
+  @override
+  String get usageToday => '오늘';
+
+  @override
+  String get usageYesterday => '어제';
+
+  @override
+  String get usageThisWeek => '이번 주';
+
+  @override
+  String get usageLastWeek => '지난주';
+
+  @override
+  String get usageThisMonth => '이번 달';
+
+  @override
+  String get usageLastMonth => '지난달';
+
+  @override
+  String get usageProxy => '프록시';
+
+  @override
+  String usageAllDay(Object period) {
+    return '$period 하루 전체';
+  }
+
+  @override
+  String usageProxyShare(Object percent) {
+    return '프록시 $percent%';
+  }
+
+  @override
+  String usageLargestShown(Object count) {
+    return '사용량이 많은 상위 $count개만 표시';
+  }
+
+  @override
+  String get usageAllApps => '모든 앱';
+
+  @override
+  String get usageAllDomains => '모든 도메인';
+
+  @override
+  String get usageAllNodes => '모든 노드';
+
+  @override
+  String get usageAppDetail => '앱 상세';
+
+  @override
+  String get usageDomainDetail => '도메인 상세';
+
+  @override
+  String get usageNodeDetail => '노드 상세';
+
+  @override
+  String usageShare(Object percent) {
+    return '전체의 $percent%';
+  }
+
+  @override
+  String get usageOff => '트래픽 통계가 꺼져 있습니다';
+
+  @override
+  String get usageOffNotice => '이후의 트래픽은 기록되지 않습니다';
+
+  @override
+  String get usageOffDesc => '켜면 앱, 도메인, 노드별 사용량을 기록합니다. 데이터는 이 기기에만 저장됩니다';
+
+  @override
+  String get usageNotRecording => '새 트래픽 기록 안 함';
+
+  @override
+  String get usageNoTraffic => '아직 트래픽 없음';
+
+  @override
+  String get usageTodayNarrow => '오늘';
+
+  @override
+  String get coreGroup => '코어';
+
+  @override
+  String weeksAgo(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count주 전',
+    );
+    return '$_temp0';
+  }
 }

@@ -208,8 +208,10 @@ dns: {enable: true, listen: '0.0.0.0:53'}
             home,
             port,
           );
+          final persistent = await Directory('${home.path}/session').create();
           final spec = NativeCoreSpec(
             kind: kind,
+            concordHome: persistent.path,
             executable: cli,
             configPath: file.path,
           );

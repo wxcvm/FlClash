@@ -7,7 +7,7 @@ import 'package:fl_clash/providers/concord_features.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/config/android_core.dart';
-import 'package:fl_clash/views/config/concord_usage_view.dart';
+import 'package:fl_clash/views/usage/usage.dart';
 import 'package:fl_clash/views/tools.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -188,9 +188,9 @@ class _ConcordHomeState extends ConsumerState<ConcordHome>
             generateSection(
               items: [
                 ListItem.open(
-                  leading: const GlyphIcon(AppGlyphs.dashboard),
+                  leading: const GlyphIcon(AppGlyphs.dataUsage),
                   title: Text(l.trafficUsage),
-                  builder: (_) => const ConcordUsageView(),
+                  builder: (_) => const UsageView(),
                 ),
               ],
             ),

@@ -8,6 +8,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/features.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/providers/concord_features.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -396,7 +397,8 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     final appLocalizations = context.appLocalizations;
     var cleared = false;
     try {
-      await (nativeCoreRuntime.concord?.api.clearDnsCache() ??
+      await (ref.read(androidConcordProvider)?.clearDnsCache() ??
+          nativeCoreRuntime.concord?.api.clearDnsCache() ??
           _core.clearDnsCache());
       cleared = true;
     } catch (error) {
@@ -514,14 +516,17 @@ class _RequestsViewState extends ConsumerState<RequestsView>
   }
 
   Future<void> _closeConnection(TrackerInfo trackerInfo) => _close(
-    () => nativeCoreRuntime.closeTrackedConnection(
-      trackerInfo.id,
-      _core.closeConnection,
-    ),
+    () =>
+        ref.read(androidConcordProvider)?.closeOne(trackerInfo.id) ??
+        nativeCoreRuntime.closeTrackedConnection(
+          trackerInfo.id,
+          _core.closeConnection,
+        ),
   );
 
   Future<void> _closeActiveConnections() async {
     final session = nativeCoreRuntime.concord;
+    final android = ref.read(androidConcordProvider);
     final lineage = ref.read(requestsProvider).lineage;
     final count = ref.read(requestsProvider).activeCount;
     if (count == 0) {
@@ -539,11 +544,13 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     if (confirmed == true &&
         mounted &&
         identical(session, nativeCoreRuntime.concord) &&
+        identical(android, ref.read(androidConcordProvider)) &&
         identical(lineage, ref.read(requestsProvider).lineage)) {
       await _close(
-        session == null
-            ? _core.closeConnections
-            : () => session.api.closeConnections(),
+        () =>
+            android?.closeAll() ??
+            session?.api.closeConnections() ??
+            _core.closeConnections(),
       );
     }
   }

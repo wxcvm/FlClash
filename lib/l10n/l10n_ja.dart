@@ -4353,4 +4353,89 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get usageNext => '次へ';
+
+  @override
+  String get usageToday => '今日';
+
+  @override
+  String get usageYesterday => '昨日';
+
+  @override
+  String get usageThisWeek => '今週';
+
+  @override
+  String get usageLastWeek => '先週';
+
+  @override
+  String get usageThisMonth => '今月';
+
+  @override
+  String get usageLastMonth => '先月';
+
+  @override
+  String get usageProxy => 'プロキシ';
+
+  @override
+  String usageAllDay(Object period) {
+    return '$periodの終日';
+  }
+
+  @override
+  String usageProxyShare(Object percent) {
+    return 'プロキシ $percent%';
+  }
+
+  @override
+  String usageLargestShown(Object count) {
+    return '使用量の多い上位 $count 件のみ表示';
+  }
+
+  @override
+  String get usageAllApps => 'すべてのアプリ';
+
+  @override
+  String get usageAllDomains => 'すべてのドメイン';
+
+  @override
+  String get usageAllNodes => 'すべてのノード';
+
+  @override
+  String get usageAppDetail => 'アプリの詳細';
+
+  @override
+  String get usageDomainDetail => 'ドメインの詳細';
+
+  @override
+  String get usageNodeDetail => 'ノードの詳細';
+
+  @override
+  String usageShare(Object percent) {
+    return '全体の $percent%';
+  }
+
+  @override
+  String get usageOff => '通信量の統計はオフです';
+
+  @override
+  String get usageOffNotice => '今後の通信量は記録されません';
+
+  @override
+  String get usageOffDesc => 'オンにするとアプリ、ドメイン、ノードごとの使用量を記録します。データはこの端末にのみ保存されます';
+
+  @override
+  String get usageNotRecording => '新しい通信は記録しません';
+
+  @override
+  String get usageNoTraffic => '通信はまだありません';
+
+  @override
+  String get usageTodayNarrow => '今';
+
+  @override
+  String get coreGroup => 'コア';
+
+  @override
+  String weeksAgo(num count) {
+    return '$count 週間前';
+  }
 }

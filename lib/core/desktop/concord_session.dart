@@ -6,6 +6,8 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import 'package:fl_clash/common/mitm_trust.dart';
+import 'package:fl_clash/enum/enum.dart' show MitmTrust;
 import 'package:fl_clash/database/usage.dart';
 import 'concord_usage.dart';
 import 'concord_requests.dart';
@@ -14,7 +16,7 @@ import '../api/core_client.dart';
 import '../api/frame_channel.dart';
 import '../api/dto.dart';
 import '../api/mapping.dart';
-import 'package:fl_clash/models/models.dart' show TrackerInfo;
+import 'package:fl_clash/models/models.dart' show TrackerInfo, MitmCertificate;
 import '../api/rpc_core_api.dart';
 
 /// One authenticated loopback socket per child, never reused on a restart.
@@ -50,7 +52,6 @@ final class ConcordSession {
           .authenticate(socket, token, randomBytes())
           .timeout(const Duration(seconds: 5));
       await session.api.init(home: home);
-      // Embedded Concord takes listener settings from the overlay, not the base.
       final inspected = await session.api.inspectProfile(config);
       final port = inspected.config['mixed-port'];
       if (port is! int ||
@@ -60,9 +61,26 @@ final class ConcordSession {
           inspected.config['bind-address'] != '127.0.0.1') {
         throw const FormatException('Expected an isolated Concord listener');
       }
-      await session.api.applyConfig(
-        overlay: inspected.config,
-        profilePath: config,
+      String? trustedCa;
+      final mitm = inspected.config['mitm'];
+      if (mitm is Map && mitm['enable'] == true) {
+        final ca = await session.api.mitmCertificate();
+        final store = mitmTrustStoreForPlatform();
+        if (ca != null && store != null) {
+          final certificate = MitmCertificate.fromJson(ca);
+          final trust = await store.check(
+            certificate,
+            () => session.api.issueMitmCertificate(mitmCheckHost),
+          );
+          if (trust.trust == MitmTrust.ready) {
+            trustedCa = certificate.fingerprint;
+          }
+        }
+      }
+      await session.api.applyCandidate(
+        trustedCa: trustedCa,
+        inspected: inspected.config,
+        path: config,
         selection: selection,
         options: const CoreOptionsArg(
           testUrl: 'https://www.gstatic.com/generate_204',

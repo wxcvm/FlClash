@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:fl_clash/plugins/service.dart';
+import 'package:fl_clash/common/context.dart';
+import 'android_core.dart';
 import 'package:fl_clash/core/native_quality_ranking.dart';
 import 'package:fl_clash/core/native_quality_schedule.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -603,6 +605,10 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
                     ),
                   ),
                   if (widget.home) ...[
+                    ListItem.open(
+                      title: Text(context.appLocalizations.startupEngine),
+                      builder: (_) => const AndroidCoreView(readOnly: false),
+                    ),
                     ListItem(
                       title: const Text('切回 Mihomo'),
                       subtitle: const Text('恢复原订阅与策略组；切换可能中断连接'),

@@ -5,7 +5,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/about.dart';
-import 'package:fl_clash/views/config/concord_usage_view.dart';
+import 'package:fl_clash/views/usage/usage.dart';
 import 'package:fl_clash/views/access.dart';
 import 'package:fl_clash/views/backup_and_restore.dart';
 import 'package:fl_clash/views/config/codex_proxy.dart';
@@ -70,7 +70,6 @@ class _ToolViewState extends ConsumerState<ToolsView> {
         const _LocaleItem(),
         const _ThemeItem(),
         if (system.isDesktop) const _HotkeyItem(),
-        if (system.isAndroid) const _AccessItem(),
         const _BackupItem(),
         const _AdvancedConfigItem(),
         const _GeneralItem(),
@@ -96,19 +95,24 @@ class _ToolViewState extends ConsumerState<ToolsView> {
             items: [
               ...state.navigationItems.map(_buildNavigationMenuItem),
               ListItem.open(
-                leading: const GlyphIcon(AppGlyphs.dashboard),
+                leading: const GlyphIcon(AppGlyphs.dataUsage),
                 title: Text(context.appLocalizations.trafficUsage),
-                builder: (_) => const ConcordUsageView(),
+                builder: (_) => const UsageView(),
               ),
             ],
           );
         },
       ),
+      CoreSettingsSection(
+        access: system.isAndroid ? const _AccessItem() : null,
+      ),
+      ConcordMitmSection(isAndroid: system.isAndroid),
       _getSettingList(),
       _getOtherList(developerMode),
     ];
     return Scaffold(
       title: context.appLocalizations.tools,
+      isLoading: ref.watch(loadingProvider(LoadingTag.mitm)),
       body: Builder(
         builder: (context) => PrismListView(
           key: toolsStoreKey,
@@ -231,7 +235,7 @@ class _AdvancedConfigItem extends StatelessWidget {
     return ListItem.open(
       leading: const GlyphIcon(AppGlyphs.wrench),
       title: Text(context.appLocalizations.advancedConfig),
-      widget: const AdvancedConfigView(),
+      widget: const AdvancedConfigView(customOnly: true),
     );
   }
 }

@@ -4621,4 +4621,96 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get usageNext => 'Suivant';
+
+  @override
+  String get usageToday => 'Aujourd’hui';
+
+  @override
+  String get usageYesterday => 'Hier';
+
+  @override
+  String get usageThisWeek => 'Cette semaine';
+
+  @override
+  String get usageLastWeek => 'Semaine dernière';
+
+  @override
+  String get usageThisMonth => 'Ce mois-ci';
+
+  @override
+  String get usageLastMonth => 'Mois dernier';
+
+  @override
+  String get usageProxy => 'Proxy';
+
+  @override
+  String usageAllDay(Object period) {
+    return '$period, toute la journée';
+  }
+
+  @override
+  String usageProxyShare(Object percent) {
+    return '$percent % via proxy';
+  }
+
+  @override
+  String usageLargestShown(Object count) {
+    return 'Seuls les $count plus utilisés sont affichés';
+  }
+
+  @override
+  String get usageAllApps => 'Toutes les applications';
+
+  @override
+  String get usageAllDomains => 'Tous les domaines';
+
+  @override
+  String get usageAllNodes => 'Tous les nœuds';
+
+  @override
+  String get usageAppDetail => 'Détails de l’application';
+
+  @override
+  String get usageDomainDetail => 'Détails du domaine';
+
+  @override
+  String get usageNodeDetail => 'Détails du nœud';
+
+  @override
+  String usageShare(Object percent) {
+    return '$percent % du total';
+  }
+
+  @override
+  String get usageOff => 'Les statistiques de trafic sont désactivées';
+
+  @override
+  String get usageOffNotice => 'Le nouveau trafic n’est pas enregistré';
+
+  @override
+  String get usageOffDesc =>
+      'Activez-les pour suivre l’utilisation par application, domaine et nœud. Les données restent sur cet appareil.';
+
+  @override
+  String get usageNotRecording => 'Aucun enregistrement';
+
+  @override
+  String get usageNoTraffic => 'Pas encore de trafic';
+
+  @override
+  String get usageTodayNarrow => 'Auj.';
+
+  @override
+  String get coreGroup => 'Cœur';
+
+  @override
+  String weeksAgo(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'il y a $count semaines',
+      one: 'il y a 1 semaine',
+    );
+    return '$_temp0';
+  }
 }

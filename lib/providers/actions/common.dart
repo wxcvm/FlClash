@@ -8,7 +8,7 @@ class CommonAction extends _$CommonAction {
 
   @override
   void build() {
-    ref.onDispose(startMessage.dispose);
+    ref.onDispose(() => startMessage.dispose());
   }
 
   Future<String>? _starting;

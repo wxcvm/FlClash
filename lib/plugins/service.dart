@@ -211,6 +211,7 @@ class Service {
   ) async {
     final current = nativeStatus.value;
     if (current?.engine != 'concord' ||
+        current?.state != 'STARTED' ||
         current?.startedAt != startedAt ||
         nativeStatusUnavailable.value) {
       throw StateError('Concord session ended');
@@ -220,7 +221,12 @@ class Service {
       'method': method,
       'argument': argument,
     });
-    if (nativeStatus.value?.startedAt != startedAt || result == null) {
+    final latest = nativeStatus.value;
+    if (latest?.startedAt != startedAt ||
+        latest?.state != 'STARTED' ||
+        latest?.engine != 'concord' ||
+        nativeStatusUnavailable.value ||
+        result == null) {
       throw StateError('Concord session changed');
     }
     return result;

@@ -1,4 +1,5 @@
 import 'package:fl_clash/pages/home.dart';
+import 'package:fl_clash/core/android_concord.dart';
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/preferences.dart';
 import '../helpers/preferences.dart';
@@ -33,10 +34,12 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
           reads.add(call.method);
-          if (call.method == 'nativeStatusSnapshot')
+          if (call.method == 'nativeStatusSnapshot') {
             return '{"generation":1,"upload":43,"download":302,"profileId":42}';
-          if (call.method == 'nativeSnapshot')
+          }
+          if (call.method == 'nativeSnapshot') {
             return '{"generation":1,"profileId":42,"groups":[{"type":"selector","name":"Route","now":"B","all":["A","B"]}]}';
+          }
           if (call.method != 'nativeCoreStatus') {
             throw PlatformException(code: 'unexpected');
           }
@@ -155,6 +158,53 @@ void main() {
       expect(reads, ['nativeCoreStatus']);
     },
   );
+
+  testWidgets('Concord commands use only the confirmed live VPN session', (
+    tester,
+  ) async {
+    final service = Service();
+    status['engine'] = 'concord';
+    service.nativeStatus.value = AndroidNativeStatus.fromMap(status);
+    final startedAt = status['startedAt'] as int;
+    final api = AndroidConcord(service, startedAt);
+    final commands = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          expect(call.method, 'concordCommand');
+          final data = call.arguments as Map;
+          expect(data['startedAt'], startedAt);
+          commands.add(data['method'] as String);
+          return switch (data['method']) {
+            'connection.watch' =>
+              '{"connections":[{"id":7,"network":"tcp","sourceIp":"127.0.0.1","sourcePort":1234,"destinationPort":80,"inboundType":"Tun","start":10,"chains":[],"providerChains":[],"upload":7,"download":10,"rule":"Match","dnsQueries":[]}]}',
+            'connection.close' when data['argument'] == '7' => '{}',
+            'usage.take' => '{"id":42,"entries":[]}',
+            'usage.ack' when data['argument'] == '42' => '{}',
+            'mitm.certificate' => '{}',
+            _ => throw StateError('Unexpected command'),
+          };
+        });
+    final connection = (await api.connections()).single;
+    expect(connection.download, 10);
+    await api.closeOne('concord:android:8:7');
+    expect(commands, ['connection.watch']);
+    await api.closeOne(connection.id);
+    expect(await api.mitmCertificate(), isNull);
+    final batch = await api.takeUsage();
+    await api.ackUsage(batch.id);
+    status['startedAt'] = startedAt + 1;
+    service.nativeStatus.value = AndroidNativeStatus.fromMap(status);
+    expect(api.readySession, isNull);
+    await expectLater(api.closeAll(), throwsStateError);
+    await expectLater(api.ackUsage(batch.id), throwsStateError);
+    expect(commands, [
+      'connection.watch',
+      'connection.close',
+      'mitm.certificate',
+      'usage.take',
+      'usage.ack',
+    ]);
+  });
 
   testWidgets('older Android keeps useful Mihomo controls', (tester) async {
     status['available'] = false;

@@ -5,6 +5,8 @@ import 'package:fl_clash/plugins/service.dart';
 
 import 'api/core_api.dart';
 import 'api/dto.dart';
+import 'api/mapping.dart';
+import 'package:fl_clash/models/models.dart' show TrackerInfo;
 
 final class AndroidConcord implements ConcordFeatures {
   AndroidConcord(this._service, this._startedAt);
@@ -32,6 +34,28 @@ final class AndroidConcord implements ConcordFeatures {
   Future<void> _command(String method, [String argument = '']) async {
     await _service.concordCommand(_startedAt, method, argument);
   }
+
+  String get _prefix => 'concord:android:$_startedAt:';
+
+  Future<List<TrackerInfo>> connections() async {
+    final snapshot = ConnectionSnapshot.fromJson(
+      await _read('connection.watch'),
+    );
+    return [
+      for (final info in snapshot.connections)
+        trackerOf(info).copyWith(id: '$_prefix${info.id}'),
+    ];
+  }
+
+  Future<void> closeOne(String id) async {
+    if (!id.startsWith(_prefix)) return;
+    final raw = int.tryParse(id.substring(_prefix.length));
+    if (raw != null) await _command('connection.close', raw.toString());
+  }
+
+  Future<void> closeAll() => _command('connection.close', 'all');
+
+  Future<void> clearDnsCache() => _command('dns.clearCache');
 
   @override
   Future<UsageBatch> takeUsage() async =>

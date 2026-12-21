@@ -152,6 +152,38 @@ final class RpcCoreApi implements CoreApi {
   @override
   Future<void> stopEngine() => _command('engine.stop');
 
+  Future<void> applyCandidate({
+    required String path,
+    required JsonMap inspected,
+    String? trustedCa,
+    required Map<String, String> selection,
+    required CoreOptionsArg options,
+  }) async {
+    final version = (await capabilities()).version;
+    if (version == '0.1.0') {
+      await applyConfig(
+        overlay: inspected,
+        profilePath: path,
+        selection: selection,
+        options: options,
+      );
+      return;
+    }
+    await _command(
+      'config.apply',
+      params: {
+        'source': {
+          'whole': {
+            'path': path,
+            'selection': selection,
+            'options': {...options.toJson(), 'mitmTrustedCa': ?trustedCa},
+            'host': {'externalController': '', 'secret': ''},
+          },
+        },
+      },
+    );
+  }
+
   @override
   Future<List<WarningInfo>> applyConfig({
     String? profilePath,

@@ -1,9 +1,6 @@
 import 'dart:async';
 
 import 'package:fl_clash/core/api/core_api.dart';
-import 'package:fl_clash/core/desktop/concord_usage.dart';
-import 'package:fl_clash/database/usage.dart';
-import 'package:fl_clash/views/config/concord_usage_view.dart';
 import 'package:fl_clash/core/api/dto.dart';
 import 'package:fl_clash/views/config/concord_dashboard.dart';
 import 'package:flutter/widgets.dart';
@@ -42,47 +39,7 @@ class _Api extends Fake implements CoreApi {
   }
 }
 
-class _Db extends Fake implements UsageDatabase {
-  @override
-  Future<Map<int, UsageSum>> days(int from, int to) async => {
-    from: const UsageSum(proxyUp: 9, directDown: 25),
-  };
-  @override
-  Future<List<UsageRank>> ranking(
-    UsageDimension dimension,
-    int from,
-    int to, {
-    UsageItem? within,
-    List<String> terms = const [],
-    int? limit,
-  }) async => [(name: dimension.name, up: 9, down: 25)];
-}
-
 void main() {
-  testWidgets(
-    'history displays totals and switches dimensions without recording',
-    (tester) async {
-      final api = _Api();
-      addTearDown(api.dispose);
-      final recorder = ConcordUsage(api, _Db());
-      await tester.pumpWidget(
-        TestApp(
-          wrapInProviderScope: true,
-          child: ConcordUsageView(recorder: recorder),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.textContaining('代理 9 B'), findsOneWidget);
-      expect(find.text('app'), findsOneWidget);
-      final change = find.textContaining('按应用排名');
-      await tester.ensureVisible(change);
-      await tester.pumpAndSettle();
-      await tester.tap(change);
-      await tester.pumpAndSettle();
-      expect(find.text('domain'), findsOneWidget);
-      expect(recorder.active, isFalse);
-    },
-  );
   test('login links must use the Tailscale HTTPS origin', () {
     expect(tailnetLoginUri('https://login.tailscale.com/a/token'), isNotNull);
     for (final url in [

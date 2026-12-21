@@ -1,5 +1,6 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/core/start_policy.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/state.dart';
@@ -25,7 +26,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'rules.dart';
 
 class AdvancedConfigView extends ConsumerWidget {
-  const AdvancedConfigView({super.key, this.isAndroid});
+  const AdvancedConfigView({
+    super.key,
+    this.isAndroid,
+    this.customOnly = false,
+  });
+
+  final bool customOnly;
 
   final bool? isAndroid;
 
@@ -33,30 +40,7 @@ class AdvancedConfigView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
     final isAndroid = this.isAndroid ?? system.isAndroid;
-    final concord = ref.watch(concordFeaturesProvider);
-    final enabled = ref.watch(
-      patchClashConfigProvider.select((cfg) => cfg.mitm.enable),
-    );
     final items = [
-      if (system.isDesktop || system.isAndroid)
-        ListItem.open(
-          title: Text(appLocalizations.core),
-          leading: const GlyphIcon(AppGlyphs.cpu),
-          builder: (_) => _coreView(),
-        ),
-      ListItem.open(
-        title: Text(appLocalizations.network),
-        leading: const GlyphIcon(AppGlyphs.key),
-        widget: BaseScaffold(
-          title: appLocalizations.network,
-          body: const NetworkListView(),
-        ),
-      ),
-      ListItem.open(
-        title: const Text('DNS'),
-        leading: const GlyphIcon(AppGlyphs.dns),
-        widget: const DnsView(),
-      ),
       ListItem.open(
         title: Text(appLocalizations.addedRules),
         leading: const GlyphIcon(AppGlyphs.rules),
@@ -99,45 +83,106 @@ class AdvancedConfigView extends ConsumerWidget {
           bottom: 16 + context.bottomInset,
         ),
         children: [
+          if (!customOnly) const CoreSettingsSection(),
           generateSection(items: items),
           generateSection(
-            title: appLocalizations.meshNetworks,
-            items: const [TailnetEntry()],
-          ),
-          generateSection(
+            last: customOnly,
             title: appLocalizations.customResources,
             items: customItems,
           ),
-          generateSection(
-            title: appLocalizations.mitm,
-            footer: [
-              appLocalizations.engineConcordOnly,
-              appLocalizations.engineRestart,
-              if (isAndroid) appLocalizations.mitmAndroidRootDesc,
-            ].join(' '),
-            last: true,
-            items: [
-              if (concord != null || enabled)
-                const MitmEnableItem()
-              else
-                ListItem.open(
-                  title: Text(appLocalizations.httpsDecryption),
-                  subtitle: Text(appLocalizations.engineConnectFirst),
-                  leading: const GlyphIcon(AppGlyphs.lockOpen),
-                  builder: (_) => _coreView(),
-                ),
-              const MitmModulesItem(),
-              const MitmHostnameItem(),
-              if (concord != null)
-                ListItem.open(
-                  title: Text(appLocalizations.options),
-                  leading: const GlyphIcon(AppGlyphs.sliders),
-                  widget: MitmOptionsView(isAndroid: isAndroid),
-                ),
-            ],
-          ),
+          if (!customOnly) ConcordMitmSection(isAndroid: isAndroid, last: true),
         ],
       ),
+    );
+  }
+}
+
+class CoreSettingsSection extends StatelessWidget {
+  const CoreSettingsSection({super.key, this.access});
+
+  final Widget? access;
+
+  @override
+  Widget build(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
+    return generateSection(
+      title: appLocalizations.coreGroup,
+      items: [
+        if (system.isDesktop || system.isAndroid)
+          ListItem.open(
+            title: Text(appLocalizations.startupEngine),
+            subtitle: ValueListenableBuilder(
+              valueListenable: preferences.startupCore,
+              builder: (_, core, _) => Text(core.label(appLocalizations)),
+            ),
+            leading: const GlyphIcon(AppGlyphs.cpu),
+            builder: (_) => _coreView(),
+          ),
+        ListItem.open(
+          title: Text(appLocalizations.network),
+          leading: const GlyphIcon(AppGlyphs.key),
+          widget: BaseScaffold(
+            title: appLocalizations.network,
+            body: const NetworkListView(),
+          ),
+        ),
+        ListItem.open(
+          title: const Text('DNS'),
+          leading: const GlyphIcon(AppGlyphs.dns),
+          widget: const DnsView(),
+        ),
+
+        ?access,
+        const TailnetEntry(),
+      ],
+    );
+  }
+}
+
+class ConcordMitmSection extends ConsumerWidget {
+  const ConcordMitmSection({
+    super.key,
+    required this.isAndroid,
+    this.last = false,
+  });
+
+  final bool isAndroid;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appLocalizations = context.appLocalizations;
+    final concord = ref.watch(concordFeaturesProvider);
+    final enabled = ref.watch(
+      patchClashConfigProvider.select((cfg) => cfg.mitm.enable),
+    );
+    return generateSection(
+      title: appLocalizations.mitm,
+      footer: [
+        appLocalizations.engineConcordOnly,
+        appLocalizations.engineRestart,
+        if (isAndroid) appLocalizations.mitmAndroidRootDesc,
+      ].join(' '),
+      last: last,
+      items: [
+        if (concord != null || enabled)
+          const MitmEnableItem()
+        else
+          ListItem.open(
+            title: Text(appLocalizations.httpsDecryption),
+            subtitle: Text(appLocalizations.engineConnectFirst),
+            leading: const GlyphIcon(AppGlyphs.lockOpen),
+            builder: (_) => _coreView(),
+          ),
+        const MitmModulesItem(),
+        const MitmHostnameItem(),
+        if (concord != null)
+          ListItem.open(
+            title: Text(appLocalizations.options),
+            leading: const GlyphIcon(AppGlyphs.sliders),
+            widget: MitmOptionsView(isAndroid: isAndroid),
+          ),
+      ],
     );
   }
 }
