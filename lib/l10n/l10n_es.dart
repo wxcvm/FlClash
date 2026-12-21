@@ -4573,6 +4573,17 @@ class AppLocalizationsEs extends AppLocalizations {
       'Android no pudo cambiar de servicio VPN. Revisa la VPN siempre activa y el bloqueo de VPN.';
 
   @override
+  String get engineAndroidMissingConfig =>
+      'Falta la configuración de la VPN. Vuelve a seleccionar el perfil e inténtalo.';
+
+  @override
+  String get engineAndroidPreflightFailed =>
+      'La VPN no superó la comprobación de compatibilidad.';
+
+  @override
+  String get engineAndroidStartFailed => 'No se pudo iniciar el servicio VPN.';
+
+  @override
   String get engineConnectFirst => 'Conéctate con Concord';
 
   @override

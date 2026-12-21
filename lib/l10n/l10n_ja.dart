@@ -4308,6 +4308,16 @@ class AppLocalizationsJa extends AppLocalizations {
       'Android で VPN サービスを切り替えられませんでした。常時接続 VPN と VPN ロックダウンを確認してください。';
 
   @override
+  String get engineAndroidMissingConfig =>
+      'VPN 設定がありません。プロファイルを選び直して再試行してください。';
+
+  @override
+  String get engineAndroidPreflightFailed => 'VPN の互換性チェックに失敗しました。';
+
+  @override
+  String get engineAndroidStartFailed => 'VPN サービスを起動できませんでした。';
+
+  @override
   String get engineConnectFirst => 'Concord で接続してください';
 
   @override

@@ -4387,6 +4387,15 @@ class AppLocalizationsKo extends AppLocalizations {
       'Android에서 VPN 서비스를 전환하지 못했습니다. 항상 켜져 있는 VPN 및 VPN 잠금 설정을 확인하세요.';
 
   @override
+  String get engineAndroidMissingConfig => 'VPN 구성이 없습니다. 프로필을 다시 선택한 후 시도하세요.';
+
+  @override
+  String get engineAndroidPreflightFailed => 'VPN 호환성 검사를 통과하지 못했습니다.';
+
+  @override
+  String get engineAndroidStartFailed => 'VPN 서비스를 시작하지 못했습니다.';
+
+  @override
   String get engineConnectFirst => 'Concord로 연결하세요';
 
   @override

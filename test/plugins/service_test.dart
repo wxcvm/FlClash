@@ -6,6 +6,8 @@ import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/core/spill.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/l10n/l10n_en.dart';
+import 'package:fl_clash/l10n/l10n_zh.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:flutter/services.dart';
@@ -335,27 +337,30 @@ void main() {
       expect(stopArgs['revision'], greaterThan(switchArgs['revision']));
     });
 
-    test('failed native start reports restored Mihomo and a safe failure kind', () async {
-      mockChannel((call) async {
-        return switch (call.method) {
-          'startNativeCore' => {
-            'started': false,
-            'restoredMihomo': true,
-            'failureKind': 'preflight',
-            'error': 'sensitive diagnostic text must be ignored',
-          },
-          'nativeCoreStatus' => {'engine': 'mihomo'},
-          _ => null,
-        };
-      });
+    test(
+      'failed native start reports restored Mihomo and a safe failure kind',
+      () async {
+        mockChannel((call) async {
+          return switch (call.method) {
+            'startNativeCore' => {
+              'started': false,
+              'restoredMihomo': true,
+              'failureKind': 'preflight',
+              'error': 'sensitive diagnostic text must be ignored',
+            },
+            'nativeCoreStatus' => {'engine': 'mihomo'},
+            _ => null,
+          };
+        });
 
-      final result = await Service().startNativeCore('/invalid.json');
-      expect(result.started, isFalse);
-      expect(result.restoredMihomo, isTrue);
-      expect(result.failure, AndroidNativeStartFailure.preflight);
-      expect(Service().nativeStatus.value?.engine, 'mihomo');
-      expect(Service().nativeOwnsRuntime, isFalse);
-    });
+        final result = await Service().startNativeCore('/invalid.json');
+        expect(result.started, isFalse);
+        expect(result.restoredMihomo, isTrue);
+        expect(result.failure, AndroidNativeStartFailure.preflight);
+        expect(Service().nativeStatus.value?.engine, 'mihomo');
+        expect(Service().nativeOwnsRuntime, isFalse);
+      },
+    );
 
     test('unrecognized native failure payloads use a fixed fallback', () {
       for (final raw in [null, 1, 'sensitive diagnostic text', 'Handoff']) {
@@ -367,6 +372,19 @@ void main() {
         });
         expect(result.failure, AndroidNativeStartFailure.unknown);
         expect(result.restoredMihomo, isTrue);
+      }
+    });
+
+    test('public diagnostics distinguish Android startup stages', () {
+      for (final l in [AppLocalizationsEn(), AppLocalizationsZh()]) {
+        final messages = [
+          AndroidNativeStartFailure.config.describe(l),
+          AndroidNativeStartFailure.preflight.describe(l),
+          AndroidNativeStartFailure.start.describe(l),
+          AndroidNativeStartFailure.unknown.describe(l),
+        ];
+        expect(messages.toSet(), hasLength(messages.length));
+        expect(messages.last, l.engineRejected);
       }
     });
 

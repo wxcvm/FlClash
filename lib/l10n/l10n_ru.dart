@@ -4522,6 +4522,17 @@ class AppLocalizationsRu extends AppLocalizations {
       'Android не удалось переключить службу VPN. Проверьте постоянную VPN и блокировку без VPN.';
 
   @override
+  String get engineAndroidMissingConfig =>
+      'Конфигурация VPN отсутствует. Выберите профиль заново и повторите попытку.';
+
+  @override
+  String get engineAndroidPreflightFailed =>
+      'VPN не прошла проверку совместимости.';
+
+  @override
+  String get engineAndroidStartFailed => 'Не удалось запустить службу VPN.';
+
+  @override
   String get engineConnectFirst => 'Подключитесь через Concord';
 
   @override

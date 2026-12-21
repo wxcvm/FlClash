@@ -423,12 +423,15 @@ enum AndroidNativeStartFailure {
   };
 
   String describe(AppLocalizations l) => switch (this) {
+    config => l.engineAndroidMissingConfig,
     unavailable => l.engineMissing,
     stopFirst => l.engineStopFirst,
     handoff => l.engineAndroidHandoff,
     superseded => l.engineUpdated,
     permission => l.engineVpn,
-    _ => l.engineRejected,
+    preflight => l.engineAndroidPreflightFailed,
+    start => l.engineAndroidStartFailed,
+    unknown => l.engineRejected,
   };
 }
 

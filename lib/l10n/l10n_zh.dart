@@ -4253,6 +4253,15 @@ class AppLocalizationsZh extends AppLocalizations {
       'Android 未能切换 VPN 服务。请检查「始终开启 VPN」和「阻止未使用 VPN 的连接」。';
 
   @override
+  String get engineAndroidMissingConfig => '缺少 VPN 配置，请重新选择配置后重试。';
+
+  @override
+  String get engineAndroidPreflightFailed => 'VPN 未通过兼容性检查。';
+
+  @override
+  String get engineAndroidStartFailed => 'VPN 服务未能启动。';
+
+  @override
   String get engineConnectFirst => '连接 Concord 后可用';
 
   @override

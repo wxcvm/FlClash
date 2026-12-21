@@ -4523,6 +4523,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Android could not switch VPN services. Check Always-on VPN and VPN lockdown.';
 
   @override
+  String get engineAndroidMissingConfig =>
+      'The VPN configuration is missing. Reselect the profile and retry.';
+
+  @override
+  String get engineAndroidPreflightFailed =>
+      'The VPN did not pass its compatibility check.';
+
+  @override
+  String get engineAndroidStartFailed => 'The VPN service could not start.';
+
+  @override
   String get engineConnectFirst => 'Connect with Concord to use this feature';
 
   @override

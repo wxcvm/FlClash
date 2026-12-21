@@ -7895,6 +7895,24 @@ abstract class AppLocalizations {
   /// **'Android could not switch VPN services. Check Always-on VPN and VPN lockdown.'**
   String get engineAndroidHandoff;
 
+  /// No description provided for @engineAndroidMissingConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'The VPN configuration is missing. Reselect the profile and retry.'**
+  String get engineAndroidMissingConfig;
+
+  /// No description provided for @engineAndroidPreflightFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The VPN did not pass its compatibility check.'**
+  String get engineAndroidPreflightFailed;
+
+  /// No description provided for @engineAndroidStartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The VPN service could not start.'**
+  String get engineAndroidStartFailed;
+
   /// No description provided for @engineConnectFirst.
   ///
   /// In en, this message translates to:
