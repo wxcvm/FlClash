@@ -96,7 +96,7 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
       if (mounted) {
         setState(
           () => _result = error is FormatException
-              ? '配置不兼容：${error.message}。可改用原生 JSON 配置。'
+              ? context.appLocalizations.engineRejected
               : '操作失败，请刷新状态并查看运行日志。',
         );
       }
@@ -197,9 +197,10 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
       final outcome = await _service.startNativeCore(candidate.path);
       if (outcome.started) return concord ? 'Concord 已启动' : 'sing-box 已启动';
       submitted = false;
-      return outcome.restoredMihomo
-          ? '启动失败，已恢复 Mihomo：${outcome.error}'
-          : '切换未完成：${outcome.error}';
+      if (!mounted) return '';
+      final l = context.appLocalizations;
+      final reason = outcome.failure.describe(l);
+      return outcome.restoredMihomo ? l.engineFallback(reason) : reason;
     } finally {
       if (!submitted) {
         try {

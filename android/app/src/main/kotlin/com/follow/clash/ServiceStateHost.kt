@@ -61,7 +61,7 @@ internal interface ServiceStateHost {
     suspend fun startService(options: VpnOptions): Boolean
 
     suspend fun startNativeService(options: VpnOptions): NativeStartResult =
-        NativeStartResult(startService(options), false, "")
+        NativeStartResult(startService(options), false)
 
     suspend fun stopService()
 }

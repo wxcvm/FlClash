@@ -4383,6 +4383,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get engineStopFirst => '현재 VPN을 먼저 끊으세요';
 
   @override
+  String get engineAndroidHandoff =>
+      'Android에서 VPN 서비스를 전환하지 못했습니다. 항상 켜져 있는 VPN 및 VPN 잠금 설정을 확인하세요.';
+
+  @override
   String get engineConnectFirst => 'Concord로 연결하세요';
 
   @override

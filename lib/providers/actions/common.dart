@@ -225,14 +225,15 @@ class CommonAction extends _$CommonAction {
         );
         retained = outcome.started;
         if (!outcome.started) {
+          final reason = outcome.failure.describe(l);
           if (outcome.restoredMihomo) {
             final status = android.nativeStatus.value;
             if (status?.engine == 'mihomo') {
               setup.adoptAndroidNativeStatus(status!);
             }
-            return report(l.engineFallback(l.engineRejected));
+            return report(l.engineFallback(reason));
           }
-          return report(l.engineRejected);
+          return report(reason);
         }
       } else {
         final persistentHome = concord

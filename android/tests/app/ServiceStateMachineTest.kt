@@ -95,7 +95,7 @@ private class FakeHost(override val scope: CoroutineScope) : ServiceStateHost {
     var storedSharedState = configuredState()
     var setupResult: Result<String> = Result.success("")
     var startSucceeds = true
-    var nativeStartResult = NativeStartResult(true, false, "")
+    var nativeStartResult = NativeStartResult(true, false)
     var nativeStartCalls = 0
     override var hasNativeOwner = false
     var vpnPermissionGranted = true
@@ -310,12 +310,16 @@ class ServiceStateMachineTest {
         val host = FakeHost(backgroundScope)
         val machine = ServiceStateMachine(host)
         machine.syncSharedState(configuredState())
-        host.nativeStartResult = NativeStartResult(false, false, "invalid")
+        host.nativeStartResult = NativeStartResult(false, false, NativeStartFailure.PREFLIGHT)
         host.vpnPermissionGranted = false
-        assertFalse(machine.requestNativeStart(File("concord.json"), true).await().restoredMihomo)
+        val denied = machine.requestNativeStart(File("concord.json"), true).await()
+        assertFalse(denied.restoredMihomo)
+        assertEquals(NativeStartFailure.PERMISSION, denied.failure)
         assertEquals(0, host.startCalls)
         host.vpnPermissionGranted = true
-        assertTrue(machine.requestNativeStart(File("concord.json"), true).await().restoredMihomo)
+        val restored = machine.requestNativeStart(File("concord.json"), true).await()
+        assertTrue(restored.restoredMihomo)
+        assertEquals(NativeStartFailure.PREFLIGHT, restored.failure)
         assertEquals(1, host.startCalls)
         assertEquals(RunState.STARTED, machine.runState.value)
         assertEquals(null, host.runtime?.nativeConfigPath)
@@ -329,7 +333,7 @@ class ServiceStateMachineTest {
         val machine = ServiceStateMachine(host)
         machine.syncSharedState(configuredState())
         assertTrue(machine.requestStart().await())
-        host.nativeStartResult = NativeStartResult(false, false, "invalid")
+        host.nativeStartResult = NativeStartResult(false, false, NativeStartFailure.PREFLIGHT)
         assertFalse(machine.requestNativeStart(File("bad.json")).await().started)
         assertEquals(null, host.runtime?.nativeConfigPath)
         assertEquals(RunState.STARTED, machine.runState.value)
@@ -354,7 +358,7 @@ class ServiceStateMachineTest {
         val machine = ServiceStateMachine(host)
         machine.syncSharedState(configuredState())
         host.hasNativeOwner = true
-        host.nativeStartResult = NativeStartResult(false, false, "cleanup pending")
+        host.nativeStartResult = NativeStartResult(false, false, NativeStartFailure.START)
         assertFalse(machine.requestNativeStart(File("native.json")).await().started)
         assertEquals(RunState.STOPPING, machine.runState.value)
         assertTrue(machine.requestStop().await())

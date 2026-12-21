@@ -1294,6 +1294,7 @@
   "engineBlocked": "切替不可：{reason}",
   "engineFallback": "Mihomo を使用：{reason}",
   "engineStopFirst": "現在の VPN を切断してください",
+  "engineAndroidHandoff": "Android で VPN サービスを切り替えられませんでした。常時接続 VPN と VPN ロックダウンを確認してください。",
   "engineConnectFirst": "Concord で接続してください",
   "engineOptions": "その他の接続方法",
   "engineDisconnect": "切断",

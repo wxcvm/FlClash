@@ -4518,6 +4518,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get engineStopFirst => 'Сначала отключите VPN';
 
   @override
+  String get engineAndroidHandoff =>
+      'Android не удалось переключить службу VPN. Проверьте постоянную VPN и блокировку без VPN.';
+
+  @override
   String get engineConnectFirst => 'Подключитесь через Concord';
 
   @override

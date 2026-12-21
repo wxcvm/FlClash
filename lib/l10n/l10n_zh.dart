@@ -4249,6 +4249,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get engineStopFirst => '请先断开当前 VPN';
 
   @override
+  String get engineAndroidHandoff =>
+      'Android 未能切换 VPN 服务。请检查「始终开启 VPN」和「阻止未使用 VPN 的连接」。';
+
+  @override
   String get engineConnectFirst => '连接 Concord 后可用';
 
   @override

@@ -1294,6 +1294,7 @@
   "engineBlocked": "Переключение невозможно: {reason}",
   "engineFallback": "Используется Mihomo: {reason}",
   "engineStopFirst": "Сначала отключите VPN",
+  "engineAndroidHandoff": "Android не удалось переключить службу VPN. Проверьте постоянную VPN и блокировку без VPN.",
   "engineConnectFirst": "Подключитесь через Concord",
   "engineOptions": "Другие варианты подключения",
   "engineDisconnect": "Отключиться",

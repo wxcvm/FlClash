@@ -204,7 +204,7 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         scope.launch {
             runCatching { ServiceController.validateNativeProfile(File(path)) }
                 .onSuccess { result.success(it) }
-                .onFailure { result.error("NATIVE_CONFIG", it.message, null) }
+                .onFailure { result.error("NATIVE_CONFIG", null, null) }
         }
     }
 
@@ -222,11 +222,11 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     result.success(mapOf(
                         "started" to outcome.started,
                         "restoredMihomo" to outcome.restoredMihomo,
-                        "error" to outcome.error,
+                        "failureKind" to outcome.failure?.wire,
                         "engine" to (ServiceController.runtime?.let { it.nativeConfigPath?.let { path -> if (SingBoxVpnControl.isConcord(File(path))) "concord" else "sing-box" } ?: "mihomo" } ?: "idle"),
                     ))
                 }
-                .onFailure { result.error("NATIVE_START", it.message, null) }
+                .onFailure { result.error("NATIVE_START", null, null) }
         }
     }
 

@@ -4304,6 +4304,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get engineStopFirst => '現在の VPN を切断してください';
 
   @override
+  String get engineAndroidHandoff =>
+      'Android で VPN サービスを切り替えられませんでした。常時接続 VPN と VPN ロックダウンを確認してください。';
+
+  @override
   String get engineConnectFirst => 'Concord で接続してください';
 
   @override

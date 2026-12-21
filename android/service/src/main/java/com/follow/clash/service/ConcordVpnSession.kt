@@ -1,5 +1,6 @@
 package com.follow.clash.service
 
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.VpnService
 import android.net.Network
@@ -91,9 +92,14 @@ internal class ConcordVpnSession(private val service: VpnService) : AutoCloseabl
         if (access.enable) {
             when (access.mode) {
                 AccessControlMode.ACCEPT_SELECTED ->
-                    (access.acceptList + service.packageName).distinct().forEach { builder.addAllowedApplication(it) }
+                    applyVpnAccessPackages<PackageManager.NameNotFoundException>(
+                        access.acceptList + service.packageName,
+                        requiredPackage = service.packageName,
+                    ) { builder.addAllowedApplication(it) }
                 AccessControlMode.REJECT_SELECTED ->
-                    (access.rejectList - service.packageName).distinct().forEach { builder.addDisallowedApplication(it) }
+                    applyVpnAccessPackages<PackageManager.NameNotFoundException>(
+                        access.rejectList - service.packageName,
+                    ) { builder.addDisallowedApplication(it) }
             }
         }
         watchPhysicalNetwork(connectivity)

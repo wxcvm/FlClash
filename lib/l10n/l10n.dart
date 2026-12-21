@@ -7889,6 +7889,12 @@ abstract class AppLocalizations {
   /// **'Disconnect the current VPN first'**
   String get engineStopFirst;
 
+  /// No description provided for @engineAndroidHandoff.
+  ///
+  /// In en, this message translates to:
+  /// **'Android could not switch VPN services. Check Always-on VPN and VPN lockdown.'**
+  String get engineAndroidHandoff;
+
   /// No description provided for @engineConnectFirst.
   ///
   /// In en, this message translates to:

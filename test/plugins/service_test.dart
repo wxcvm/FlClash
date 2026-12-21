@@ -293,7 +293,7 @@ void main() {
         switch (call.method) {
           case 'startNativeCore':
             engine = 'sing-box';
-            return {'started': true, 'restoredMihomo': false, 'error': ''};
+            return {'started': true, 'restoredMihomo': false};
           case 'startMihomoCore':
             engine = 'mihomo';
             return true;
@@ -311,7 +311,7 @@ void main() {
       final started = await service.startNativeCore('/profile.json');
       expect(started.started, isTrue);
       expect(started.restoredMihomo, isFalse);
-      expect(started.error, isEmpty);
+      expect(started.failure, AndroidNativeStartFailure.unknown);
       expect(service.nativeOwnsRuntime, isTrue);
       expect(await service.startMihomoCore(), isTrue);
       expect(service.nativeStatus.value?.engine, 'mihomo');
@@ -335,13 +335,14 @@ void main() {
       expect(stopArgs['revision'], greaterThan(switchArgs['revision']));
     });
 
-    test('failed native start reports restored Mihomo and error', () async {
+    test('failed native start reports restored Mihomo and a safe failure kind', () async {
       mockChannel((call) async {
         return switch (call.method) {
           'startNativeCore' => {
             'started': false,
             'restoredMihomo': true,
-            'error': 'invalid configuration',
+            'failureKind': 'preflight',
+            'error': 'sensitive diagnostic text must be ignored',
           },
           'nativeCoreStatus' => {'engine': 'mihomo'},
           _ => null,
@@ -351,9 +352,22 @@ void main() {
       final result = await Service().startNativeCore('/invalid.json');
       expect(result.started, isFalse);
       expect(result.restoredMihomo, isTrue);
-      expect(result.error, 'invalid configuration');
+      expect(result.failure, AndroidNativeStartFailure.preflight);
       expect(Service().nativeStatus.value?.engine, 'mihomo');
       expect(Service().nativeOwnsRuntime, isFalse);
+    });
+
+    test('unrecognized native failure payloads use a fixed fallback', () {
+      for (final raw in [null, 1, 'sensitive diagnostic text', 'Handoff']) {
+        final result = AndroidNativeStartResult.fromMap({
+          'started': false,
+          'restoredMihomo': true,
+          'failureKind': raw,
+          'error': raw,
+        });
+        expect(result.failure, AndroidNativeStartFailure.unknown);
+        expect(result.restoredMihomo, isTrue);
+      }
     });
 
     test('missing native command results do not report success', () async {

@@ -205,11 +205,11 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
             val result = startPreparationLock.withLock preparation@ {
                 val source = sharedState
                 val options = source.vpnOptions?.copy(enable = true, nativeConfigPath = config.path)
-                    ?: return@preparation NativeStartResult(false, false, MISSING_CONFIG_MESSAGE)
-                if (!isCurrent(request)) return@preparation NativeStartResult(false, false, "Superseded")
-                if (!prepareVpn(options)) return@preparation NativeStartResult(false, false, VPN_PERMISSION_MESSAGE)
+                    ?: return@preparation NativeStartResult(false, false, NativeStartFailure.CONFIG)
+                if (!isCurrent(request)) return@preparation NativeStartResult(false, false, NativeStartFailure.SUPERSEDED)
+                if (!prepareVpn(options)) return@preparation NativeStartResult(false, false, NativeStartFailure.PERMISSION)
                 transitionLock.withLock transition@ {
-                    if (!isCurrent(request)) return@transition NativeStartResult(false, false, "Superseded")
+                    if (!isCurrent(request)) return@transition NativeStartResult(false, false, NativeStartFailure.SUPERSEDED)
                     transitioning(RunState.STARTING) {
                         try {
                             val idle = host.runtime == null && !host.hasNativeOwner
@@ -230,7 +230,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
                         } catch (error: CancellationException) {
                             throw error
                         } catch (error: Exception) {
-                            NativeStartResult(false, false, error.message.orEmpty())
+                            NativeStartResult(false, false, NativeStartFailure.START)
                         }
                     }
                 }

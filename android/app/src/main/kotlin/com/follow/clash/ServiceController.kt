@@ -282,17 +282,17 @@ object ServiceController {
 
     private suspend fun startNative(options: VpnOptions): NativeStartResult {
         val app = GlobalState.application
-        val path = options.nativeConfigPath ?: return NativeStartResult(false, false, "Native profile is missing")
+        val path = options.nativeConfigPath ?: return NativeStartResult(false, false, NativeStartFailure.CONFIG)
         val profile = File(path)
         if (!options.enable || !SingBoxVpnControl.supports(app, profile)) {
-            return NativeStartResult(false, false, "Requested VPN engine is unavailable")
+            return NativeStartResult(false, false, NativeStartFailure.UNAVAILABLE)
         }
         if (hasNativeOwner) {
-            return NativeStartResult(false, false, "Stop the current native session first")
+            return NativeStartResult(false, false, NativeStartFailure.STOP_FIRST)
         }
-        if (!profile.isFile) return NativeStartResult(false, false, "Native profile is missing")
+        if (!profile.isFile) return NativeStartResult(false, false, NativeStartFailure.CONFIG)
         if (!canSwitchToNative()) {
-            return NativeStartResult(false, false, "Disable always-on/lockdown VPN before switching engines")
+            return NativeStartResult(false, false, NativeStartFailure.HANDOFF)
         }
         val previous = runtime
         val previousOptions = ServiceConfig.vpnOptions
@@ -311,7 +311,7 @@ object ServiceController {
                 candidate.unbind()
             }
             preflight.exceptionOrNull()?.let { if (it is CancellationException) throw it }
-            return NativeStartResult(false, false, preflight.exceptionOrNull()?.message.orEmpty())
+            return NativeStartResult(false, false, NativeStartFailure.PREFLIGHT)
         }
         return withContext(NonCancellable) {
             if (MihomoCoreTransport.isolated && !runCatching {
@@ -321,12 +321,12 @@ object ServiceController {
                 }.getOrDefault(false)) {
                 candidate.stopIfConnected()
                 candidate.unbind()
-                return@withContext NativeStartResult(false, false, "Mihomo cannot hand off; check always-on/lockdown VPN")
+                return@withContext NativeStartResult(false, false, NativeStartFailure.HANDOFF)
             }
             if (!stopForHandoff()) {
                 candidate.stopIfConnected()
                 candidate.unbind()
-                return@withContext NativeStartResult(false, false, "Existing VPN could not be stopped")
+                return@withContext NativeStartResult(false, false, NativeStartFailure.STOP_FIRST)
             }
             if (MihomoCoreTransport.isolated) {
                 val retired = runCatching { withContext(Dispatchers.IO) { MihomoCoreTransport.suspendForNative() } }
@@ -337,7 +337,7 @@ object ServiceController {
                     restoreMihomoConfig = true
                     val restored = resumed && previous != null && previousOptions != null &&
                         startMihomoLocked(previousOptions.copy(nativeConfigPath = null))
-                    return@withContext NativeStartResult(false, restored, retired.exceptionOrNull()?.message.orEmpty())
+                    return@withContext NativeStartResult(false, restored, NativeStartFailure.HANDOFF)
                 }
                 restoreMihomoConfig = true
             }
@@ -347,13 +347,13 @@ object ServiceController {
                 val cleanup = candidate.stopIfConnected()
                 if (cleanup.isFailure) {
                     nativeCleanupPending = true
-                    return@withContext NativeStartResult(false, false, "Native startup and cleanup failed: ${result.exceptionOrNull()?.message}")
+                    return@withContext NativeStartResult(false, false, NativeStartFailure.START)
                 }
                 release()
                 if (MihomoCoreTransport.isolated) MihomoCoreTransport.resumeAfterNative()
                 val restored = previous != null && previousOptions != null &&
                     startMihomoLocked(previousOptions.copy(nativeConfigPath = null))
-                return@withContext NativeStartResult(false, restored, result.exceptionOrNull()?.message.orEmpty())
+                return@withContext NativeStartResult(false, restored, NativeStartFailure.START)
             }
             ServiceConfig.updateVpnOptions(options)
             runtime = ServiceRuntime(
@@ -361,7 +361,7 @@ object ServiceController {
                 startedAtMillis = System.currentTimeMillis(),
                 nativeConfigPath = path,
             )
-            NativeStartResult(true, false, "")
+            NativeStartResult(true, false)
         }
     }
 
@@ -489,10 +489,21 @@ object ServiceController {
     }
 }
 
+internal enum class NativeStartFailure(val wire: String) {
+    CONFIG("config"),
+    UNAVAILABLE("unavailable"),
+    STOP_FIRST("stopFirst"),
+    HANDOFF("handoff"),
+    PREFLIGHT("preflight"),
+    SUPERSEDED("superseded"),
+    PERMISSION("permission"),
+    START("start"),
+}
+
 internal data class NativeStartResult(
     val started: Boolean,
     val restoredMihomo: Boolean,
-    val error: String,
+    val failure: NativeStartFailure? = null,
 )
 
 private class ManagedServiceBinding(

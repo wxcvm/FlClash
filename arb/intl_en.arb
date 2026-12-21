@@ -1507,6 +1507,7 @@
   "engineBlocked": "Cannot switch: {reason}",
   "engineFallback": "Using Mihomo: {reason}",
   "engineStopFirst": "Disconnect the current VPN first",
+  "engineAndroidHandoff": "Android could not switch VPN services. Check Always-on VPN and VPN lockdown.",
   "engineConnectFirst": "Connect with Concord to use this feature",
   "engineOptions": "More connection options",
   "engineDisconnect": "Disconnect",

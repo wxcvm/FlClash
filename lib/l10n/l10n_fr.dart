@@ -4572,6 +4572,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get engineStopFirst => 'Déconnectez le VPN actuel';
 
   @override
+  String get engineAndroidHandoff =>
+      'Android n’a pas pu changer de service VPN. Vérifiez le VPN permanent et le blocage VPN.';
+
+  @override
   String get engineConnectFirst => 'Connectez-vous avec Concord';
 
   @override

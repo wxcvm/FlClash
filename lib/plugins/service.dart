@@ -6,6 +6,7 @@ import 'package:fl_clash/core/event.dart';
 import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/core/spill.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -398,23 +399,56 @@ class AndroidNativeStatus {
   bool get ownsRuntime => nativeEngine || nativeOwner || mihomoSuspended;
 }
 
+enum AndroidNativeStartFailure {
+  config,
+  unavailable,
+  stopFirst,
+  handoff,
+  preflight,
+  superseded,
+  permission,
+  start,
+  unknown;
+
+  static AndroidNativeStartFailure fromWire(Object? value) => switch (value) {
+    'config' => config,
+    'unavailable' => unavailable,
+    'stopFirst' => stopFirst,
+    'handoff' => handoff,
+    'preflight' => preflight,
+    'superseded' => superseded,
+    'permission' => permission,
+    'start' => start,
+    _ => unknown,
+  };
+
+  String describe(AppLocalizations l) => switch (this) {
+    unavailable => l.engineMissing,
+    stopFirst => l.engineStopFirst,
+    handoff => l.engineAndroidHandoff,
+    superseded => l.engineUpdated,
+    permission => l.engineVpn,
+    _ => l.engineRejected,
+  };
+}
+
 class AndroidNativeStartResult {
   const AndroidNativeStartResult({
     required this.started,
     required this.restoredMihomo,
-    required this.error,
+    required this.failure,
   });
 
   factory AndroidNativeStartResult.fromMap(Map<Object?, Object?> data) =>
       AndroidNativeStartResult(
         started: data['started'] == true,
         restoredMihomo: data['restoredMihomo'] == true,
-        error: data['error'] as String? ?? '',
+        failure: AndroidNativeStartFailure.fromWire(data['failureKind']),
       );
 
   final bool started;
   final bool restoredMihomo;
-  final String error;
+  final AndroidNativeStartFailure failure;
 }
 
 Service? get service => system.isAndroid ? Service() : null;
