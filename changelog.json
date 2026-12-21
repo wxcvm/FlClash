@@ -2,6 +2,39 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "0.9.13",
+      "tag": "v0.9.13",
+      "date": "2026-12-21",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "2198104",
+              "scope": "concord",
+              "text": "Integrate usage charts, session controls and the 0.1.1 runtime"
+            },
+            {
+              "id": "4cbfae3",
+              "scope": "core",
+              "text": "Unify default selection, recover smart starts and restore Concord navigation"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "1584c99",
+              "scope": "windows",
+              "text": "Let interactive upgrades request a clean exit and retry in place"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.9.12",
       "tag": "v0.9.12",
       "date": "2026-12-20",

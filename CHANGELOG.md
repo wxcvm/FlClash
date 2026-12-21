@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.9.13 (2026-12-21)
+
+**Features**
+
+- **concord** Integrate usage charts, session controls and the 0.1.1 runtime (2198104)
+- **core** Unify default selection, recover smart starts and restore Concord navigation (4cbfae3)
+
+**Bug Fixes**
+
+- **windows** Let interactive upgrades request a clean exit and retry in place (1584c99)
+
 ## v0.9.12 (2026-12-20)
 
 **Features**
