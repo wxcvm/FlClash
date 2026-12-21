@@ -26,6 +26,45 @@ const
   SYNCHRONIZE = $00100000;
   PROCESS_QUERY_LIMITED_INFORMATION = $1000;
   WAIT_OBJECT_0 = 0;
+  HELPER_NAME = 'FlClashHelperService';
+  HELPER_REG_KEY = 'SYSTEM\CurrentControlSet\Services\FlClashHelperService';
+  SCM_CONNECT = $0001;
+  SERVICE_QUERY_STATUS = $0004;
+  SERVICE_STOP = $0020;
+  SERVICE_DELETE = $00010000;
+  SERVICE_CONTROL_STOP = 1;
+  SERVICE_STOPPED = 1;
+  SERVICE_STOP_PENDING = 3;
+  ERROR_SERVICE_NOT_ACTIVE = 1062;
+  ERROR_SERVICE_DOES_NOT_EXIST = 1060;
+  ERROR_SERVICE_MARKED_FOR_DELETE = 1072;
+  FILE_ATTRIBUTE_DIRECTORY = $10;
+  FILE_ATTRIBUTE_REPARSE_POINT = $400;
+  INVALID_FILE_ATTRIBUTES = $FFFFFFFF;
+
+type
+  TServiceStatus = record
+    ServiceType, CurrentState, ControlsAccepted, Win32ExitCode,
+      ServiceSpecificExitCode, CheckPoint, WaitHint: DWORD;
+  end;
+
+var
+  HelperWhoAmILine: String;
+
+function GetFileAttributes(Name: String): DWORD;
+  external 'GetFileAttributesW@kernel32.dll stdcall';
+function OpenSCManager(MachineName, DatabaseName, DesiredAccess: DWORD): THandle;
+  external 'OpenSCManagerW@advapi32.dll stdcall';
+function OpenService(Manager: THandle; ServiceName: String; DesiredAccess: DWORD): THandle;
+  external 'OpenServiceW@advapi32.dll stdcall';
+function QueryServiceStatus(Service: THandle; var Status: TServiceStatus): Integer;
+  external 'QueryServiceStatus@advapi32.dll stdcall';
+function ControlService(Service: THandle; Control: DWORD; var Status: TServiceStatus): Integer;
+  external 'ControlService@advapi32.dll stdcall';
+function DeleteService(Service: THandle): Integer;
+  external 'DeleteService@advapi32.dll stdcall';
+function CloseServiceHandle(Handle: THandle): Integer;
+  external 'CloseServiceHandle@advapi32.dll stdcall';
 
 function OpenProcess(dwDesiredAccess: DWORD; bInheritHandle: BOOL; dwProcessId: DWORD): THandle;
   external 'OpenProcess@kernel32.dll stdcall';
@@ -190,7 +229,131 @@ begin
             (CompareText(Copy(ImagePath, 1, Length(Executable) + 1), Executable + #9) = 0);
 end;
 
-function UnregisterHelperService: String;
+procedure CaptureHelperWhoAmI(const Line: String; const Error, FirstLine: Boolean);
+begin
+  if Error then
+    HelperWhoAmILine := ''
+  else if FirstLine then
+    HelperWhoAmILine := Trim(Line);
+end;
+
+function IsInstallerAccount(Sid: String): Boolean;
+var
+  i, Code: Integer;
+  Suffix: String;
+begin
+  Result := False;
+  if (Length(Sid) > 184) or (Pos('S-1-', Sid) <> 1) then Exit;
+  for i := 5 to Length(Sid) do
+    if (Sid[i] <> '-') and ((Sid[i] < '0') or (Sid[i] > '9')) then Exit;
+  HelperWhoAmILine := '';
+  try
+    if not ExecAndLogOutput(ExpandConstant('{sys}\whoami.exe'), '/user /fo csv /nh',
+        '', SW_HIDE, ewWaitUntilTerminated, Code, @CaptureHelperWhoAmI) then Exit;
+    if Code <> 0 then Exit;
+    Suffix := ',"' + Sid + '"';
+    i := Length(HelperWhoAmILine) - Length(Suffix) + 1;
+    if i > 1 then Result := CompareText(Copy(HelperWhoAmILine, i, Length(Suffix)), Suffix) = 0;
+  except
+    Log('Could not verify the legacy helper account.');
+  end;
+end;
+
+function HasPlainAttributes(Path: String; Directory: Boolean): Boolean;
+var
+  Attr: DWORD;
+begin
+  Attr := GetFileAttributes(Path);
+  Result := (Attr <> INVALID_FILE_ATTRIBUTES) and
+            ((Attr and FILE_ATTRIBUTE_REPARSE_POINT) = 0) and
+            (((Attr and FILE_ATTRIBUTE_DIRECTORY) <> 0) = Directory);
+end;
+
+function IsVerifiedLegacyHelper(ImagePath, InstalledHelper: String): Boolean;
+var
+  Root, LegacyDir, LegacyHelper, Prefix, Sid: String;
+begin
+  Result := False;
+  Root := ExpandConstant('{commonpf64}');
+  LegacyDir := AddBackslash(Root) + HELPER_NAME;
+  LegacyHelper := AddBackslash(LegacyDir) + HELPER_NAME + '.exe';
+  Prefix := '"' + LegacyHelper + '" --owner-sid ';
+  if CompareText(Copy(ImagePath, 1, Length(Prefix)), Prefix) <> 0 then Exit;
+  Sid := Copy(ImagePath, Length(Prefix) + 1, Length(ImagePath));
+  if not IsInstallerAccount(Sid) then Exit;
+  if not HasPlainAttributes(Root, True) or
+     not HasPlainAttributes(LegacyDir, True) or
+     not HasPlainAttributes(LegacyHelper, False) or
+     not HasPlainAttributes(InstalledHelper, False) then Exit;
+  try
+    Result := CompareText(GetSHA256OfFile(LegacyHelper),
+                          GetSHA256OfFile(InstalledHelper)) = 0;
+  except
+    Log('Could not compare the installed and legacy helpers.');
+  end;
+end;
+
+// Stop/delete only the already verified service registration through the SCM.
+// Never run a command line obtained from the service registry or delete its EXE.
+function RetireVerifiedLegacyHelper(ExpectedImagePath: String): Boolean;
+var
+  Manager, Service: THandle;
+  Status: TServiceStatus;
+  CurrentImage: String;
+  i: Integer;
+  ErrorCode: DWORD;
+begin
+  Result := False;
+  Manager := OpenSCManager(0, 0, SCM_CONNECT);
+  if Manager = 0 then Exit;
+  try
+    Service := OpenService(Manager, HELPER_NAME, SERVICE_QUERY_STATUS or SERVICE_STOP or SERVICE_DELETE);
+    if Service = 0 then Exit;
+    try
+      if not RegQueryStringValue(HKLM, HELPER_REG_KEY, 'ImagePath', CurrentImage) then Exit;
+      if CompareText(Trim(CurrentImage), ExpectedImagePath) <> 0 then Exit;
+      if QueryServiceStatus(Service, Status) = 0 then Exit;
+      if (Status.CurrentState <> SERVICE_STOPPED) and
+         (Status.CurrentState <> SERVICE_STOP_PENDING) then
+        if ControlService(Service, SERVICE_CONTROL_STOP, Status) = 0 then
+          if DLLGetLastError <> ERROR_SERVICE_NOT_ACTIVE then Exit;
+      for i := 1 to 120 do
+      begin
+        if QueryServiceStatus(Service, Status) = 0 then Exit;
+        if Status.CurrentState = SERVICE_STOPPED then Break;
+        Sleep(250);
+      end;
+      if Status.CurrentState <> SERVICE_STOPPED then Exit;
+      if not RegQueryStringValue(HKLM, HELPER_REG_KEY, 'ImagePath', CurrentImage) then Exit;
+      if CompareText(Trim(CurrentImage), ExpectedImagePath) <> 0 then Exit;
+      if DeleteService(Service) = 0 then
+        if DLLGetLastError <> ERROR_SERVICE_MARKED_FOR_DELETE then Exit;
+    finally
+      CloseServiceHandle(Service);
+    end;
+    for i := 1 to 120 do
+    begin
+      Service := OpenService(Manager, HELPER_NAME, SERVICE_QUERY_STATUS);
+      if Service = 0 then
+      begin
+        ErrorCode := DLLGetLastError;
+        if ErrorCode = ERROR_SERVICE_DOES_NOT_EXIST then
+        begin
+          Result := True;
+          Exit;
+        end;
+        if ErrorCode <> ERROR_SERVICE_MARKED_FOR_DELETE then Exit;
+      end
+      else
+        CloseServiceHandle(Service);
+      Sleep(250);
+    end;
+  finally
+    CloseServiceHandle(Manager);
+  end;
+end;
+
+function UnregisterHelperService(AllowLegacyUpgrade: Boolean): String;
 var
   HelperPath: String;
   ImagePath: String;
@@ -198,14 +361,21 @@ var
 begin
   Result := '';
   HelperPath := ExpandConstant('{app}\FlClashHelperService.exe');
-  if not RegQueryStringValue(HKLM, 'SYSTEM\CurrentControlSet\Services\FlClashHelperService', 'ImagePath', ImagePath) then
+  if not RegQueryStringValue(HKLM, HELPER_REG_KEY, 'ImagePath', ImagePath) then
     Exit;
   ImagePath := Trim(ImagePath);
   if not StartsWithExecutable(ImagePath, '"' + HelperPath + '"') and
      not ((Pos(' ', HelperPath) = 0) and (Pos(#9, HelperPath) = 0) and
           StartsWithExecutable(ImagePath, HelperPath)) then
   begin
-    Result := 'The helper service belongs to another installation. It was not changed.';
+    if not AllowLegacyUpgrade or not IsVerifiedLegacyHelper(ImagePath, HelperPath) then
+      Result := CustomMessage('DifferentHelper')
+    else if WaitForCoreFiles <> '' then
+      Result := CustomMessage('CoreBusy')
+    else if not RetireVerifiedLegacyHelper(ImagePath) then
+      Result := CustomMessage('LegacyHelperBusy')
+    else
+      Log('Retired the verified legacy helper registration for an in-place upgrade.');
     Exit;
   end;
   if FileExists(HelperPath) then
@@ -271,7 +441,7 @@ begin
     Result := CustomMessage('ExitFromTray');
     Exit;
   end;
-  Result := UnregisterHelperService;
+  Result := UnregisterHelperService(True);
   if Result = '' then Result := WaitForCoreFiles;
 end;
 
@@ -289,7 +459,7 @@ var
 begin
   Result := WaitForInteractiveExit(UninstallSilent);
   if not Result then Exit;
-  Error := UnregisterHelperService;
+  Error := UnregisterHelperService(False);
   if Error = '' then Error := WaitForCoreFiles;
   Result := Error = '';
   if not Result then
@@ -333,6 +503,10 @@ chineseSimplified.ExitFromTray=FlClash 仍在运行。请在任务栏右下角�
 english.ExitFromTray=FlClash is still in use. In the taskbar notification area, show hidden icons, right-click FlClash and choose Exit, then click Retry.%n%nClosing the window may only hide it. If already closed, wait a few seconds and retry.
 chineseSimplified.CoreBusy=内核或辅助服务仍在退出，尚未替换文件。请稍后再试。
 english.CoreBusy=FlClash or its Core/Helper still has files open. No files were replaced.
+chineseSimplified.DifferentHelper=无法确认当前辅助服务属于这份安装，未更改该服务。
+english.DifferentHelper=The helper service belongs to another installation. It was not changed.
+chineseSimplified.LegacyHelperBusy=无法确认旧版辅助服务已停止并注销，尚未覆盖程序文件。
+english.LegacyHelperBusy=The legacy helper did not confirm shutdown and unregistration. Application files were not replaced.
 english.RemoveUserData=Also delete your profiles and settings?
 
 [Tasks]

@@ -95,6 +95,69 @@ try {
     Stop-FixtureProcess $target
     Move-Item -LiteralPath $savedCore -Destination $core -Force
     Write-Output 'PASS real installer: orphan Core preflight protects the installation'
+
+    # Only the documented legacy Program Files location may be migrated.
+    # Never populate or modify a real user's machine; this script is hosted-runner-only.
+    $legacyDir = Join-Path $env:ProgramFiles $serviceName
+    $legacyHelper = Join-Path $legacyDir "$serviceName.exe"
+    if (Test-Path -LiteralPath $legacyDir) { throw 'Legacy fixture path is already in use' }
+    $foreignHelper = Join-Path $otherDir "$serviceName.exe"
+    Copy-Item -LiteralPath $helper -Destination $foreignHelper
+    Invoke-FixtureProgram $foreignHelper "install --owner-pid $($other.Id)"
+    $foreignPid = (Get-CimInstance Win32_Service -Filter "Name='$serviceName'").ProcessId
+    if ((Invoke-Setup '' 'foreign-helper.log') -eq 0 -or
+        (Get-CimInstance Win32_Service -Filter "Name='$serviceName'").ProcessId -ne $foreignPid -or
+        !(Select-String -LiteralPath (Join-Path $fixture 'foreign-helper.log') -SimpleMatch 'belongs to another installation' -Quiet)) {
+        throw 'Same helper bytes at an unknown path must not be retired'
+    }
+    Invoke-FixtureProgram $foreignHelper 'uninstall'
+    Write-Output 'PASS real installer: unknown location is rejected even with identical bytes'
+
+    New-Item -ItemType Directory -Path $legacyDir -ErrorAction Stop | Out-Null
+    try {
+        Copy-Item -LiteralPath $helper -Destination $legacyHelper
+        $legacyHash = (Get-FileHash -LiteralPath $legacyHelper).Hash
+        Invoke-FixtureProgram $legacyHelper "install --owner-pid $($other.Id)"
+        $legacyPid = (Get-CimInstance Win32_Service -Filter "Name='$serviceName'").ProcessId
+        if (!$legacyPid) { throw 'Legacy helper fixture did not start' }
+
+        # Missing/changed application copies must not claim this service.
+        $savedHelper = Join-Path $fixture 'original-helper.exe'
+        Move-Item -LiteralPath $helper -Destination $savedHelper
+        try {
+            if ((Invoke-Setup '' 'legacy-missing-proof.log') -eq 0 -or
+                (Get-CimInstance Win32_Service -Filter "Name='$serviceName'").ProcessId -ne $legacyPid) {
+                throw 'Legacy service was touched without an installed copy to identify it'
+            }
+            Copy-Item -LiteralPath $otherApp -Destination $helper
+            if ((Invoke-Setup '' 'legacy-wrong-proof.log') -eq 0 -or
+                (Get-CimInstance Win32_Service -Filter "Name='$serviceName'").ProcessId -ne $legacyPid) {
+                throw 'Legacy service was touched with different installed helper bytes'
+            }
+            Remove-Item -LiteralPath $helper
+        } finally {
+            Move-Item -LiteralPath $savedHelper -Destination $helper -Force
+        }
+
+        if ((Invoke-Setup '' 'legacy-upgrade.log') -ne 0 -or
+            (Get-Service $serviceName -ErrorAction SilentlyContinue) -or
+            (Get-FileHash -LiteralPath $legacyHelper).Hash -ne $legacyHash -or
+            (Get-FileHash -LiteralPath $app).Hash -ne $installedHash) {
+            throw 'Verified in-place upgrade did not safely retire the legacy registration'
+        }
+        Write-Output 'PASS real installer: verified legacy registration retired without deleting the old helper file'
+    } finally {
+        # Cleanup may call only the helper this fixture copied, never a registered path.
+        if ((Test-Path -LiteralPath $legacyHelper -PathType Leaf) -and
+            (Get-FileHash -LiteralPath $legacyHelper).Hash -eq (Get-FileHash -LiteralPath $helper).Hash) {
+            if (Get-Service $serviceName -ErrorAction SilentlyContinue) {
+                Invoke-FixtureProgram $legacyHelper 'uninstall'
+            }
+            Remove-Item -LiteralPath $legacyHelper
+            Remove-Item -LiteralPath $legacyDir
+        }
+    }
+
     Invoke-FixtureProgram $uninstaller '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
     if (Test-Path -LiteralPath $app) { throw 'Fixture uninstall left the application executable in place' }
     Write-Output 'PASS real installer: qualified Helper stop, reinstall and uninstall'
