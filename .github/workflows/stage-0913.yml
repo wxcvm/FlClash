@@ -1,0 +1,138 @@
+name: Stage v0.9.13 for Android, Linux and Windows
+on:
+  push:
+    branches: [release/0913-no-mac]
+permissions:
+  contents: write
+  actions: read
+env:
+  IS_STABLE: 'true'
+  FLUTTER_VERSION: '3.50.3'
+  BRANCH_CACHE: 'false'
+  SOURCE: 9df28ccd6971cc5174b8f24a75966c2ac9e0e6b7
+  TAG: v0.9.13
+jobs:
+  stage:
+    if: github.repository == 'wxcvm/FlClash'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 9df28ccd6971cc5174b8f24a75966c2ac9e0e6b7
+          submodules: true
+          persist-credentials: false
+      - name: Fetch the five verified tag artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/actions/runs/50784287662" | jq -e --arg sha "$SOURCE" '.head_sha==$sha and .head_branch=="v0.9.13" and .event=="push"'
+          gh api "$repo/actions/runs/50784287662/artifacts" > list.json
+          for platform in android windows-arm64 windows-amd64 linux-arm64 linux-amd64; do
+            name="artifact-$platform"
+            read -r id digest < <(jq -er --arg name "$name" --arg sha "$SOURCE" '.artifacts[]|select(.name==$name and .workflow_run.head_sha==$sha and .expired==false)|[.id,.digest]|@tsv' list.json)
+            gh api "$repo/actions/artifacts/$id/zip" > "$name.zip"
+            echo "${digest#sha256:}  $name.zip" | sha256sum -c -
+            unzip -q "$name.zip" -d "artifacts/$name"
+          sed -i 's/^version: .*/version: 0.9.13+2026122110/' pubspec.yaml
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: ${{ env.BRANCH_CACHE }}
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Skip native build hooks
+        run: |
+          yq -i '.hooks.user_defines.setup.build_assets = false | .hooks.user_defines.rust_api.build_assets = false' pubspec.yaml
+
+      - name: Merge the build manifests
+        run: dart run tool/package.dart merge artifacts/* --out dist
+
+      - name: Render only selected download targets
+        run: |
+          set -euo pipefail
+          jq -e --arg sha "$SOURCE" '(.artifacts|length)==13 and all(.artifacts[]; .version=="0.9.13" and .commit==$sha and .channel=="stable" and .os!="macos")' dist/manifest.json
+          cp ".github/releases/$TAG.md" release.md
+          printf '\n本版提供 Android、Windows 和 Linux 安装包，不包含 macOS。\n\nSource commit: `%s`.\n\n' "$SOURCE" >> release.md
+          perl -0777 -pe 's!<tr>\s*<td>macOS</td>.*?</tr>!!s' .github/release_template.md | sed -e "s|RELEASE_REPOSITORY|$GITHUB_REPOSITORY|g" -e "s|TAG|$TAG|g" -e "s|VERSION|0.9.13|g" >> release.md
+          ! grep -i '\.dmg' release.md
+          diff -u <(jq -r '.artifacts[].name' dist/manifest.json | sort) <(grep -oE 'releases/download/v0.9.13/[^"]+' release.md | cut -d/ -f4 | sort)
+      - name: Publish the Windows update protocol and legacy checksum alias
+        env:
+          IS_STABLE: ${{ env.IS_STABLE }}
+        run: |
+          checksum_file=$(jq -er '.checksums' dist/manifest.json)
+          printf '%s\n' '# FlClash Windows offline update protocol: 1' >> "dist/$checksum_file"
+          if [[ "$IS_STABLE" == 'true' ]]; then
+            cp -- "dist/$checksum_file" dist/SHA256SUMS
+          fi
+
+      - name: Verify every non-Mac release lookup
+        run: |
+          if ! dart run tool/package.dart check dist 2> failures; then
+            cat failures
+            grep -q 'macos-.*\.dmg' failures
+            if grep -vE 'macos-.*\.dmg|lacks [0-9]+ file' failures | grep -q .; then exit 1; fi
+          fi
+      - name: Verify and stage the fork's GitHub release
+        if: github.repository == 'wxcvm/FlClash'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v0.9.13
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')" = "$SOURCE"
+          release=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+            jq -c --arg tag "$TAG" '.[] | select(.tag_name == $tag)')
+          if [[ -z "$release" ]]; then
+            # The list can lag behind a new draft. Use the creation response directly.
+            prerelease=true
+            if [[ "$IS_STABLE" == 'true' ]]; then prerelease=false; fi
+            release=$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" \
+              -f tag_name="$TAG" -f name="FlClash $TAG" -F body=@release.md \
+              -F draft=true -F prerelease="$prerelease")
+          fi
+          id=$(jq -er --arg tag "$TAG" 'select(.draft == true and .tag_name == $tag) | .id' <<< "$release")
+          jq -e --arg sha "$SOURCE" '.body | contains($sha)' <<< "$release" >/dev/null
+          upload=$(jq -er '.upload_url | split("{")[0]' <<< "$release")
+          test "$upload" = "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets"
+          for file in dist/*; do
+            name=${file##*/}
+            read -r digest _ < <(sha256sum "$file")
+            existing=$(gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets?per_page=100" |
+              jq -c --arg name "$name" '.[] | select(.name == $name)')
+            if [[ -n "$existing" ]]; then
+              if jq -e --arg digest "sha256:$digest" '.state == "uploaded" and .digest == $digest' <<< "$existing" >/dev/null; then
+                continue
+              fi
+              asset=$(jq -er 'select(.state == "starter" and .size == 0) | .id' <<< "$existing")
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset"
+            fi
+            encoded=$(jq -rn --arg name "$name" '$name | @uri')
+            curl --fail-with-body --silent --show-error --request POST \
+              --header "Authorization: Bearer $GH_TOKEN" --header 'Content-Type: application/octet-stream' \
+              --data-binary "@$file" "$upload?name=$encoded" |
+              jq -er --arg name "$name" 'select(.name == $name and .state == "uploaded") | .name'
+          done
+          for file in dist/*; do
+            read -r digest _ < <(sha256sum "$file")
+            printf 'sha256:%s\t%s\n' "$digest" "${file##*/}"
+          done | LC_ALL=C sort > "$RUNNER_TEMP/local-assets.tsv"
+          for attempt in 1 2 3; do
+            if gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$id/assets?per_page=100" \
+              --jq '.[] | select(.state == "uploaded") | [.digest, .name] | @tsv' \
+              | LC_ALL=C sort > "$RUNNER_TEMP/remote-assets.tsv" &&
+              cmp -s "$RUNNER_TEMP/local-assets.tsv" "$RUNNER_TEMP/remote-assets.tsv"; then
+              break
+            fi
+            sleep "$((attempt * 3))"
+          done
+          diff -u "$RUNNER_TEMP/local-assets.tsv" "$RUNNER_TEMP/remote-assets.tsv"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')" = "$SOURCE"
