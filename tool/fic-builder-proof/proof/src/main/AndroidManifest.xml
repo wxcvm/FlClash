@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <queries><package android:name="test.fic.builderdummy"/></queries>
+  <instrumentation android:name="com.follow.clash.service.BuilderProof" android:targetPackage="test.fic.builderproof"/>
+  <application android:label="FIC synthetic Builder proof">
+    <service android:name="com.follow.clash.service.ProofService" android:exported="false" android:permission="android.permission.BIND_VPN_SERVICE"/>
+  </application>
+</manifest>

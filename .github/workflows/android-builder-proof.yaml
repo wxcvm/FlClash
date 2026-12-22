@@ -1,0 +1,54 @@
+name: Android synthetic VPN Builder proof
+on:
+  push:
+    branches: [test/fic-builder-proof]
+    paths:
+      - 'tool/fic-builder-proof/**'
+      - '.github/workflows/android-builder-proof.yaml'
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Verify fixture and input candidate
+        run: |
+          (cd tool/fic-builder-proof && sha256sum -c SHA256SUMS)
+          git merge-base --is-ancestor 2d1ffb72584570e0f8a3cd4392eea04af3814ef8 HEAD
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Enable KVM on GitHub-hosted runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -r /dev/kvm && test -w /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save
+          disable-animations: true
+          script: |
+            bash tool/fic-builder-proof/ci.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-synthetic-builder-runtime-log
+          path: builder-runtime.log
+          if-no-files-found: warn
+          retention-days: 7
