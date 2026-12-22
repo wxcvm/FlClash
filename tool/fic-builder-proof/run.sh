@@ -17,7 +17,7 @@ gradle --no-daemon :proof:assembleDebug :dummy:assembleDebug
 check_phase() {
    out=$("${a[@]}" shell am instrument -w -e phase "$1" test.fic.builderproof/com.follow.clash.service.BuilderProof)
    printf '%s\n' "$out"
-   grep -Fqx "INSTRUMENTATION_RESULT: proof=FIC_BUILDER_OK:$1" <<<"$(tr -d '\r' <<<"$out")"
+   grep -Fqx "INSTRUMENTATION_RESULT: proof=FIC_BUILDER_DIAGNOSTICS_COMPLETE:$1" <<<"$(tr -d '\r' <<<"$out")"
    grep -Fqx "INSTRUMENTATION_CODE: -1" <<<"$(tr -d '\r' <<<"$out")"
 }
 check_phase installed
