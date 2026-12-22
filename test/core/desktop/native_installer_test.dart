@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
 
@@ -7,6 +8,8 @@ import 'package:fl_clash/core/desktop/native_core.dart';
 import 'package:fl_clash/core/desktop/native_installer.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+
+class _RealHttpOverrides extends HttpOverrides {}
 
 void main() {
   test(
@@ -200,6 +203,117 @@ void main() {
     final coreDir = Directory(p.join(root.path, 'singBox'));
     expect(coreDir.listSync().whereType<Directory>().toList(), isEmpty);
   });
+
+  test('Concord selects a valid installed version before the bundle', () async {
+    const abi = Abi.windowsX64;
+    final bundle = File(bundledConcordPath(p.join(root.path, 'bundle'), abi));
+    await bundle.create(recursive: true);
+    final support = p.join(root.path, 'support');
+    final manager = NativeCoreInstaller(
+      supportRoot: support,
+      bundledRoot: p.join(root.path, 'bundle'),
+      abi: abi,
+    );
+    final marker = File(p.join(support, 'concord', 'current-version.txt'));
+    final installed = File(
+      p.join(support, 'concord', 'v1.2.3', p.basename(bundle.path)),
+    );
+    await marker.create(recursive: true);
+    await marker.writeAsString('v1.2.3');
+    expect(
+      await manager.installedExecutable(NativeCoreKind.concord),
+      bundle.path,
+    );
+    await installed.create(recursive: true);
+    expect(
+      await manager.installedExecutable(NativeCoreKind.concord),
+      installed.path,
+    );
+    await marker.writeAsString('../bad');
+    expect(
+      await manager.installedExecutable(NativeCoreKind.concord),
+      bundle.path,
+    );
+    await marker.writeAsBytes([255, 254, 253]);
+    expect(
+      await manager.installedExecutable(NativeCoreKind.concord),
+      bundle.path,
+    );
+    expect(
+      await NativeCoreInstaller(
+        supportRoot: support,
+        abi: abi,
+      ).installedExecutable(NativeCoreKind.concord),
+      isNull,
+    );
+  });
+
+  test(
+    'native metadata and archive transfers have bounded waits',
+    () => HttpOverrides.runWithHttpOverrides(() async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final held = Completer<void>();
+      Timer? trickle;
+      addTearDown(() async {
+        trickle?.cancel();
+        held.complete();
+        await server.close(force: true);
+      });
+      Uri at(String path) => Uri.http('127.0.0.1:${server.port}', path);
+      server.listen((request) async {
+        final response = request.response..bufferOutput = false;
+        try {
+          if (request.uri.path == '/headers') {
+            await held.future;
+          } else if (request.uri.path == '/idle') {
+            response.write('x');
+            await response.flush();
+            await held.future;
+          } else if (request.uri.path == '/trickle') {
+            response.write('x');
+            await response.flush();
+            trickle = Timer.periodic(const Duration(milliseconds: 10), (timer) {
+              try {
+                response.write('x');
+              } on StateError {
+                timer.cancel();
+              }
+            });
+            await held.future;
+            trickle?.cancel();
+          } else {
+            response.write('{"ok":true}');
+          }
+          await response.close();
+        } on Exception {
+          // Deadline closes the test client's socket.
+        }
+      });
+
+      const brief = Duration(milliseconds: 80);
+      await expectLater(
+        fetchNativeReleaseMetadata(at('/headers'), responseTimeout: brief),
+        throwsA(isA<TimeoutException>()),
+      );
+      final destination = File(p.join(root.path, 'download.bin'));
+      await expectLater(
+        downloadNativeCoreArchive(at('/idle'), destination, idleTimeout: brief),
+        throwsA(isA<TimeoutException>()),
+      );
+      await expectLater(
+        downloadNativeCoreArchive(
+          at('/trickle'),
+          destination,
+          idleTimeout: const Duration(seconds: 1),
+          totalTimeout: brief,
+        ),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(await fetchNativeReleaseMetadata(at('/ok')), {'ok': true});
+      await downloadNativeCoreArchive(at('/ok'), destination);
+      expect(await destination.readAsString(), '{"ok":true}');
+    }, _RealHttpOverrides()),
+  );
 
   test('Xray installation keeps its geo data beside the executable', () async {
     final archive = Archive();

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
@@ -199,6 +200,7 @@ String bundledConcordPath(String directory, Abi abi) =>
 /// Never replaces FlClash's bundled Mihomo executable or an active native core.
 final class NativeCoreInstaller {
   final String? supportRoot;
+  final String? bundledRoot;
   final NativeReleaseFetch fetchRelease;
   final NativeArchiveFetch fetchArchive;
   final Abi abi;
@@ -206,11 +208,12 @@ final class NativeCoreInstaller {
 
   NativeCoreInstaller({
     this.supportRoot,
+    this.bundledRoot,
     NativeReleaseFetch? fetchRelease,
     NativeArchiveFetch? fetchArchive,
     Abi? abi,
-  }) : fetchRelease = fetchRelease ?? _fetchOfficialRelease,
-       fetchArchive = fetchArchive ?? _downloadArchive,
+  }) : fetchRelease = fetchRelease ?? fetchNativeReleaseMetadata,
+       fetchArchive = fetchArchive ?? downloadNativeCoreArchive,
        abi = abi ?? Abi.current();
 
   bool get supported =>
@@ -220,19 +223,29 @@ final class NativeCoreInstaller {
       supportRoot ?? p.join(await appPath.homeDirPath, 'native-cores');
 
   Future<String?> installedExecutable(NativeCoreKind kind) async {
-    if (kind == NativeCoreKind.concord && supportRoot == null) {
-      final bundled = File(bundledConcordPath(appPath.executableDirPath, abi));
-      if (await bundled.exists()) return bundled.path;
-    }
     final directory = p.join(await _root, kind.name);
     final marker = File(p.join(directory, 'current-version.txt'));
-    if (!await marker.exists()) return null;
-    final tag = (await marker.readAsString()).trim();
-    if (!_validTag(tag)) return null;
-    final executable = File(
-      p.join(directory, tag, _nativeExecutableName(kind, abi)),
-    );
-    return await executable.exists() ? executable.path : null;
+    String? tag;
+    try {
+      if (await marker.exists()) tag = (await marker.readAsString()).trim();
+    } on FileSystemException {
+      tag = null;
+    } on FormatException {
+      tag = null;
+    }
+    if (tag != null && _validTag(tag)) {
+      final executable = File(
+        p.join(directory, tag, _nativeExecutableName(kind, abi)),
+      );
+      if (await executable.exists()) return executable.path;
+    }
+    final bundledDirectory =
+        bundledRoot ?? (supportRoot == null ? appPath.executableDirPath : null);
+    if (kind == NativeCoreKind.concord && bundledDirectory != null) {
+      final bundled = File(bundledConcordPath(bundledDirectory, abi));
+      if (await bundled.exists()) return bundled.path;
+    }
+    return null;
   }
 
   Future<NativeCoreInstallation> installLatest(NativeCoreKind kind) async {
@@ -356,43 +369,92 @@ final class NativeCoreInstaller {
   }
 }
 
-Future<Map<String, dynamic>> _fetchOfficialRelease(Uri url) async {
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
-  try {
-    final request = await client.getUrl(url);
-    request.headers.set(
-      HttpHeaders.userAgentHeader,
-      'FlClash-native-core-manager',
-    );
+Future<HttpClientResponse> _openNativeResponse(
+  HttpClient client,
+  Uri url,
+  Duration responseTimeout, {
+  bool metadata = false,
+}) async {
+  final request = await client.getUrl(url).timeout(responseTimeout);
+  request.headers.set(
+    HttpHeaders.userAgentHeader,
+    'FlClash-native-core-manager',
+  );
+  if (metadata) {
     request.headers.set(
       HttpHeaders.acceptHeader,
       'application/vnd.github+json',
     );
-    final response = await request.close();
+  }
+  return request.close().timeout(responseTimeout);
+}
+
+Future<T> _withNativeHttpDeadline<T>(
+  HttpClient client,
+  Duration totalTimeout,
+  Future<T> Function() run,
+) async {
+  var expired = false;
+  final timer = Timer(totalTimeout, () {
+    expired = true;
+    client.close(force: true);
+  });
+  try {
+    final result = await run();
+    if (expired) {
+      throw TimeoutException('Native core transfer deadline exceeded');
+    }
+    return result;
+  } catch (_) {
+    if (expired) {
+      throw TimeoutException('Native core transfer deadline exceeded');
+    }
+    rethrow;
+  } finally {
+    timer.cancel();
+    client.close(force: true);
+  }
+}
+
+Future<Map<String, dynamic>> fetchNativeReleaseMetadata(
+  Uri url, {
+  Duration responseTimeout = const Duration(seconds: 15),
+  Duration idleTimeout = const Duration(seconds: 15),
+  Duration totalTimeout = const Duration(seconds: 45),
+}) {
+  final client = HttpClient()..connectionTimeout = responseTimeout;
+  return _withNativeHttpDeadline(client, totalTimeout, () async {
+    final response = await _openNativeResponse(
+      client,
+      url,
+      responseTimeout,
+      metadata: true,
+    );
     if (response.statusCode != HttpStatus.ok) {
       throw HttpException(
         'GitHub release lookup failed: ${response.statusCode}',
       );
     }
-    final json = jsonDecode(await utf8.decoder.bind(response).join());
+    final json = jsonDecode(
+      await utf8.decoder.bind(response.timeout(idleTimeout)).join(),
+    );
     if (json is! Map<String, dynamic>) {
       throw const FormatException('Invalid GitHub release response');
     }
     return json;
-  } finally {
-    client.close(force: true);
-  }
+  });
 }
 
-Future<void> _downloadArchive(Uri url, File destination) async {
-  final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
-  try {
-    final request = await client.getUrl(url);
-    request.headers.set(
-      HttpHeaders.userAgentHeader,
-      'FlClash-native-core-manager',
-    );
-    final response = await request.close();
+Future<void> downloadNativeCoreArchive(
+  Uri url,
+  File destination, {
+  Duration responseTimeout = const Duration(seconds: 20),
+  Duration idleTimeout = const Duration(seconds: 20),
+  Duration totalTimeout = const Duration(minutes: 5),
+}) {
+  final client = HttpClient()..connectionTimeout = responseTimeout;
+  return _withNativeHttpDeadline(client, totalTimeout, () async {
+    final response = await _openNativeResponse(client, url, responseTimeout);
     if (response.statusCode != HttpStatus.ok) {
       throw HttpException(
         'Upstream binary download failed: ${response.statusCode}',
@@ -404,19 +466,20 @@ Future<void> _downloadArchive(Uri url, File destination) async {
     var received = 0;
     final sink = destination.openWrite();
     try {
-      await for (final chunk in response) {
+      await for (final chunk in response.timeout(idleTimeout)) {
         received += chunk.length;
         if (received > _maxArchiveBytes) {
           throw const FormatException('Upstream archive exceeds size limit');
         }
         sink.add(chunk);
       }
+    } catch (_) {
+      client.close(force: true);
+      rethrow;
     } finally {
       await sink.close();
     }
-  } finally {
-    client.close(force: true);
-  }
+  });
 }
 
 final nativeCoreInstaller = NativeCoreInstaller();
