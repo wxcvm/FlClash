@@ -15,7 +15,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 class HomePage extends ConsumerWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, this.runtimeStatus});
+
+  @visibleForTesting
+  final ValueListenable<AndroidNativeStatus?>? runtimeStatus;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -27,8 +30,8 @@ class HomePage extends ConsumerWidget {
     if (!hasViewSize) {
       return ColoredBox(color: SurfaceLevel.page.colorOf(context.colorScheme));
     }
-    final android = service;
-    final normal = HomeBackScopeContainer(
+    final status = runtimeStatus ?? service?.nativeStatus;
+    return HomeBackScopeContainer(
       child: AppSidebarContainer(
         child: _HomeShell(
           child: Consumer(
@@ -45,7 +48,13 @@ class HomePage extends ConsumerWidget {
                     key: ValueKey(navigationItem.label),
                     item: navigationItem,
                     isMobile: isMobile,
-                    view: navigationItem.builder(context),
+                    view: status == null
+                        ? navigationItem.builder(context)
+                        : AndroidRuntimePage(
+                            status: status,
+                            page: navigationItem.label,
+                            child: navigationItem.builder(context),
+                          ),
                   );
                 },
               );
@@ -54,20 +63,20 @@ class HomePage extends ConsumerWidget {
         ),
       ),
     );
-    if (android == null) return normal;
-    return AndroidRuntimeHome(status: android.nativeStatus, child: normal);
   }
 }
 
 /// Keep a running VPN manageable across Activity recreation. The sing-box
 /// dashboard uses a different snapshot schema and cannot control Concord.
-class AndroidRuntimeHome extends StatelessWidget {
-  const AndroidRuntimeHome({
+class AndroidRuntimePage extends StatelessWidget {
+  const AndroidRuntimePage({
     super.key,
     required this.status,
+    required this.page,
     required this.child,
   });
   final ValueListenable<AndroidNativeStatus?> status;
+  final PageLabel page;
   final Widget child;
 
   @override
@@ -76,16 +85,24 @@ class AndroidRuntimeHome extends StatelessWidget {
       valueListenable: status,
       builder: (context, owner, normal) {
         if (owner?.ownsRuntime != true) return normal!;
-        if (owner?.engine == 'sing-box') {
+        if (page == PageLabel.tools) return normal!;
+        if (page == PageLabel.dashboard && owner?.engine == 'sing-box') {
           return const AndroidNativeDashboard(home: true);
         }
-        if (owner?.engine == 'concord' && owner?.state == 'STARTED') {
+        if ((page == PageLabel.dashboard || page == PageLabel.proxies) &&
+            owner?.engine == 'concord' &&
+            owner?.state == 'STARTED') {
           return ConcordHome(
             key: ValueKey(owner!.startedAt),
             startedAt: owner.startedAt,
+            embeddedPanel: page == PageLabel.proxies ? 1 : 0,
           );
         }
-        return const AndroidCoreView(readOnly: false);
+        if (page == PageLabel.dashboard) {
+          return const AndroidCoreView(readOnly: false);
+        }
+        // Do not mount rival controls or multiple kept-alive recovery views.
+        return Center(child: Text(context.appLocalizations.engineStopFirst));
       },
       child: child,
     );

@@ -1,8 +1,11 @@
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/pages/home.dart';
 import 'package:fl_clash/core/android_concord.dart';
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/preferences.dart';
+
 import '../helpers/preferences.dart';
+
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/state.dart';
@@ -39,6 +42,11 @@ void main() {
           }
           if (call.method == 'nativeSnapshot') {
             return '{"generation":1,"profileId":42,"groups":[{"type":"selector","name":"Route","now":"B","all":["A","B"]}]}';
+          }
+          if (call.method == 'stopNativeCore') {
+            status['engine'] = 'idle';
+            status['state'] = 'STOPPED';
+            return true;
           }
           if (call.method != 'nativeCoreStatus') {
             throw PlatformException(code: 'unexpected');
@@ -121,29 +129,60 @@ void main() {
       owner.value = AndroidNativeStatus.fromMap(status);
       await open(
         tester,
-        home: AndroidRuntimeHome(
-          status: owner,
-          child: const Text('normal home'),
+        home: Column(
+          children: [
+            const Text('stable navigation shell'),
+            Expanded(
+              child: AndroidRuntimePage(
+                status: owner,
+                page: PageLabel.dashboard,
+                child: const Text('normal home'),
+              ),
+            ),
+          ],
         ),
       );
       expect(find.text('Disconnect'), findsOneWidget);
       expect(find.text('normal home'), findsNothing);
       expect(find.textContaining('302 B/s'), findsOneWidget);
       expect(reads, ['nativeStatusSnapshot']);
-      await tester.tap(find.text('Proxies'));
+      expect(find.text('stable navigation shell'), findsOneWidget);
+      await tester.tap(find.text('Disconnect'));
       await tester.pumpAndSettle();
-      expect(find.text('Route'), findsOneWidget);
-      expect(find.text('B'), findsOneWidget);
-      expect(reads, ['nativeStatusSnapshot', 'nativeSnapshot']);
-      status['engine'] = 'idle';
-      status['state'] = 'STOPPED';
-      owner.value = AndroidNativeStatus.fromMap(status);
-      await tester.pumpAndSettle();
+      expect(find.text('stable navigation shell'), findsOneWidget);
       expect(find.text('normal home'), findsOneWidget);
       expect(find.text('Disconnect'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('embedded Concord proxies retain their native snapshot', (
+    tester,
+  ) async {
+    status['engine'] = 'concord';
+    status['concordAvailable'] = true;
+    final owner = Service().nativeStatus;
+    owner.value = AndroidNativeStatus.fromMap(status);
+    await open(
+      tester,
+      home: AndroidRuntimePage(
+        status: owner,
+        page: PageLabel.proxies,
+        child: const Text('rival proxies'),
+      ),
+    );
+    expect(find.text('Route'), findsOneWidget);
+    expect(find.text('B'), findsOneWidget);
+    expect(find.text('rival proxies'), findsNothing);
+    expect(reads, ['nativeSnapshot']);
+
+    status['state'] = 'STARTING';
+    owner.value = AndroidNativeStatus.fromMap(status);
+    await tester.pumpAndSettle();
+    expect(find.text('Route'), findsNothing);
+    expect(find.text('rival proxies'), findsNothing);
+    expect(reads, ['nativeSnapshot']);
+  });
 
   testWidgets(
     'Concord needs no sing-box package and the default is not the active engine',
@@ -175,8 +214,7 @@ void main() {
           expect(data['startedAt'], startedAt);
           commands.add(data['method'] as String);
           return switch (data['method']) {
-            'connection.watch' =>
-              '{"connections":[{"id":7,"network":"tcp","sourceIp":"127.0.0.1","sourcePort":1234,"destinationPort":80,"inboundType":"Tun","start":10,"chains":[],"providerChains":[],"upload":7,"download":10,"rule":"Match","dnsQueries":[]}]}',
+            'connection.watch' => '{"connections":[{"id":7,"network":"tcp","sourceIp":"127.0.0.1","sourcePort":1234,"destinationPort":80,"inboundType":"Tun","start":10,"chains":[],"providerChains":[],"upload":7,"download":10,"rule":"Match","dnsQueries":[]}]}',
             'connection.close' when data['argument'] == '7' => '{}',
             'usage.take' => '{"id":42,"entries":[]}',
             'usage.ack' when data['argument'] == '42' => '{}',

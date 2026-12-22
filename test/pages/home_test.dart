@@ -7,6 +7,7 @@ import 'package:fl_clash/manager/theme_manager.dart';
 import 'package:fl_clash/manager/window_manager.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/pages/home.dart';
+import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -34,6 +35,78 @@ void main() {
   setUp(() {
     navigationPort = navigation;
     addTearDown(() => navigationPort = null);
+  });
+
+  testWidgets('Android owner changes preserve the real HomePage dock', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final runtime = ValueNotifier<AndroidNativeStatus?>(null);
+    addTearDown(runtime.dispose);
+    final container = ProviderContainer(
+      overrides: [
+        navigationItemsStateProvider.overrideWithValue(
+          NavigationItemsState(
+            value: [
+              NavigationItem(
+                glyph: AppGlyphs.dashboard,
+                label: PageLabel.dashboard,
+                builder: (_) => const Text('dashboard sentinel'),
+              ),
+              NavigationItem(
+                glyph: AppGlyphs.tools,
+                label: PageLabel.tools,
+                builder: (_) => const Text('tools sentinel'),
+              ),
+              NavigationItem(
+                glyph: AppGlyphs.proxies,
+                label: PageLabel.proxies,
+                builder: (_) => const Text('rival sentinel'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    globalState.container = container;
+    container.read(viewSizeProvider.notifier).value = const Size(420, 900);
+    container.read(currentPageLabelProvider.notifier).toPage(PageLabel.tools);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: TestApp(
+          includeNavigatorKey: false,
+          child: HomePage(runtimeStatus: runtime),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final dock = find.byType(FloatingNavigationBar);
+    final tools = find.text('tools sentinel');
+    expect(dock, findsOneWidget);
+    expect(tools, findsOneWidget);
+    final originalDock = tester.element(dock);
+    final originalTools = tester.element(tools);
+    for (final state in ['STARTING', 'STARTED', 'STOPPED']) {
+      runtime.value = AndroidNativeStatus.fromMap({
+        'engine': state == 'STOPPED' ? 'idle' : 'concord',
+        'state': state,
+        'nativeOwner': state != 'STOPPED',
+        'startedAt': 42,
+      });
+      await tester.pump();
+      expect(dock, findsOneWidget);
+      expect(tester.element(dock), same(originalDock));
+      expect(tester.element(tools), same(originalTools));
+      expect(find.text('rival sentinel'), findsNothing);
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('initial desktop layout does not animate mobile navigation out', (

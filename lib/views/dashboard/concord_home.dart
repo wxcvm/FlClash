@@ -14,7 +14,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class ConcordHome extends ConsumerStatefulWidget {
-  const ConcordHome({super.key, required this.startedAt});
+  const ConcordHome({super.key, required this.startedAt, this.embeddedPanel});
+  final int? embeddedPanel;
   final int startedAt;
 
   @override
@@ -42,6 +43,7 @@ class _ConcordHomeState extends ConsumerState<ConcordHome>
   @override
   void initState() {
     super.initState();
+    _page = widget.embeddedPanel ?? 0;
     WidgetsBinding.instance.addObserver(this);
     unawaited(_refresh());
   }
@@ -235,6 +237,7 @@ class _ConcordHomeState extends ConsumerState<ConcordHome>
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
     final titles = [l.dashboard, l.proxies, l.tools];
+    if (widget.embeddedPanel != null) return _body(context, titles[_page]);
     const icons = [AppGlyphs.dashboard, AppGlyphs.proxies, AppGlyphs.tools];
     return Surface(
       color: SurfaceLevel.page.colorOf(context.colorScheme),
