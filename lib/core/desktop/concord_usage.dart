@@ -14,6 +14,7 @@ class ConcordUsage {
   Future<void> _queue = Future.value();
   bool _closed = false;
   bool _active = false;
+  bool _stopPending = false;
   bool get active => _active;
   bool get closed => _closed;
   bool failed = false;
@@ -51,14 +52,16 @@ class ConcordUsage {
     if (_closed) throw StateError('Session ended');
     if (_active) return;
     _active = true;
+    _stopPending = false;
     try {
       await _take();
     } finally {
-      if (!_closed) _arm();
+      if (_active && !_closed) _arm();
     }
   });
 
   void _arm() {
+    _timer?.cancel();
     _timer = Timer(const Duration(seconds: 30), () async {
       try {
         await collect();
@@ -76,13 +79,20 @@ class ConcordUsage {
 
   Future<void> stop() => _schedule(() async {
     _timer?.cancel();
-    if (!_active) return;
+    _timer = null;
+    final flush = _active;
+    if (!flush && !_stopPending) return;
+    _active = false;
+    _stopPending = true;
     try {
-      await _take();
-      await _take();
+      if (flush) {
+        await _take();
+        await _take();
+      }
     } finally {
       await api.stopUsage();
-      _active = false;
+      _stopPending = false;
+      failed = false;
     }
   });
 

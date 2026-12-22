@@ -294,6 +294,112 @@ void main() {
     await runtime.close();
   });
 
+  test(
+    'failed Concord attach retains its error after graceful cleanup',
+    () async {
+      final process = _FakeProcess();
+      final runtime = NativeCoreRuntime(
+        run: (_, _, {workingDirectory}) async => ProcessResult(1, 0, '', ''),
+        start: (_, _, {workingDirectory}) async => process,
+        attachCleanupTimeout: const Duration(milliseconds: 20),
+        attachConcord:
+            (_, _, {required home, required config, required selection}) async {
+              throw StateError('original attach error');
+            },
+      );
+      final concord = NativeCoreSpec(
+        kind: NativeCoreKind.concord,
+        executable: 'concord',
+        configPath: spec.configPath,
+      );
+      await expectLater(
+        runtime.start(concord),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            'original attach error',
+          ),
+        ),
+      );
+      expect(process.signals, [ProcessSignal.sigterm]);
+      expect(runtime.isRunning, isFalse);
+      await runtime.close();
+    },
+  );
+
+  test('failed Concord attach force-stops its owned child', () async {
+    final process = _FakeProcess(ignoreSigterm: true);
+    final runtime = NativeCoreRuntime(
+      run: (_, _, {workingDirectory}) async => ProcessResult(1, 0, '', ''),
+      start: (_, _, {workingDirectory}) async => process,
+      attachCleanupTimeout: const Duration(milliseconds: 20),
+      attachConcord:
+          (_, _, {required home, required config, required selection}) async {
+            throw StateError('attach failed');
+          },
+    );
+    final concord = NativeCoreSpec(
+      kind: NativeCoreKind.concord,
+      executable: 'concord',
+      configPath: spec.configPath,
+    );
+    final exits = <NativeCoreExit>[];
+    final sub = runtime.exits.listen(exits.add);
+    final sessions = <Object?>[];
+    final sessionSub = runtime.sessions.listen(sessions.add);
+    await expectLater(runtime.start(concord), throwsStateError);
+    expect(process.signals, [ProcessSignal.sigterm, ProcessSignal.sigkill]);
+    expect(runtime.isRunning, isFalse);
+    expect(runtime.blocksMihomoStart, isFalse);
+    await Future<void>.delayed(Duration.zero);
+    expect(exits.single.expected, isTrue);
+    expect(sessions, isEmpty);
+    await sub.cancel();
+    await sessionSub.cancel();
+    await runtime.close();
+  });
+
+  test(
+    'unconfirmed failed Concord attach blocks replacement until exit',
+    () async {
+      final process = _FakeProcess(ignoreSigterm: true, ignoreSigkill: true);
+      var launches = 0;
+      final runtime = NativeCoreRuntime(
+        run: (_, _, {workingDirectory}) async => ProcessResult(1, 0, '', ''),
+        start: (_, _, {workingDirectory}) async {
+          launches++;
+          return process;
+        },
+        attachCleanupTimeout: const Duration(milliseconds: 20),
+        attachConcord:
+            (_, _, {required home, required config, required selection}) async {
+              throw StateError('attach failed');
+            },
+      );
+      final concord = NativeCoreSpec(
+        kind: NativeCoreKind.concord,
+        executable: 'concord',
+        configPath: spec.configPath,
+      );
+      await expectLater(
+        runtime.start(concord),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(process.signals, [ProcessSignal.sigterm, ProcessSignal.sigkill]);
+      expect(runtime.isRunning, isTrue);
+      expect(runtime.blocksMihomoStart, isTrue);
+      expect(runtime.concord, isNull);
+      await expectLater(runtime.start(spec), throwsStateError);
+      expect(launches, 1);
+      final exit = runtime.exits.first;
+      process.finish(1);
+      expect((await exit).expected, isTrue);
+      expect(runtime.isRunning, isFalse);
+      await runtime.close();
+    },
+  );
+
   test('a failed native config check never launches the process', () async {
     var launches = 0;
     final runtime = NativeCoreRuntime(

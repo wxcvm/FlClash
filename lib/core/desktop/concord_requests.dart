@@ -18,6 +18,7 @@ class ConcordRequests {
   StreamSubscription<dynamic>? _dns;
   bool _closed = false;
   bool _ready = false;
+  int _listenerGeneration = 0;
 
   int get count => _book.count;
   bool get ready => _ready && !_closed;
@@ -37,16 +38,32 @@ class ConcordRequests {
     required void Function(String) failed,
   }) {
     if (_closed) throw StateError('Request feed closed');
-    // A new manager can attach to an existing child after a UI restart.
-    unawaited(_connections?.cancel());
-    unawaited(_dns?.cancel());
+    final generation = ++_listenerGeneration;
+    bool current() => !_closed && generation == _listenerGeneration;
+    var connectionsFailed = false;
+    var dnsFailed = false;
+    void failConnections() {
+      if (!current() || connectionsFailed) return;
+      connectionsFailed = true;
+      _ready = false;
+      failed('connections');
+    }
+
+    void failDns() {
+      if (!current() || dnsFailed) return;
+      dnsFailed = true;
+      failed('dns');
+    }
+
+    _cancelPrevious(_connections);
+    _cancelPrevious(_dns);
     _ready = false;
     _book.clear();
     _connections = api
         .watchConnections(maxBatchMs: 250, counters: true)
         .listen(
           (event) {
-            if (_closed) return;
+            if (!current() || connectionsFailed) return;
             final change = _book.apply(event);
             _ready = true;
             connections(change.opened.map(_scoped).toList(growable: false), {
@@ -54,27 +71,27 @@ class ConcordRequests {
                 _id(entry.key): entry.value,
             }, change.closed.map(_id).toList(growable: false));
           },
-          onError: (Object _) {
-            if (!_closed) failed('connections');
-          },
-          onDone: () {
-            _ready = false;
-            if (!_closed) failed('connections');
-          },
+          onError: (Object _) => failConnections(),
+          onDone: failConnections,
+          cancelOnError: true,
         );
     _dns = api.watchDns().listen(
       (batch) {
-        if (!_closed) {
+        if (current() && !dnsFailed) {
           dns(
             batch.entries.map(dnsQueryOf).toList(growable: false),
             batch.dropped,
           );
         }
       },
-      onError: (Object _) {
-        if (!_closed) failed('dns');
-      },
+      onError: (Object _) => failDns(),
+      onDone: failDns,
+      cancelOnError: true,
     );
+  }
+
+  void _cancelPrevious(StreamSubscription<dynamic>? subscription) {
+    unawaited(subscription?.cancel().catchError((Object _) {}));
   }
 
   Future<void> closeOne(String id) async {
@@ -86,6 +103,8 @@ class ConcordRequests {
 
   Future<void> dispose() async {
     _closed = true;
+    _listenerGeneration++;
+    _ready = false;
     _book.clear();
     await Future.wait([
       if (_connections != null) _connections!.cancel(),

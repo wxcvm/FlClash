@@ -9,6 +9,7 @@ class _Api extends Fake implements CoreApi {
   int takes = 0;
   int stops = 0;
   int acks = 0;
+  bool failStop = false;
 
   @override
   Future<UsageBatch> takeUsage() async {
@@ -40,6 +41,7 @@ class _Api extends Fake implements CoreApi {
   @override
   Future<void> stopUsage() async {
     stops++;
+    if (failStop) throw StateError('stop lost');
   }
 }
 
@@ -64,5 +66,68 @@ void main() {
     expect(await db.recorded(), isFalse);
     expect(await db.ranking(UsageDimension.host, 20261201, 20261201), isEmpty);
     await expectLater(usage.start(), throwsStateError);
+  });
+  test(
+    'failed stop disables collection and explicit stop retries without take',
+    () async {
+      final db = UsageDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final api = _Api()..acks = 2;
+      final usage = ConcordUsage(api, db);
+      await usage.start();
+      api.failStop = true;
+      await expectLater(usage.stop(), throwsStateError);
+      expect(usage.active, isFalse);
+      expect(usage.failed, isTrue);
+      final takes = api.takes;
+      await usage.collect();
+      expect(api.takes, takes);
+      api.failStop = false;
+      await usage.stop();
+      expect(api.stops, 2);
+      expect(api.takes, takes);
+      await usage.start();
+      expect(usage.active, isTrue);
+      expect(api.takes, takes + 1);
+      await usage.close();
+      expect(usage.active, isFalse);
+    },
+  );
+
+  test('close after a failed stop retries the remote stop only', () async {
+    final db = UsageDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final api = _Api()..acks = 2;
+    final usage = ConcordUsage(api, db);
+    await usage.start();
+    api.failStop = true;
+    await expectLater(usage.stop(), throwsStateError);
+    final takes = api.takes;
+    api.failStop = false;
+    await usage.close();
+    expect(usage.active, isFalse);
+    expect(usage.closed, isTrue);
+    expect(api.stops, 2);
+    expect(api.takes, takes);
+    await expectLater(usage.start(), throwsStateError);
+  });
+  testWidgets('failed stop leaves no periodic collecting timer', (
+    tester,
+  ) async {
+    final db = UsageDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final api = _Api()..acks = 2;
+    final usage = ConcordUsage(api, db);
+    await usage.start();
+    await tester.pump(const Duration(seconds: 30));
+    expect(api.takes, 2);
+    api.failStop = true;
+    await expectLater(usage.stop(), throwsStateError);
+    final takes = api.takes;
+    await tester.pump(const Duration(minutes: 1));
+    expect(usage.active, isFalse);
+    expect(api.takes, takes);
+    api.failStop = false;
+    await usage.close();
   });
 }

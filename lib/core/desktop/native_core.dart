@@ -115,6 +115,15 @@ typedef NativeCoreStart =
       String? workingDirectory,
     });
 
+typedef NativeConcordAttach =
+    Future<ConcordSession> Function(
+      ServerSocket listener,
+      Process child, {
+      required String home,
+      required String config,
+      required Map<String, String> selection,
+    });
+
 /// Runs an optional desktop core with its native JSON or YAML configuration.
 /// The application must coordinate network ownership before calling start().
 /// It never changes system proxy, DNS or TUN settings on its own.
@@ -125,6 +134,8 @@ final class NativeCoreRuntime {
   bool _checking = false;
   Process? _checker;
   final NativeCoreStart _start;
+  final NativeConcordAttach attachConcord;
+  final Duration attachCleanupTimeout;
   final StreamController<String> _logs = StreamController<String>.broadcast();
   final StreamController<NativeCoreExit> _exits =
       StreamController<NativeCoreExit>.broadcast();
@@ -154,6 +165,8 @@ final class NativeCoreRuntime {
     NativeCoreStart startCheck = Process.start,
     this.validationTimeout = const Duration(seconds: 15),
     NativeCoreStart start = Process.start,
+    this.attachConcord = ConcordSession.attach,
+    this.attachCleanupTimeout = const Duration(seconds: 5),
   }) : _run = run,
        _startCheck = startCheck,
        _start = start;
@@ -304,23 +317,48 @@ final class NativeCoreRuntime {
       final listener = spec.kind == NativeCoreKind.concord
           ? await ServerSocket.bind(InternetAddress.loopbackIPv4, 0)
           : null;
-      final Process process;
       try {
-        process = await _start(
+        final process = await _start(
           spec.executable,
           listener == null
               ? spec.kind.runArguments(spec.absoluteConfigPath)
               : ['${listener.port}'],
           workingDirectory: spec.workingDirectory,
         );
-        const decoder = Utf8Decoder(allowMalformed: true);
-        // Tailnet processes may print one-time browser login URLs.
-        final log = spec.logsProcessOutput ? _emitLog : null;
-        process.stdout.transform(decoder).listen(log);
-        process.stderr.transform(decoder).listen(log);
-        if (listener != null) {
-          try {
-            _concord = await ConcordSession.attach(
+        _process = process;
+        _activeKind = spec.kind;
+        _activeSpec = spec;
+        var published = false;
+        unawaited(
+          process.exitCode.then((code) {
+            if (identical(_process, process)) {
+              if (_concord != null) _sessions.add(null);
+              unawaited(_concord?.close());
+              _concord = null;
+              _process = null;
+              _activeKind = null;
+              _activeSpec = null;
+              if (!_exits.isClosed) {
+                _exits.add(
+                  NativeCoreExit(
+                    kind: spec.kind,
+                    code: code,
+                    expected: _stopping || !published,
+                  ),
+                );
+              }
+            }
+            _emitLog('${spec.kind.label} exited with code $code');
+          }),
+        );
+        try {
+          const decoder = Utf8Decoder(allowMalformed: true);
+          // Tailnet processes may print one-time browser login URLs.
+          final log = spec.logsProcessOutput ? _emitLog : null;
+          process.stdout.transform(decoder).listen(log);
+          process.stderr.transform(decoder).listen(log);
+          if (listener != null) {
+            final session = await attachConcord(
               listener,
               process,
               home:
@@ -328,42 +366,22 @@ final class NativeCoreRuntime {
               config: spec.absoluteConfigPath,
               selection: spec.selection,
             );
-          } catch (_) {
-            process.kill();
-            await process.exitCode.timeout(const Duration(seconds: 5));
-            rethrow;
+            if (!identical(_process, process)) {
+              await session.close();
+              throw StateError('Concord exited while attaching');
+            }
+            _concord = session;
           }
+          published = true;
+          if (_concord != null) _sessions.add(_concord);
+          _emitLog('${spec.kind.label} started (PID ${process.pid})');
+        } catch (_) {
+          await _terminate(process, attachCleanupTimeout);
+          rethrow;
         }
       } finally {
         await listener?.close();
       }
-      _process = process;
-      _activeKind = spec.kind;
-      _activeSpec = spec;
-      if (_concord != null) _sessions.add(_concord);
-      _emitLog('${spec.kind.label} started (PID ${process.pid})');
-      unawaited(
-        process.exitCode.then((code) {
-          if (identical(_process, process)) {
-            if (_concord != null) _sessions.add(null);
-            unawaited(_concord?.close());
-            _concord = null;
-            _process = null;
-            _activeKind = null;
-            _activeSpec = null;
-            if (!_exits.isClosed) {
-              _exits.add(
-                NativeCoreExit(
-                  kind: spec.kind,
-                  code: code,
-                  expected: _stopping,
-                ),
-              );
-            }
-          }
-          _emitLog('${spec.kind.label} exited with code $code');
-        }),
-      );
     } finally {
       _starting = false;
     }
@@ -397,21 +415,25 @@ final class NativeCoreRuntime {
           await session.close();
         }
       }
-      if (identical(_process, process)) process.kill();
-      try {
-        await process.exitCode.timeout(timeout);
-      } on TimeoutException {
-        // A stuck child must exit before another core can acquire its routes.
-        process.kill(ProcessSignal.sigkill);
-        await process.exitCode.timeout(timeout);
-      }
-      if (identical(_process, process)) {
-        _process = null;
-        _activeKind = null;
-        _activeSpec = null;
-      }
+      await _terminate(process, timeout);
     } finally {
       _stopping = false;
+    }
+  }
+
+  Future<void> _terminate(Process process, Duration timeout) async {
+    if (identical(_process, process)) process.kill();
+    try {
+      await process.exitCode.timeout(timeout);
+    } on TimeoutException {
+      // Keep ownership until the process actually exits.
+      if (identical(_process, process)) process.kill(ProcessSignal.sigkill);
+      await process.exitCode.timeout(timeout);
+    }
+    if (identical(_process, process)) {
+      _process = null;
+      _activeKind = null;
+      _activeSpec = null;
     }
   }
 
