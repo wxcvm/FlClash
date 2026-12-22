@@ -24,12 +24,15 @@ jobs:
         with:
           gradle-version: '8.9'
           cache-disabled: true
-      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
       - name: Verify fixture and input candidate
         run: |
           (cd tool/fic-builder-proof && sha256sum -c SHA256SUMS)
           git merge-base --is-ancestor 2d1ffb72584570e0f8a3cd4392eea04af3814ef8 HEAD
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          sdk_root=${ANDROID_HOME:-/usr/local/lib/android/sdk}
+          if [[ ! -r "$sdk_root/platforms/android-35/android.jar" || ! -x "$sdk_root/build-tools/35.0.0/aapt" ]]; then
+            test -x "$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+            "$sdk_root/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk_root" 'platforms;android-35' 'build-tools;35.0.0'
+          fi
       - name: Enable KVM on GitHub-hosted runner
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
