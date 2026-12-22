@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/desktop/native_core.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/config.dart';
@@ -36,22 +37,46 @@ class FlClashHttpOverrides extends HttpOverrides {
     return findProxyForReader(container.read, url);
   }
 
-  static String findProxyForReader(ProviderReader read, Uri url) {
-    if ([localhost].contains(url.host)) {
+  static String findProxyForReader(
+    ProviderReader read,
+    Uri url, {
+    ({bool ownsConnection, int? port}) Function() nativeProxyState =
+        _desktopNativeProxyState,
+  }) {
+    if (url.host == 'localhost' ||
+        InternetAddress.tryParse(url.host)?.isLoopback == true ||
+        read(suspendProvider)) {
       return 'DIRECT';
     }
-    final isStart = read(isStartProvider);
-    final suspend = read(suspendProvider);
-    if (!isStart || suspend) return 'DIRECT';
+    final native = nativeProxyState();
+    if (native.ownsConnection) {
+      final port = native.port;
+      return port != null && isUsableMixedPort(port)
+          ? 'PROXY 127.0.0.1:$port'
+          : 'DIRECT';
+    }
+    if (!read(isStartProvider)) return 'DIRECT';
     final mixedPort = read(
       patchClashConfigProvider.select((state) => state.mixedPort),
     );
+    if (!isUsableMixedPort(mixedPort)) return 'DIRECT';
     final authentication = read(
       networkSettingProvider.select((state) => state.authentication),
     );
     final credentials = authentication.credentials;
     final userInfo = credentials.isNotEmpty ? '${credentials.first}@' : '';
     return 'PROXY ${userInfo}localhost:$mixedPort';
+  }
+
+  static ({bool ownsConnection, int? port}) _desktopNativeProxyState() {
+    final ownsConnection =
+        system.isDesktop && nativeCoreRuntime.blocksMihomoStart;
+    return (
+      ownsConnection: ownsConnection,
+      port: ownsConnection && nativeCoreRuntime.isRunning
+          ? systemProxyQueue?.nativeHttpPort
+          : null,
+    );
   }
 
   static bool allowBadCertificate(

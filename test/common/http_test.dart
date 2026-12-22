@@ -60,13 +60,106 @@ void main() {
   test('loopback traffic always bypasses the proxy', () {
     final container = buildContainer();
 
+    for (final host in [
+      localhost,
+      'localhost',
+      '127.0.0.9',
+      '[::1]',
+      '[0:0:0:0:0:0:0:1]',
+    ]) {
+      expect(
+        FlClashHttpOverrides.findProxyForReader(
+          container.read,
+          Uri.parse('http://$host:9090/ui'),
+          nativeProxyState: () => fail('Local requests never read proxy state'),
+        ),
+        'DIRECT',
+      );
+    }
+    for (final host in ['localhost.example', '[2001:db8::1]']) {
+      expect(
+        FlClashHttpOverrides.findProxyFor(
+          container,
+          Uri.parse('http://$host/'),
+        ),
+        'PROXY localhost:7890',
+      );
+    }
+  });
+
+  test('native desktop proxy wins even when the Mihomo runtime is stopped', () {
+    final container = buildContainer(running: false);
+    container.read(networkSettingProvider.notifier).value = const NetworkProps()
+        .copyWith(
+          authentication: const AuthenticationProps(
+            enable: true,
+            username: 'mihomo',
+            password: 'pass',
+          ),
+        );
+    var port = 18181;
+    String proxy() => FlClashHttpOverrides.findProxyForReader(
+      container.read,
+      remote,
+      nativeProxyState: () => (ownsConnection: true, port: port),
+    );
+    expect(proxy(), 'PROXY 127.0.0.1:18181');
+    port = 18182;
+    expect(proxy(), 'PROXY 127.0.0.1:18182');
+  });
+
+  test(
+    'native handoff without a verified port never borrows the Mihomo port',
+    () {
+      final container = buildContainer();
+      for (final port in <int?>[null, 0, -1, 65536]) {
+        expect(
+          FlClashHttpOverrides.findProxyForReader(
+            container.read,
+            remote,
+            nativeProxyState: () => (ownsConnection: true, port: port),
+          ),
+          'DIRECT',
+        );
+      }
+      expect(
+        FlClashHttpOverrides.findProxyFor(container, remote),
+        'PROXY localhost:7890',
+      );
+    },
+  );
+
+  test('suspension also bypasses a running native proxy', () {
+    final container = buildContainer(
+      currentSsid: 'Office Wi-Fi',
+      excludeSSIDs: const ['Office Wi-Fi'],
+    );
     expect(
-      FlClashHttpOverrides.findProxyFor(
-        container,
-        Uri.parse('http://$localhost:9090/ui'),
+      FlClashHttpOverrides.findProxyForReader(
+        container.read,
+        remote,
+        nativeProxyState: () => (ownsConnection: true, port: 18181),
       ),
       'DIRECT',
     );
+  });
+
+  test('rejects invalid Mihomo ports even when runtime state is stale', () {
+    for (final port in [-1, 0, 65536, 1, 65535]) {
+      final container = ProviderContainer(
+        overrides: [
+          patchClashConfigProvider.overrideWithBuild(
+            (_, _) => PatchClashConfig(mixedPort: port),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(runTimeProvider.notifier).value = 1;
+      expect(
+        FlClashHttpOverrides.findProxyFor(container, remote),
+        port > 0 && port <= 65535 ? 'PROXY localhost:$port' : 'DIRECT',
+      );
+    }
   });
 
   test('routes through the mixed port while the core is running', () {
