@@ -1,7 +1,7 @@
 1a1fe3c4d821caf6a64bf99a5e778b56b65fc95a10219f4285e2262528736d67  ./README.md
 8fa0925432cd6c233ccb33008df0e54103bd447945a4d76f5ede78a2e2c4aa00  ./dummy/build.gradle.kts
 8a70b551bffe61cb9d0efeecd1b9b7bf0073a48a63d0eccbff392d36d99515f1  ./dummy/src/main/AndroidManifest.xml
-ae2617ff03a347d290f590dc05f52bd7d852f1f32328c9ff4ed98ae51138f527  ./proof/build.gradle.kts
+3f75ad9b693593e5c03bf711e6c21f9304fdaaf5053d6abc8c85be83b011ffdf  ./proof/build.gradle.kts
 86bae2cb07489a489b8dc1aa531e0ed90706d1ef4c8a831c7833f7338bab9631  ./proof/src/main/AndroidManifest.xml
 c190025406365d8fd592a5eca25408f720ce838ff352b93829dae275d7fdb8de  ./proof/src/main/java/com/follow/clash/service/BuilderProof.kt
 65994447a37a17d916889915db7137ff0c88f8b4c61d4424c676a51f9affd05d  ./run.sh
