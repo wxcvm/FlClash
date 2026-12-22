@@ -2,6 +2,7 @@ package core
 
 import (
 	"net/netip"
+	"strings"
 
 	"github.com/metacubex/mihomo/config"
 	LC "github.com/metacubex/mihomo/listener/config"
@@ -49,7 +50,7 @@ func tunCoverageLost(snapshot NetworkSnapshot, cfg *config.Config, actual LC.Tun
 			if matched.Bits() != 0 {
 				isTun := false
 				for _, iface := range snapshot.Interfaces {
-					if iface.Index == row.InterfaceIndex && iface.Name == actual.Device {
+					if iface.Index == row.InterfaceIndex && strings.EqualFold(iface.Name, actual.Device) {
 						isTun = true
 					}
 				}

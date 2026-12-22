@@ -19,48 +19,54 @@ func sockaddrAddress(raw *windows.RawSockaddrInet) netip.Addr {
 }
 
 func readHostNetworkSnapshot() NetworkSnapshot {
-	result := NetworkSnapshot{State: "inconclusive", TunRouteState: "inconclusive"}
 	interfaces, err := net.Interfaces()
 	if err != nil {
-		return result
+		return NetworkSnapshot{State: "inconclusive", TunRouteState: "inconclusive"}
 	}
-	for _, iface := range interfaces {
-		addresses, err := iface.Addrs()
-		if err != nil {
-			return result
-		}
-		item := NetworkInterfaceSnapshot{Index: iface.Index, Name: iface.Name, Up: iface.Flags&net.FlagUp != 0, MTU: iface.MTU}
-		for _, address := range addresses {
-			item.Addresses = append(item.Addresses, address.String())
-		}
-		result.Interfaces = append(result.Interfaces, item)
-	}
+	return collectHostNetworkSnapshot(interfaces, (*net.Interface).Addrs, readWindowsRoutes)
+}
+
+func readWindowsRoutes() ([]NetworkRouteSnapshot, bool) {
 	var table *windows.MibIpForwardTable2
 	if err := windows.GetIpForwardTable2(windows.AF_UNSPEC, &table); err != nil || table == nil {
-		return result
+		return nil, false
 	}
 	defer windows.FreeMibTable(unsafe.Pointer(table))
-	metrics := make(map[[2]uint32]uint32)
+	type interfaceMetric struct {
+		value uint32
+		known bool
+	}
+	metrics := make(map[[2]uint32]interfaceMetric)
+	var routes []NetworkRouteSnapshot
+	complete := true
 	for _, row := range table.Rows() {
 		address, nextHop := sockaddrAddress(&row.DestinationPrefix.Prefix), sockaddrAddress(&row.NextHop)
 		if !address.IsValid() || int(row.DestinationPrefix.PrefixLength) > address.BitLen() {
+			complete = false
 			continue
 		}
 		key := [2]uint32{uint32(row.DestinationPrefix.Prefix.Family), row.InterfaceIndex}
 		metric, ok := metrics[key]
 		if !ok {
 			iface := windows.MibIpInterfaceRow{Family: row.DestinationPrefix.Prefix.Family, InterfaceLuid: row.InterfaceLuid, InterfaceIndex: row.InterfaceIndex}
-			if windows.GetIpInterfaceEntry(&iface) != nil {
-				return result
-			}
-			metric = iface.Metric
+			metric.known = windows.GetIpInterfaceEntry(&iface) == nil
+			metric.value = iface.Metric
 			metrics[key] = metric
 		}
-		result.Routes = append(result.Routes, NetworkRouteSnapshot{
+		if !metric.known {
+			complete = false
+			continue
+		}
+		next := ""
+		if nextHop.BitLen() == address.BitLen() {
+			next = nextHop.String()
+		} else {
+			complete = false
+		}
+		routes = append(routes, NetworkRouteSnapshot{
 			Prefix:         netip.PrefixFrom(address, int(row.DestinationPrefix.PrefixLength)).Masked().String(),
-			InterfaceIndex: int(row.InterfaceIndex), NextHop: nextHop.String(), Metric: uint64(row.Metric) + uint64(metric),
+			InterfaceIndex: int(row.InterfaceIndex), NextHop: next, Metric: uint64(row.Metric) + uint64(metric.value),
 		})
 	}
-	result.State = "observed"
-	return result
+	return routes, complete
 }

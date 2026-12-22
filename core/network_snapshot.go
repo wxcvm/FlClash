@@ -1,6 +1,7 @@
 package core
 
 import (
+	"net"
 	"net/netip"
 	"strings"
 	"time"
@@ -36,6 +37,33 @@ type NetworkSnapshot struct {
 	FakeIPRanges      []string                   `json:"fake-ip-ranges,omitempty"`
 	TunPolicyCustom   bool                       `json:"tun-policy-custom"`
 	TunExcludedRanges []string                   `json:"tun-excluded-ranges,omitempty"`
+}
+
+func collectHostNetworkSnapshot(
+	interfaces []net.Interface,
+	readAddresses func(*net.Interface) ([]net.Addr, error),
+	readRoutes func() ([]NetworkRouteSnapshot, bool),
+) NetworkSnapshot {
+	result := NetworkSnapshot{State: "observed", TunRouteState: "inconclusive"}
+	addressesComplete := true
+	for _, iface := range interfaces {
+		addresses, err := readAddresses(&iface)
+		addressesComplete = addressesComplete && err == nil
+		item := NetworkInterfaceSnapshot{Index: iface.Index, Name: iface.Name, Up: iface.Flags&net.FlagUp != 0, MTU: iface.MTU}
+		for _, address := range addresses {
+			item.Addresses = append(item.Addresses, address.String())
+		}
+		result.Interfaces = append(result.Interfaces, item)
+	}
+	routes, routesComplete := readRoutes()
+	result.Routes = routes
+	if !addressesComplete || !routesComplete {
+		result.State = "partial"
+		if len(result.Interfaces)+len(result.Routes) == 0 {
+			result.State = "inconclusive"
+		}
+	}
+	return result
 }
 
 func handleNetworkSnapshot() NetworkSnapshot {

@@ -37,8 +37,8 @@ func classifyUplink(s NetworkSnapshot, tun string) uplinkObservation {
 		return uplinkObservation{}
 	}
 	result := uplinkObservation{offline: true}
-	var best uint64
-	var ambiguous bool
+	var best, onLinkMetric uint64
+	var ambiguous, onLink bool
 	for _, route := range s.Routes {
 		if route.Prefix != "0.0.0.0/0" && route.Prefix != "::/0" {
 			continue
@@ -61,8 +61,14 @@ func classifyUplink(s NetworkSnapshot, tun string) uplinkObservation {
 					continue
 				}
 				gateway, err := netip.ParseAddr(route.NextHop)
-				if err != nil || !gateway.Is4() || gateway.IsUnspecified() {
+				if err != nil || !gateway.Is4() {
 					return uplinkObservation{}
+				}
+				if gateway.IsUnspecified() {
+					if !onLink || route.Metric < onLinkMetric {
+						onLink, onLinkMetric = true, route.Metric
+					}
+					continue
 				}
 				next := uplinkObservation{index: iface.Index, gateway: gateway, address: addr}
 				if !result.address.IsValid() || route.Metric < best {
@@ -73,10 +79,30 @@ func classifyUplink(s NetworkSnapshot, tun string) uplinkObservation {
 			}
 		}
 	}
-	if ambiguous {
+	if ambiguous || (onLink && (!result.address.IsValid() || onLinkMetric <= best)) ||
+		(result.offline && hasUnroutedIPv6(s.Interfaces, tun)) {
 		return uplinkObservation{}
 	}
 	return result
+}
+
+func hasUnroutedIPv6(interfaces []NetworkInterfaceSnapshot, tun string) bool {
+	for _, iface := range interfaces {
+		if !iface.Up || (tun != "" && strings.EqualFold(iface.Name, tun)) {
+			continue
+		}
+		for _, raw := range iface.Addresses {
+			prefix, err := netip.ParsePrefix(raw)
+			if err != nil {
+				continue
+			}
+			addr := prefix.Addr().Unmap()
+			if addr.Is6() && addr.IsGlobalUnicast() {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (last *uplinkObservation) changed(next uplinkObservation) bool {

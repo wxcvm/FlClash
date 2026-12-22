@@ -70,6 +70,54 @@ func TestUplinkRejectsAmbiguousOrIncompleteEvidence(t *testing.T) {
 	}
 }
 
+func TestUplinkOnLinkDefaultDoesNotHideBetterIPv4Route(t *testing.T) {
+	s := leaseSnapshot("192.0.2.7/24", "192.0.2.1")
+	s.Interfaces[0].Name = "OwNeD"
+	onLink := NetworkRouteSnapshot{Prefix: "0.0.0.0/0", InterfaceIndex: 2, NextHop: "0.0.0.0", Metric: 90}
+	s.Routes = append([]NetworkRouteSnapshot{onLink}, s.Routes...)
+	if got := classifyUplink(s, "owned"); got.index != 2 || got.gateway.String() != "192.0.2.1" {
+		t.Fatalf("lost usable companion route: %+v", got)
+	}
+	for _, metric := range []uint64{1, 30} {
+		s.Routes[0].Metric = metric
+		if got := classifyUplink(s, "OWNED"); got != (uplinkObservation{}) {
+			t.Fatalf("a preferred or tied on-link route yielded a lease: %+v", got)
+		}
+	}
+	s.Routes = s.Routes[:2]
+	if got := classifyUplink(s, "owned"); got != (uplinkObservation{}) {
+		t.Fatalf("on-link default alone claimed an observed lease: %+v", got)
+	}
+}
+
+func TestUplinkMalformedAddressOnlyMattersOnAnEligibleDefault(t *testing.T) {
+	s := leaseSnapshot("192.0.2.7/24", "192.0.2.1")
+	s.Interfaces = append(s.Interfaces, NetworkInterfaceSnapshot{
+		Index: 3, Name: "unrelated", Up: true, Addresses: []string{"invalid"},
+	})
+	if got := classifyUplink(s, "owned"); got.index != 2 {
+		t.Fatalf("irrelevant interface invalidated the lease: %+v", got)
+	}
+	s.Routes = append(s.Routes, NetworkRouteSnapshot{
+		Prefix: "0.0.0.0/0", InterfaceIndex: 3, NextHop: "198.51.100.1", Metric: 5,
+	})
+	if got := classifyUplink(s, "owned"); got != (uplinkObservation{}) {
+		t.Fatalf("malformed competing route yielded a lease: %+v", got)
+	}
+}
+
+func TestUplinkMissingIPv6DefaultIsNotOffline(t *testing.T) {
+	s := leaseSnapshot("169.254.1.7/16", "192.0.2.1")
+	s.Interfaces[1].Addresses = append(s.Interfaces[1].Addresses, "2001:db8::2/64")
+	if got := classifyUplink(s, "owned"); got != (uplinkObservation{}) {
+		t.Fatalf("an incomplete IPv6 path was reported offline: %+v", got)
+	}
+	s.Interfaces[1].Addresses = []string{"169.254.1.7/16", "fe80::2/64"}
+	if got := classifyUplink(s, "owned"); !got.offline {
+		t.Fatalf("link-local only was not reported offline: %+v", got)
+	}
+}
+
 type sharedTestOutbound struct {
 	resettableOutbound
 	kind constant.AdapterType
