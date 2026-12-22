@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -264,6 +265,33 @@ void main() {
   });
 
   test(
+    'readiness with a stalled response is still bound by the original deadline',
+    () => HttpOverrides.runWithHttpOverrides(() async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final release = Completer<void>();
+      var requests = 0;
+      addTearDown(() async {
+        release.complete();
+        await server.close(force: true);
+      });
+      server.listen((request) async {
+        requests++;
+        await release.future;
+      });
+      final endpoint = NativeHttpEndpoint(server.port);
+      expect(
+        await waitForNativeHttpEndpoint(
+          endpoint,
+          timeout: const Duration(milliseconds: 250),
+          probeUrl: Uri.parse('http://probe.invalid/generate_204'),
+        ).timeout(const Duration(seconds: 3)),
+        isFalse,
+      );
+      expect(requests, 1);
+    }, _LoopbackHttpOverrides()),
+  );
+
+  test(
     'readiness requires a response from the proxy, not only its port',
     () => HttpOverrides.runWithHttpOverrides(() async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -273,7 +301,9 @@ void main() {
       var status = HttpStatus.badGateway;
       server.listen((request) async {
         requests.add(request.uri);
-        request.response.statusCode = status;
+        request.response.statusCode = requests.length == 1
+            ? HttpStatus.badGateway
+            : status;
         await request.response.close();
       });
       final endpoint = NativeHttpEndpoint(server.port);
@@ -283,6 +313,9 @@ void main() {
         probeUrl: target,
       );
       expect(await ready(), isFalse);
+      expect(requests.length, greaterThan(1));
+      expect(requests, everyElement(target));
+      requests.clear();
       status = HttpStatus.noContent;
       expect(await ready(), isTrue);
       expect(requests, [target, target]);

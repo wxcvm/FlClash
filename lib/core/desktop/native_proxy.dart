@@ -253,11 +253,21 @@ Future<bool> waitForNativeHttpEndpoint(
       for (final (target, status) in targets) {
         unawaited(check(target, status));
       }
-      return await ready.future.timeout(budget, onTimeout: () => false);
+      if (await ready.future.timeout(budget, onTimeout: () => false)) {
+        return true;
+      }
     } finally {
       for (final client in clients) {
         client.close(force: true);
       }
+    }
+    final left = timeout - watch.elapsed;
+    if (left > Duration.zero) {
+      await Future<void>.delayed(
+        left < const Duration(milliseconds: 120)
+            ? left
+            : const Duration(milliseconds: 120),
+      );
     }
   }
   return false;
