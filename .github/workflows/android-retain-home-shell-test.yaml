@@ -1,178 +1,72 @@
 name: Android UI candidate package and smoke
-'on':
+on:
   push:
-    branches:
-    - test/android-retain-home-shell-apk
-    paths:
-    - .github/workflows/android-retain-home-shell-test.yaml
+    branches: [test/android-retain-home-shell-apk]
+    paths: ['.github/workflows/android-retain-home-shell-test.yaml']
 permissions:
   contents: read
-env:
-  FLUTTER_VERSION: 3.50.3
-  GO_VERSION: 1.27.1
-  NDK_VERSION: r28c
+  actions: read
 jobs:
-  android:
+  emulator:
     if: github.repository == 'wxcvm/FlClash'
     runs-on: ubuntu-latest
-    timeout-minutes: 48
+    timeout-minutes: 25
     steps:
-    - name: Checkout
-      uses: actions/checkout@v4
-      with:
-        submodules: recursive
-        persist-credentials: false
-        ref: 923b6fed63ed48950c3923d6d38c5bc109f57fdb
-    - name: Verify exact Android source
-      run: |
-        set -euo pipefail
-        test "$(git rev-parse HEAD)" = 923b6fed63ed48950c3923d6d38c5bc109f57fdb
-        git rev-parse HEAD
-    - name: Setup Go
-      uses: actions/setup-go@v5
-      with:
-        go-version: ${{ env.GO_VERSION }}
-        cache: false
-        cache-dependency-path: core/go.sum
-    - name: Setup Gradle
-      uses: gradle/actions/setup-gradle@v6
-    - name: Setup Flutter
-      uses: subosito/flutter-action@v2
-      with:
-        channel: stable
-        flutter-version: ${{ env.FLUTTER_VERSION }}
-        cache: false
-    - name: Setup NDK
-      uses: nttld/setup-ndk@v1
-      id: build-ndk
-      with:
-        ndk-version: ${{ env.NDK_VERSION }}
-        add-to-path: true
-        link-to-sdk: true
-    - name: Build pinned Concord and sidecars
-      uses: ./.github/actions/concord
-      env:
-        ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
-      with:
-        platform: android
-        arch: ''
-    - name: Restore the fork Go toolchain
-      uses: actions/setup-go@v5
-      with:
-        go-version: ${{ env.GO_VERSION }}
-        cache: false
-    - name: Checkout pinned sing-box
-      uses: actions/checkout@v4
-      with:
-        repository: SagerNet/sing-box
-        ref: c005f35300ce76427dc285481ec5695f5b179cd2
-        path: upstream-sing-box
-        persist-credentials: false
-    - name: Install Android binding JDK
-      uses: actions/setup-java@v4
-      with:
-        distribution: temurin
-        java-version: '17'
-    - name: Build the isolated dual-core runtime for every shipped ABI
-      shell: bash
-      env:
-        ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
-        GOTOOLCHAIN: go1.26.10
-      run: |
-        set -euo pipefail
-        sdkmanager_path="$(command -v sdkmanager || true)"
-        if [[ -z "$sdkmanager_path" ]]; then
-          sdkmanager_path="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' | sort -V | tail -1)"
-        fi
-        "$sdkmanager_path" 'platforms;android-35'
-        bash tool/android-singbox/recovery/build-libbox.sh upstream-sing-box --release
-        aar=$(realpath upstream-sing-box/libbox.aar)
-        for abi in armeabi-v7a arm64-v8a x86_64; do
-          unzip -tq "$aar" "jni/$abi/libbox.so"
-        done
-        echo "ORG_GRADLE_PROJECT_flclashSingBoxAar=$aar" >> "$GITHUB_ENV"
-    - name: Get Flutter Dependency
-      run: |
-        flutter --version
-        flutter pub get
-    - name: Fetch CA certificates
-      shell: bash
-      env:
-        CA_BUNDLE: cacert-2026-09-25.pem
-        CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
-      run: |
-        bundle=core/Clash.Meta/component/ca/ca-certificates.crt
-        curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
-        echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
-    - name: Apply the fork's pinned Core fixes
-      shell: bash
-      run: |
-        if [[ "$RUNNER_OS" == 'Windows' ]]; then
-          python tool/mihomo-recovery/apply.py core/Clash.Meta
-        else
-          python3 tool/mihomo-recovery/apply.py core/Clash.Meta
-        fi
-    - name: Setup
-      env:
-        ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
-      run: dart tool/package.dart android --env dev -v
-    - name: Check candidate Android identity and native libraries
-      shell: bash
-      run: |
-        set -euo pipefail
-        aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
-        shopt -s nullglob
-        apks=(dist/*.apk)
-        test "${#apks[@]}" -eq 3
-        for apk in "${apks[@]}"; do
-          case "$apk" in
-            *-arm64.apk) abi=arm64-v8a ;;
-            *-armv7.apk) abi=armeabi-v7a ;;
-            *-amd64.apk) abi=x86_64 ;;
-            *) exit 1 ;;
-          esac
-          "$aapt" dump badging "$apk" | grep "^package: name='com.follow.clash.dev'"
-          for lib in box clash core_jni concord concord_tsnet concord_easytier; do
-            unzip -tq "$apk" "lib/$abi/lib$lib.so"
-          done
-          unzip -tq "$apk" assets/singbox/libbox.dex
-        done
-        sha256sum "${apks[@]}"
-    - name: Verify dev signatures and record provenance
-      shell: bash
-      run: |
-        set -euo pipefail
-        signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
-        for apk in dist/*.apk; do "$signer" verify --print-certs "$apk"; done
-        (cd dist && sha256sum ./*.apk > SHA256SUMS)
-        git rev-parse HEAD > dist/SOURCE_COMMIT
-    - uses: actions/upload-artifact@v4
-      with:
-        name: fic-android-dev-candidate
-        path: |-
-          dist/*.apk
-          dist/SHA256SUMS
-          dist/SOURCE_COMMIT
-        retention-days: 7
-        if-no-files-found: error
-    - name: Enable KVM for the disposable emulator
-      run: |
-        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-        sudo udevadm control --reload-rules
-        sudo udevadm trigger --name-match=kvm
-    - uses: reactivecircus/android-emulator-runner@v2
-      with:
-        api-level: 35
-        target: google_apis
-        arch: x86_64
-        profile: pixel_5
-        emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save
-        disable-animations: true
-        script: FLCLASH_TEST_PACKAGE=com.follow.clash.dev bash tool/android-singbox/test-reentry.sh dist/*-android-amd64.apk
-    - uses: actions/upload-artifact@v4
-      if: always()
-      with:
-        name: fic-android-dev-emulator
-        path: reentry/
-        retention-days: 7
-        if-no-files-found: ignore
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm source ancestry and test-only overlay
+        run: |
+          set -euo pipefail
+          source=923b6fed63ed48950c3923d6d38c5bc109f57fdb
+          git merge-base --is-ancestor "$source" HEAD
+          actual=$(git diff --name-only "$source" HEAD | LC_ALL=C sort)
+          expected=$(printf '%s\n' '.github/workflows/android-retain-home-shell-test.yaml' 'tool/android-singbox/test-candidate-stable-shell.sh' | LC_ALL=C sort)
+          test "$actual" = "$expected"
+      - name: Download pinned archive and verify independent source and APK hashes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17500924970 --jq '.id==17500924970 and .name=="fic-android-dev-candidate" and .expired==false and .workflow_run.id==50941763620' | grep -Fx true
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/17500924970/zip > candidate.zip
+          echo '11f1e53e405ff81f17016cd9114d430efdecbaeb2ef7fabd5ede64fb4f364562  candidate.zip' | sha256sum -c -
+          mkdir candidate && unzip -q candidate.zip -d candidate
+          test "$(cat candidate/SOURCE_COMMIT)" = 923b6fed63ed48950c3923d6d38c5bc109f57fdb
+          (cd candidate && sha256sum -c SHA256SUMS)
+          echo 'fd9c5c9dce32ee52c7a50d1a005188d36fab55e424c0e517cd1164298be7dbd5  candidate/FlClash-0.9.13-nightly.20261222.923b6fe-android-amd64.apk' | sha256sum -c -
+          cp candidate/FlClash-0.9.13-nightly.20261222.923b6fe-android-amd64.apk candidate.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$aapt" dump badging candidate.apk | grep -F "package: name='com.follow.clash.dev'"
+          "$aapt" dump badging candidate.apk | grep -F "native-code: 'x86_64'"
+          "$signer" verify --print-certs candidate.apk | tee apk-cert.txt
+          grep -F 'certificate SHA-256 digest: 298b74994f0a199e4a2df0721e5a1d8883ecdc1aad92d07d7b2b23bfe8cdef5f' apk-cert.txt
+      - name: Enable KVM on disposable runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save
+          disable-animations: true
+          script: |
+            test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+            test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+            adb get-serialno | grep -E '^emulator-[0-9]+$'
+            FLCLASH_TEST_PACKAGE=com.follow.clash.dev bash tool/android-singbox/test-candidate-stable-shell.sh candidate.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fic-android-shell-emulator
+          path: |
+            reentry/
+            apk-cert.txt
+          retention-days: 7
+          if-no-files-found: warn
