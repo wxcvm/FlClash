@@ -24,6 +24,7 @@ jobs:
         with:
           gradle-version: '8.9'
           cache-disabled: true
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
       - name: Verify fixture and input candidate
         run: |
           (cd tool/fic-builder-proof && sha256sum -c SHA256SUMS)
