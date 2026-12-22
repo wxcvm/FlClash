@@ -1,14 +1,15 @@
 package com.follow.clash.service
 
 import android.net.ConnectivityManager
-import android.net.VpnService
+import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import android.net.LinkProperties
-import android.os.Handler
-import android.os.Looper
+import android.net.VpnService
 import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.util.Log
 import com.follow.clash.common.AccessControlMode
 import com.follow.clash.core.concord.Core
 import com.follow.clash.core.concord.TunOptions
@@ -29,7 +30,7 @@ internal class ConcordVpnSession(private val service: VpnService) : AutoCloseabl
     private val generation = android.os.SystemClock.elapsedRealtimeNanos()
     @Volatile private var up = 0L
     @Volatile private var down = 0L
-    private var unregister: (() -> Unit)? = null
+    private var physicalNetwork: AutoCloseable? = null
     private var attached = false
     private var listening = false
 
@@ -96,9 +97,9 @@ internal class ConcordVpnSession(private val service: VpnService) : AutoCloseabl
                     (access.rejectList - service.packageName).distinct().forEach { builder.addDisallowedApplication(it) }
             }
         }
-        watchPhysicalNetwork(connectivity)
         Core.startListener().getOrThrow()
         listening = true
+        watchPhysicalNetwork(connectivity)
         watch = Core.watchTunFault(onFailure) { onFailure() }
         val tun = TunOptions(options.tunMtu, addresses, if (options.dnsHijacking) listOf("0.0.0.0") else dns,
             options.congestionController)
@@ -140,50 +141,42 @@ internal class ConcordVpnSession(private val service: VpnService) : AutoCloseabl
     }
 
     private fun watchPhysicalNetwork(manager: ConnectivityManager) {
-        val handler = Handler(Looper.getMainLooper())
+        check(physicalNetwork == null)
         val request = NetworkRequest.Builder()
             .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
             .build()
-        val closed = java.util.concurrent.atomic.AtomicBoolean()
+        val observer = ConcordPhysicalNetwork<Network>(Core::updateNetwork)
         val callback = object : ConnectivityManager.NetworkCallback() {
-            var current: Network? = null
-            var published: Network? = null
-            var servers: List<String>? = null
+            override fun onAvailable(network: Network) = observer.available(network)
 
-            override fun onAvailable(network: Network) {
-                if (!closed.get()) current = network
-            }
+            override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) =
+                observer.linkChanged(network, properties.dnsServers, properties.interfaceName)
 
-            override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
-                if (closed.get() || network != current) return
-                val dns = properties.dnsServers.mapNotNull { address ->
-                    val host = address.hostAddress ?: return@mapNotNull null
-                    if (address is java.net.Inet6Address) "[$host]:53" else "$host:53"
-                }.distinct()
-                if (published == network && dns == servers) return
-                val changed = published != null && published != network
-                if (Core.updateNetwork(dns, changed)) {
-                    published = network
-                    servers = dns
-                }
-            }
-
-            override fun onLost(network: Network) {
-                if (closed.get() || current != network) return
-                current = null
-                servers = null
-                Core.updateNetwork(emptyList(), false)
-            }
+            override fun onLost(network: Network) = observer.lost(network)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            manager.registerBestMatchingNetworkCallback(request, callback, handler)
-        } else {
-            manager.requestNetwork(request, callback, handler)
+        val thread = HandlerThread("ConcordPhysicalNetwork").apply { start() }
+        try {
+            val handler = Handler(thread.looper)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                manager.registerBestMatchingNetworkCallback(request, callback, handler)
+            } else {
+                manager.requestNetwork(request, callback, handler)
+            }
+        } catch (failure: Throwable) {
+            observer.close()
+            thread.quitSafely()
+            throw failure
         }
-        unregister = {
-            closed.set(true)
-            manager.unregisterNetworkCallback(callback)
+        physicalNetwork = AutoCloseable {
+            observer.close()
+            try {
+                manager.unregisterNetworkCallback(callback)
+            } catch (failure: RuntimeException) {
+                Log.w("ConcordVpnSession", "Cannot unregister physical network callback", failure)
+            } finally {
+                thread.quitSafely()
+            }
         }
     }
 
@@ -193,7 +186,9 @@ internal class ConcordVpnSession(private val service: VpnService) : AutoCloseabl
 
     override fun close() {
         try {
-            unregister?.invoke()
+            val network = physicalNetwork
+            physicalNetwork = null
+            network?.close()
             traffic?.close()
             watch?.close()
             if (attached) Core.stopTun()
