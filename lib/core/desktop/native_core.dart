@@ -61,6 +61,7 @@ final class NativeCoreSpec {
   final int? profileId;
   final String? tailnetHome;
   final String? concordHome;
+  final bool suppressProcessOutput;
 
   const NativeCoreSpec({
     required this.kind,
@@ -70,7 +71,10 @@ final class NativeCoreSpec {
     this.profileId,
     this.tailnetHome,
     this.concordHome,
+    this.suppressProcessOutput = false,
   });
+
+  bool get logsProcessOutput => tailnetHome == null && !suppressProcessOutput;
 
   String get absoluteConfigPath => p.absolute(configPath);
 
@@ -311,7 +315,7 @@ final class NativeCoreRuntime {
         );
         const decoder = Utf8Decoder(allowMalformed: true);
         // Tailnet processes may print one-time browser login URLs.
-        final log = spec.tailnetHome == null ? _emitLog : null;
+        final log = spec.logsProcessOutput ? _emitLog : null;
         process.stdout.transform(decoder).listen(log);
         process.stderr.transform(decoder).listen(log);
         if (listener != null) {

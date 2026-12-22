@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:fl_clash/common/app_update.dart';
+import 'package:fl_clash/core/desktop/native_core.dart';
 import 'package:path/path.dart' as p;
 
 bool validUpdateTransactionId(String id) =>
@@ -77,6 +78,70 @@ Future<void> writeUpdateJson(String path, Map<String, dynamic> value) async {
   await temporary.rename(path);
 }
 
+Map<String, Object?> updateNativeCoreConfig(NativeCoreSpec spec) => {
+  'kind': spec.kind.name,
+  'executable': spec.executable,
+  'configPath': spec.absoluteConfigPath,
+  'selection': Map.of(spec.selection),
+  'profileId': spec.profileId,
+  'tailnetHome': spec.tailnetHome,
+  'concordHome': spec.concordHome,
+  if (spec.suppressProcessOutput) 'suppressProcessOutput': true,
+};
+
+NativeCoreSpec readUpdateNativeCoreConfig(Object value) {
+  const invalid = FormatException('Invalid native core update manifest');
+  if (value is! Map) throw invalid;
+  final kind = value['kind'];
+  final executable = value['executable'];
+  final configPath = value['configPath'];
+  final profileId = value['profileId'];
+  final tailnetHome = value['tailnetHome'];
+  final concordHome = value['concordHome'];
+  final rawSelection = value['selection'];
+  final suppressOutput = value['suppressProcessOutput'];
+  if (kind is! String ||
+      executable is! String ||
+      executable.isEmpty ||
+      configPath is! String ||
+      configPath.isEmpty ||
+      (profileId != null && profileId is! int) ||
+      (tailnetHome != null && tailnetHome is! String) ||
+      (concordHome != null && concordHome is! String) ||
+      (rawSelection != null && rawSelection is! Map) ||
+      (suppressOutput != null && suppressOutput is! bool)) {
+    throw invalid;
+  }
+  final selection = <String, String>{};
+  if (rawSelection is Map) {
+    for (final entry in rawSelection.entries) {
+      final key = entry.key;
+      final node = entry.value;
+      if (key is! String || node is! String) throw invalid;
+      selection[key] = node;
+    }
+  }
+  final NativeCoreKind coreKind;
+  try {
+    coreKind = NativeCoreKind.values.byName(kind);
+  } on ArgumentError {
+    throw invalid;
+  }
+  return NativeCoreSpec(
+    kind: coreKind,
+    executable: executable,
+    configPath: configPath,
+    selection: Map.unmodifiable(selection),
+    profileId: profileId as int?,
+    tailnetHome: tailnetHome as String?,
+    concordHome: concordHome as String?,
+    suppressProcessOutput:
+        suppressOutput == true ||
+        (coreKind == NativeCoreKind.concord &&
+            !value.containsKey('tailnetHome')),
+  );
+}
+
 final class WindowsUpdateTransaction {
   const WindowsUpdateTransaction(this.id, this.root);
 
@@ -119,7 +184,7 @@ final class WindowsUpdateTransaction {
     required bool running,
     required bool tun,
     required bool systemProxy,
-    required Map<String, dynamic>? nativeCore,
+    required NativeCoreSpec? nativeCore,
   }) async {
     final random = Random.secure();
     final id = List.generate(
@@ -148,7 +213,9 @@ final class WindowsUpdateTransaction {
       'running': running,
       'tun': tun,
       'systemProxy': systemProxy,
-      'nativeCore': nativeCore,
+      'nativeCore': nativeCore == null
+          ? null
+          : updateNativeCoreConfig(nativeCore),
     });
     return WindowsUpdateTransaction(id, root);
   }
@@ -162,6 +229,11 @@ final class WindowsUpdateResume {
   final Map<String, dynamic> manifest;
 
   bool get running => manifest['running'] == true;
+
+  NativeCoreSpec? get nativeCore {
+    final value = manifest['nativeCore'];
+    return value == null ? null : readUpdateNativeCoreConfig(value);
+  }
 
   static Future<WindowsUpdateResume?> load(List<String> args) async {
     if (!Platform.isWindows) return null;

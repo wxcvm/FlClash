@@ -247,18 +247,13 @@ class Bootstrap {
         nativeStoppedByUser || setup.runIntentRevision != expectedIntent;
     try {
       setup.skipInitialStatus();
-      final native = resume.manifest['nativeCore'];
-      if (resume.running && native is Map<String, dynamic>) {
+      final spec = resume.running ? resume.nativeCore : null;
+      if (spec != null) {
         await setup.applyProfile(force: true);
         if (superseded()) {
           await resume.report('cancelled');
           return;
         }
-        final spec = NativeCoreSpec(
-          kind: NativeCoreKind.values.byName(native['kind'] as String),
-          executable: native['executable'] as String,
-          configPath: native['configPath'] as String,
-        );
         await nativeCoreHandoff.activate(spec);
         nativeActivated = true;
         final endpoint = await detectNativeHttpEndpoint(spec);

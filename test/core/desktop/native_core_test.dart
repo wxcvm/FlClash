@@ -225,6 +225,41 @@ void main() {
     await runtime.close();
   });
 
+  test(
+    'native runtime drains suppressed child output without logging it',
+    () async {
+      for (final suppress in [true, false]) {
+        final messages = <String>[];
+        final process = _FakeProcess(
+          output: Stream.value('stdout'.codeUnits),
+          errors: Stream.value('stderr'.codeUnits),
+        );
+        final runtime = NativeCoreRuntime(
+          run: (_, _, {workingDirectory}) async => ProcessResult(1, 0, '', ''),
+          start: (_, _, {workingDirectory}) async => process,
+        );
+        final logs = runtime.logs.listen(messages.add);
+        await runtime.start(
+          NativeCoreSpec(
+            kind: spec.kind,
+            executable: spec.executable,
+            configPath: spec.configPath,
+            suppressProcessOutput: suppress,
+          ),
+        );
+        await runtime.stop();
+        await runtime.close();
+        await logs.cancel();
+        expect(messages, anyElement(contains('started')));
+        expect(messages, anyElement(contains('exited')));
+        expect(
+          messages.where((line) => line == 'stdout' || line == 'stderr'),
+          suppress ? isEmpty : unorderedEquals(['stdout', 'stderr']),
+        );
+      }
+    },
+  );
+
   test('an unresponsive child is force-stopped before core release', () async {
     final process = _FakeProcess(ignoreSigterm: true);
     final runtime = NativeCoreRuntime(

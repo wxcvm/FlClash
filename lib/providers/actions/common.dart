@@ -667,13 +667,7 @@ class CommonAction extends _$CommonAction {
         running: running,
         tun: before.patchClashConfig.tun.enable,
         systemProxy: before.networkProps.systemProxy,
-        nativeCore: native == null
-            ? null
-            : {
-                'kind': native.kind.name,
-                'executable': native.executable,
-                'configPath': native.absoluteConfigPath,
-              },
+        nativeCore: native,
       );
       await database.customStatement('VACUUM INTO ?', [
         transaction.databaseSnapshot,
