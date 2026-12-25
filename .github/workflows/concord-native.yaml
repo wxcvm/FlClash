@@ -1,5 +1,13 @@
 name: Concord native distributions
 on:
+  push:
+    branches: [main]
+    paths:
+      - concord
+      - .github/actions/concord/action.yml
+      - .github/workflows/concord-native.yaml
+      - tool/ci/concord_dist.py
+      - tool/ci/test_concord_dist.py
   pull_request:
     paths:
       - concord
@@ -8,13 +16,37 @@ on:
       - .github/workflows/concord-native.yaml
       - tool/ci/concord_dist.py
   workflow_dispatch:
+    inputs:
+      warm_intel:
+        description: Warm or validate only the Intel macOS cache on main
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
   group: concord-native-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  warm-intel:
+    if: github.repository == 'wxcvm/FlClash' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.warm_intel)
+    name: Warm trusted Intel macOS distribution
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          submodules: true
+      - name: Setup Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app || sudo xcode-select -s /Applications/Xcode_26.2.app
+          xcodebuild -version
+      - run: python3 -B tool/ci/test_concord_dist.py
+      - uses: ./.github/actions/concord
+        with:
+          platform: macos
+          arch: amd64
   dist:
+    if: github.event_name != 'push' && !inputs.warm_intel
     name: Concord ${{ matrix.platform }} ${{ matrix.arch }}
     runs-on: ${{ matrix.os }}
     strategy:

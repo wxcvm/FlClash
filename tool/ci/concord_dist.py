@@ -110,10 +110,35 @@ def build(platform, arch, revision):
         print(triple, revision, files)
 
 
+def verify_staged_macos_intel(folder, revision, source):
+    target = 'x86_64-apple-darwin'
+    binaries = {'concord', 'libconcord_tsnet.dylib', 'libconcord_easytier.dylib'}
+    notices = {'LICENSE', 'THIRD_PARTY_NOTICES.md'}
+    expected = binaries | notices | {'manifest.json'}
+    if folder.is_symlink() or {item.name for item in folder.iterdir()} != expected:
+        raise ValueError('Unexpected staged Concord distribution')
+    for name in expected:
+        file = folder / name
+        if file.is_symlink() or not file.is_file() or not file.stat().st_size:
+            raise ValueError(f'Invalid staged Concord file: {name}')
+    manifest = json.loads((folder / 'manifest.json').read_text(encoding='utf-8'))
+    if manifest['revision'] != revision or manifest['target'] != target:
+        raise ValueError('Staged Concord revision or target mismatch')
+    if set(manifest['sha256']) != binaries:
+        raise ValueError('Unexpected staged Concord binaries')
+    for name in binaries:
+        if hashlib.sha256((folder / name).read_bytes()).hexdigest() != manifest['sha256'][name]:
+            raise ValueError(f'Staged Concord digest mismatch: {name}')
+    for name in notices:
+        if (folder / name).read_bytes() != (source / name).read_bytes():
+            raise ValueError(f'Staged Concord notice mismatch: {name}')
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('platform', choices=[*SYSTEM, 'android'])
     parser.add_argument('arch', nargs='?', choices=ARCH)
+    parser.add_argument('--verify-staged', action='store_true')
     args = parser.parse_args()
     if args.platform != 'android' and not args.arch:
         parser.error('desktop builds require an architecture')
@@ -121,6 +146,12 @@ def main():
     actual = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=SOURCE, text=True).strip()
     if actual != revision:
         raise ValueError('Concord is not at the pinned revision')
+    if args.verify_staged:
+        if (args.platform, args.arch) != ('macos', 'amd64'):
+            parser.error('--verify-staged requires macos amd64')
+        verify_staged_macos_intel(ROOT / 'libclash/concord/macos', revision, SOURCE)
+        print('Verified staged Intel macOS Concord', revision)
+        return
     for arch in ANDROID if args.platform == 'android' else [args.arch]:
         build(args.platform, arch, revision)
 

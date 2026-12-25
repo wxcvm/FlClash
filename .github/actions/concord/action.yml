@@ -55,6 +55,28 @@ runs:
           }
           Expand-Archive $zip -DestinationPath $env:RUNNER_TEMP
           "MINGW_BIN=$env:RUNNER_TEMP\$name\bin" >> $env:GITHUB_ENV
+    - name: Resolve trusted Intel macOS cache key
+      id: intel-cache
+      if: github.repository == 'wxcvm/FlClash' && inputs.platform == 'macos' && inputs.arch == 'amd64' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+      shell: bash
+      env:
+        BUILD_FILES: ${{ hashFiles('.github/actions/concord/action.yml', 'tool/ci/concord_dist.py') }}
+      run: |
+        set -euo pipefail
+        revision=$(git rev-parse HEAD:concord)
+        test "$(git -C concord rev-parse HEAD)" = "$revision"
+        toolchain=$(
+          cd concord
+          { rustc -vV; cargo -V; go version; xcodebuild -version; xcrun --show-sdk-version; sw_vers -productVersion; protoc --version; } | shasum -a 256 | cut -d' ' -f1
+        )
+        echo "key=concord-intel-dist-v1-$revision-$BUILD_FILES-$toolchain" >> "$GITHUB_OUTPUT"
+    - name: Restore verified Intel distribution
+      id: intel-restore
+      if: steps.intel-cache.outputs.key != ''
+      uses: actions/cache/restore@v4
+      with:
+        path: libclash/concord/macos
+        key: ${{ steps.intel-cache.outputs.key }}
     - name: Compile and verify Windows distribution
       if: runner.os == 'Windows'
       shell: pwsh
@@ -80,9 +102,23 @@ runs:
           Get-Command ($tools + 'link.exe' + 'cl.exe' + 'cargo' + 'rustc' + 'go') | Select-Object -ExpandProperty Source
           python tool/ci/concord_dist.py windows "$env:CORE_ARCH"
     - name: Compile and verify Unix or Android distribution
-      if: runner.os != 'Windows'
+      if: runner.os != 'Windows' && steps.intel-restore.outputs.cache-hit != 'true'
       shell: bash
       env:
         PLATFORM: ${{ inputs.platform }}
         CORE_ARCH: ${{ inputs.arch }}
       run: python3 tool/ci/concord_dist.py "$PLATFORM" ${CORE_ARCH:+"$CORE_ARCH"}
+    - name: Verify Intel macOS distribution
+      if: inputs.platform == 'macos' && inputs.arch == 'amd64'
+      shell: bash
+      run: |
+        set -euo pipefail
+        python3 tool/ci/concord_dist.py macos amd64 --verify-staged
+        printf "proxies: []\nrules: ['MATCH,DIRECT']\n" > "$RUNNER_TEMP/concord-cache-profile.yaml"
+        libclash/concord/macos/concord -t -c "$RUNNER_TEMP/concord-cache-profile.yaml"
+    - name: Save trusted Intel distribution
+      if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && steps.intel-cache.outputs.key != '' && steps.intel-restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: libclash/concord/macos
+        key: ${{ steps.intel-cache.outputs.key }}

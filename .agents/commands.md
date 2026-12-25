@@ -551,6 +551,13 @@ repository holds 10 GB before evicting the least recently used entries. Every re
 reads from, so `BRANCH_CACHE` turns caching off in tag runs, whose entries would evict what `dev` saved. Release
 builds therefore start cold; branch runs, chiefly `dev`, keep the caches.
 
+Intel macOS Concord is the exception: a default-branch push that changes its pinned inputs warms a verified
+native distribution under an exact source, recipe and toolchain key. Only main-branch pushes or explicit manual main runs save this cache; tags
+restore it without saving or using fallback keys. A cache miss builds normally. Both paths check the pinned
+revision, every binary digest, notices and a native profile smoke test before the packaging signature checks.
+Use the Concord native distributions workflow's `warm_intel` option on `main` after cache eviction or a runner toolchain change.
+The other release platforms and all test gates are unchanged.
+
 - setup-go keys its entry on the `cache-dependency-path` files alone and saves only on a miss, so jobs listing the
   same files share one entry holding the build cache of whichever finished first. `desktop` and `android` each add
   the file that drives their Core build to get an entry of their own.

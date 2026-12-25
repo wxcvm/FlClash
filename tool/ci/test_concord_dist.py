@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from concord_dist import verify, ANDROID, SYSTEM, ARCH
+from concord_dist import verify, verify_staged_macos_intel, ANDROID, SYSTEM, ARCH
 
 
 class DistTest(unittest.TestCase):
@@ -43,6 +43,48 @@ class DistTest(unittest.TestCase):
                         manifest.write_text(json.dumps(meta))
                         with self.assertRaises(ValueError):
                             verify(root,target)
+
+    def test_staged_intel_cache_requires_exact_revision_target_files_and_digests(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source, bundle = root / 'source', root / 'bundle'
+            source.mkdir()
+            bundle.mkdir()
+            revision = 'a' * 40
+            manifest = {'revision': revision, 'target': 'x86_64-apple-darwin', 'sha256': {}}
+            for name in ['concord', 'libconcord_tsnet.dylib', 'libconcord_easytier.dylib']:
+                data = name.encode()
+                (bundle / name).write_bytes(data)
+                manifest['sha256'][name] = hashlib.sha256(data).hexdigest()
+            for name in ['LICENSE', 'THIRD_PARTY_NOTICES.md']:
+                (source / name).write_text(name)
+                (bundle / name).write_text(name)
+            record = bundle / 'manifest.json'
+            record.write_text(json.dumps(manifest))
+            verify_staged_macos_intel(bundle, revision, source)
+            with self.assertRaises(ValueError):
+                verify_staged_macos_intel(bundle, 'b' * 40, source)
+            for field, invalid in [('target', 'aarch64-apple-darwin'), ('sha256', {})]:
+                bad = dict(manifest, **{field: invalid})
+                record.write_text(json.dumps(bad))
+                with self.assertRaises(ValueError):
+                    verify_staged_macos_intel(bundle, revision, source)
+            record.write_text(json.dumps(manifest))
+            for name in ['concord', 'libconcord_tsnet.dylib', 'libconcord_easytier.dylib', 'LICENSE']:
+                file = bundle / name
+                original = file.read_bytes()
+                file.write_bytes(b'corrupt')
+                with self.assertRaises(ValueError):
+                    verify_staged_macos_intel(bundle, revision, source)
+                file.write_bytes(original)
+            extra = bundle / 'extra'
+            extra.write_text('unexpected')
+            with self.assertRaises(ValueError):
+                verify_staged_macos_intel(bundle, revision, source)
+            extra.unlink()
+            (bundle / 'concord').unlink()
+            with self.assertRaises(ValueError):
+                verify_staged_macos_intel(bundle, revision, source)
 
 
 if __name__ == '__main__':
