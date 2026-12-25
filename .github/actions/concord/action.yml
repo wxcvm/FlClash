@@ -32,8 +32,22 @@ runs:
         unzip -q "$archive" -d "$RUNNER_TEMP/protoc-33.2"
         echo "$RUNNER_TEMP/protoc-33.2/bin" >> "$GITHUB_PATH"
         echo "PROTOC=$RUNNER_TEMP/protoc-33.2/bin/protoc" >> "$GITHUB_ENV"
+    - name: Install pinned Intel macOS protoc
+      if: runner.os == 'macOS' && runner.arch == 'X64' && inputs.platform == 'macos' && inputs.arch == 'amd64'
+      shell: bash
+      run: |
+        set -euo pipefail
+        archive="$RUNNER_TEMP/protoc-37.0-osx-x86_64.zip"
+        root=$(mktemp -d "$RUNNER_TEMP/protoc-37.0.XXXXXX")
+        curl -fsSL --retry 4 -o "$archive" https://github.com/protocolbuffers/protobuf/releases/download/v37.0/protoc-37.0-osx-x86_64.zip
+        echo "2ae4e1a0ca71e5739b744671869cce9fde774191d49da2fe88a945c2f8429cea  $archive" | shasum -a 256 -c -
+        unzip -q "$archive" -d "$root"
+        test "$(lipo -archs "$root/bin/protoc")" = x86_64
+        test "$("$root/bin/protoc" --version)" = "libprotoc 37.0"
+        echo "$root/bin" >> "$GITHUB_PATH"
+        echo "PROTOC=$root/bin/protoc" >> "$GITHUB_ENV"
     - name: Install macOS prerequisites
-      if: runner.os == 'macOS'
+      if: runner.os == 'macOS' && !(runner.arch == 'X64' && inputs.platform == 'macos' && inputs.arch == 'amd64')
       shell: bash
       run: command -v protoc || brew install protobuf
     - name: Install Windows prerequisites
