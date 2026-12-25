@@ -4,6 +4,8 @@ import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/ui/list_item.dart';
 import 'package:fl_clash/views/config/android_native_dashboard.dart';
+import 'package:fl_clash/views/config/general.dart';
+import 'package:fl_clash/common/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -97,6 +99,27 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('native Tools opens Mihomo settings without a native action', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      const AndroidNativeDashboard(
+        home: true,
+        section: AndroidNativeSection.tools,
+      ),
+    );
+    final l = currentAppLocalizations;
+    final before = List<String>.of(methods);
+    expect(find.byType(SpeedTestSettingsItem), findsOneWidget);
+    await tester.tap(find.text(l.speedTestSettings));
+    await tester.pumpAndSettle();
+    expect(find.byType(SpeedTestSettingsView), findsOneWidget);
+    expect(find.text(l.speedTestSettingsScope), findsOneWidget);
+    expect(methods, before);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
     'standalone keeps overview, proxies and logs without live polling',

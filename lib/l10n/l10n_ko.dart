@@ -9,6 +9,16 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get speedTestOverrideScope => '그룹 또는 노드별 지연 시간 테스트 URL이 우선합니다.';
+
+  @override
+  String get speedTestSettings => 'Mihomo 속도 테스트 설정';
+
+  @override
+  String get speedTestSettingsScope =>
+      '이 옵션은 Mihomo 테스트에 적용됩니다. 다른 코어는 자체 테스트 설정을 사용합니다.';
+
+  @override
   String get subscriptionConnect => '추가하고 연결';
 
   @override

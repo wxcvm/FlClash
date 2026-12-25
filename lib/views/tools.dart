@@ -108,6 +108,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
               ...state.navigationItems
                   .where((item) => item.label != PageLabel.logs)
                   .map(_buildNavigationMenuItem),
+              const SpeedTestSettingsItem(),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.dataUsage),
                 title: Text(context.appLocalizations.trafficUsage),

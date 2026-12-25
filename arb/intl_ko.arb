@@ -1,4 +1,7 @@
 {
+  "speedTestOverrideScope": "그룹 또는 노드별 지연 시간 테스트 URL이 우선합니다.",
+  "speedTestSettings": "Mihomo 속도 테스트 설정",
+  "speedTestSettingsScope": "이 옵션은 Mihomo 테스트에 적용됩니다. 다른 코어는 자체 테스트 설정을 사용합니다.",
   "subscriptionConnect": "추가하고 연결",
   "subscriptionConnectFailed": "구독은 저장되었지만 연결을 시작하지 못했습니다",
   "downloadProbeUrl": "다운로드 측정 URL",

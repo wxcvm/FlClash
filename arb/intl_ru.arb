@@ -1,4 +1,7 @@
 {
+  "speedTestOverrideScope": "URL проверки задержки, заданный для группы или узла, по-прежнему имеет приоритет.",
+  "speedTestSettings": "Настройки теста скорости Mihomo",
+  "speedTestSettingsScope": "Эти параметры относятся к тестам Mihomo. У других ядер собственные настройки тестов.",
   "subscriptionConnect": "Добавить и подключиться",
   "subscriptionConnectFailed": "Подписка сохранена, но подключение не запустилось",
   "downloadProbeUrl": "URL замера загрузки",

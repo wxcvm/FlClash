@@ -1,4 +1,7 @@
 {
+  "speedTestOverrideScope": "策略组或节点专用延迟测试地址仍优先使用。",
+  "speedTestSettings": "Mihomo 测速设置",
+  "speedTestSettingsScope": "这些选项适用于 Mihomo 测速；其他内核使用各自的测速设置。",
   "subscriptionConnect": "添加并连接",
   "subscriptionConnectFailed": "订阅已保存，但连接未启动",
   "downloadProbeUrl": "下载测速地址",

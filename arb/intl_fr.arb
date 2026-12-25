@@ -1,4 +1,7 @@
 {
+  "speedTestOverrideScope": "Les URL de test de latence propres à un groupe ou à un nœud restent prioritaires.",
+  "speedTestSettings": "Paramètres du test de débit Mihomo",
+  "speedTestSettingsScope": "Ces options concernent les tests Mihomo. Les autres cœurs utilisent leurs propres paramètres de test.",
   "subscriptionConnect": "Ajouter et connecter",
   "subscriptionConnectFailed": "L’abonnement a été enregistré, mais la connexion n’a pas démarré",
   "downloadProbeUrl": "URL du test de débit descendant",

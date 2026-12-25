@@ -1,4 +1,7 @@
 {
+  "speedTestOverrideScope": "グループまたはノード固有の遅延テスト URL が優先されます。",
+  "speedTestSettings": "Mihomo の速度テスト設定",
+  "speedTestSettingsScope": "これらの設定は Mihomo のテストに適用されます。他のコアは固有のテスト設定を使用します。",
   "subscriptionConnect": "追加して接続",
   "subscriptionConnectFailed": "サブスクリプションは保存されましたが、接続を開始できませんでした",
   "downloadProbeUrl": "ダウンロード測定 URL",
