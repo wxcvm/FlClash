@@ -1,0 +1,100 @@
+import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/desktop/native_core.dart';
+import 'package:fl_clash/plugins/service.dart';
+import 'package:fl_clash/providers/concord_features.dart';
+import 'package:fl_clash/providers/native_core.dart';
+import 'package:fl_clash/providers/state.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+enum UsageAvailability {
+  available,
+  disconnected,
+  changing,
+  unsupported,
+  unknown,
+}
+
+typedef UsageRuntime = ({
+  StartupCore selected,
+  String? active,
+  UsageAvailability availability,
+});
+
+UsageRuntime usageRuntime({
+  required StartupCore selected,
+  required String? active,
+  required bool changing,
+  required bool known,
+  required bool recorderAvailable,
+}) {
+  final availability = switch (true) {
+    _ when changing => UsageAvailability.changing,
+    _ when !known => UsageAvailability.unknown,
+    _ when active == null => UsageAvailability.disconnected,
+    _ when active != 'Concord' => UsageAvailability.unsupported,
+    _ when !recorderAvailable => UsageAvailability.unknown,
+    _ => UsageAvailability.available,
+  };
+  return (selected: selected, active: active, availability: availability);
+}
+
+final usageRuntimeProvider = Provider<UsageRuntime>((ref) {
+  final preference = preferences.startupCore;
+  preference.addListener(ref.invalidateSelf);
+  ref.onDispose(() => preference.removeListener(ref.invalidateSelf));
+  final selected = preference.value;
+  final recorder = ref.watch(concordUsageProvider);
+  final android = service;
+  if (android != null) {
+    final status = android.nativeStatus;
+    final unavailable = android.nativeStatusUnavailable;
+    status.addListener(ref.invalidateSelf);
+    unavailable.addListener(ref.invalidateSelf);
+    ref.onDispose(() {
+      status.removeListener(ref.invalidateSelf);
+      unavailable.removeListener(ref.invalidateSelf);
+    });
+    final current = status.value;
+    final active = current?.state == 'STARTED'
+        ? switch (current?.engine) {
+            'concord' => 'Concord',
+            'mihomo' => 'Mihomo',
+            'sing-box' => 'sing-box',
+            _ => null,
+          }
+        : null;
+    return usageRuntime(
+      selected: selected,
+      active: active,
+      changing:
+          !unavailable.value &&
+          (current?.state == 'STARTING' || current?.state == 'STOPPING'),
+      known:
+          !unavailable.value &&
+          (active != null ||
+              (current?.state == 'STOPPED' && current?.engine == 'idle')),
+      recorderAvailable: recorder != null,
+    );
+  }
+  final running = ref.watch(isStartProvider);
+  final busy = nativeCoreHandoff.busyChanges.listen(
+    (_) => ref.invalidateSelf(),
+  );
+  final exits = nativeCoreRuntime.exits.listen((_) => ref.invalidateSelf());
+  ref.onDispose(busy.cancel);
+  ref.onDispose(exits.cancel);
+  final active = switch (nativeCoreRuntime.activeKind) {
+    NativeCoreKind.concord => 'Concord',
+    NativeCoreKind.singBox => 'sing-box',
+    NativeCoreKind.xray => 'Xray',
+    NativeCoreKind.hysteria2 => 'Hysteria2',
+    null => running ? 'Mihomo' : null,
+  };
+  return usageRuntime(
+    selected: selected,
+    active: active,
+    changing: nativeCoreHandoff.busy,
+    known: !nativeCoreHandoff.recoveryPending,
+    recorderAvailable: recorder != null,
+  );
+});

@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:drift/native.dart';
+import 'package:fl_clash/common/preferences.dart';
 import 'package:fl_clash/database/usage.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/core/desktop/concord_usage.dart';
 import 'package:fl_clash/providers/concord_features.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/usage.dart';
+import 'package:fl_clash/providers/usage_availability.dart';
 import 'package:fl_clash/views/usage/usage.dart';
 import 'package:fl_clash/views/usage/usage_detail.dart';
 import 'package:fl_clash/views/usage/usage_summary.dart';
@@ -82,6 +84,11 @@ void main() {
       TestApp(
         overrides: [
           packageIconSourceProvider.overrideWithValue(null),
+          usageRuntimeProvider.overrideWithValue((
+            selected: StartupCore.concord,
+            active: 'Concord',
+            availability: UsageAvailability.available,
+          )),
           concordUsageProvider.overrideWithValue(usage),
         ],
         child: ValueListenableBuilder(
@@ -168,6 +175,11 @@ void main() {
           TestApp(
             overrides: [
               packageIconSourceProvider.overrideWithValue(null),
+              usageRuntimeProvider.overrideWithValue((
+                selected: StartupCore.concord,
+                active: 'Concord',
+                availability: UsageAvailability.available,
+              )),
               concordUsageProvider.overrideWithValue(
                 _CountingUsageAction()..active = true,
               ),
@@ -730,6 +742,11 @@ void main() {
       await tester.pumpWidget(
         TestApp(
           overrides: [
+            usageRuntimeProvider.overrideWithValue((
+              selected: StartupCore.concord,
+              active: 'Concord',
+              availability: UsageAvailability.available,
+            )),
             concordUsageProvider.overrideWithValue(_CountingUsageAction()),
             packageIconSourceProvider.overrideWithValue(null),
           ],
@@ -758,6 +775,105 @@ void main() {
     });
   }
 
+  test('usage runtime never treats selected core as active', () {
+    addTearDown(usageDatabase.close);
+    final cases = [
+      (
+        active: null,
+        changing: false,
+        known: true,
+        available: false,
+        expected: UsageAvailability.disconnected,
+      ),
+      (
+        active: 'Concord',
+        changing: false,
+        known: false,
+        available: true,
+        expected: UsageAvailability.unknown,
+      ),
+      (
+        active: 'Concord',
+        changing: true,
+        known: false,
+        available: true,
+        expected: UsageAvailability.changing,
+      ),
+      (
+        active: 'Mihomo',
+        changing: false,
+        known: true,
+        available: false,
+        expected: UsageAvailability.unsupported,
+      ),
+      (
+        active: 'Concord',
+        changing: false,
+        known: true,
+        available: false,
+        expected: UsageAvailability.unknown,
+      ),
+      (
+        active: 'Concord',
+        changing: false,
+        known: true,
+        available: true,
+        expected: UsageAvailability.available,
+      ),
+    ];
+    for (final item in cases) {
+      final actual = usageRuntime(
+        selected: StartupCore.concord,
+        active: item.active,
+        changing: item.changing,
+        known: item.known,
+        recorderAvailable: item.available,
+      );
+      expect(actual.availability, item.expected);
+      expect(actual.active, item.active);
+    }
+  });
+
+  for (final history in [false, true]) {
+    testWidgets('unsupported active core shows history only: $history', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      if (history) {
+        await tester.runAsync(
+          () => usageDatabase.ingest(1, [_sample(DateTime.now(), 'browser')]),
+        );
+      }
+      await tester.pumpWidget(
+        TestApp(
+          overrides: [
+            usageRuntimeProvider.overrideWithValue((
+              selected: StartupCore.concord,
+              active: 'Mihomo',
+              availability: UsageAvailability.unsupported,
+            )),
+            concordUsageProvider.overrideWithValue(null),
+            packageIconSourceProvider.overrideWithValue(null),
+          ],
+          child: const UsageView(),
+        ),
+      );
+      await _until(tester, () => _shows(find.text('Not recording')));
+      expect(find.textContaining('Mihomo'), findsOneWidget);
+      expect(
+        find.text('Connect with Concord to use this feature'),
+        findsNothing,
+      );
+      expect(find.text('Turn on'), findsNothing);
+      expect(find.text('Week'), history ? findsOneWidget : findsNothing);
+      if (history) {
+        expect(find.text('browser'), findsOneWidget);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
   for (final failing in [false, true]) {
     testWidgets('a tap on the chart left from the last period does nothing '
         'while the next one reads (rankings ${failing ? 'failing' : 'read'})', (
@@ -773,6 +889,11 @@ void main() {
         TestApp(
           overrides: [
             packageIconSourceProvider.overrideWithValue(null),
+            usageRuntimeProvider.overrideWithValue((
+              selected: StartupCore.concord,
+              active: 'Concord',
+              availability: UsageAvailability.available,
+            )),
             concordUsageProvider.overrideWithValue(
               _CountingUsageAction()..active = true,
             ),
