@@ -698,6 +698,188 @@ void main() {
     }
   });
 
+  test('late superseded handoff rejects obsolete settled success', () async {
+    final entered = Completer<void>();
+    final release = Completer<void>();
+    var wanted = true;
+    final blockedRuntime = NativeCoreRuntime(
+      run: (_, _, {workingDirectory}) async => ProcessResult(1, 0, '', ''),
+      start: (_, _, {workingDirectory}) async {
+        entered.complete();
+        await release.future;
+        return child;
+      },
+    );
+    final blockedHandoff = NativeCoreHandoff(
+      runtime: blockedRuntime,
+      isMihomoRunning: () => mihomoRunning,
+      setMihomoRunning: (value) async {
+        calls.add('mihomo:$value');
+        mihomoRunning = value;
+        return true;
+      },
+      releaseMihomoProxy: () async => calls.add('release proxy'),
+    );
+    try {
+      final pending = blockedHandoff.activate(spec, stillWanted: () => wanted);
+      await entered.future;
+      wanted = false;
+      release.complete();
+      await expectLater(pending, throwsA(isA<StateError>()));
+      expect(blockedRuntime.isRunning, isFalse);
+      expect(mihomoRunning, isTrue);
+    } finally {
+      if (!release.isCompleted) release.complete();
+      if (blockedRuntime.isRunning) await blockedRuntime.stop();
+      await blockedHandoff.close();
+      await blockedRuntime.close();
+    }
+  });
+  test(
+    'a newer stop prevents automatic restore after obsolete launch',
+    () async {
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      var wanted = true;
+      final blockedRuntime = NativeCoreRuntime(
+        run: (_, _, {workingDirectory}) async => ProcessResult(1, 0, '', ''),
+        start: (_, _, {workingDirectory}) async {
+          entered.complete();
+          await release.future;
+          return child;
+        },
+      );
+      final blockedHandoff = NativeCoreHandoff(
+        runtime: blockedRuntime,
+        isMihomoRunning: () => mihomoRunning,
+        setMihomoRunning: (value) async {
+          calls.add('mihomo:$value');
+          mihomoRunning = value;
+          return true;
+        },
+        releaseMihomoProxy: () async => calls.add('release proxy'),
+      );
+      try {
+        final pending = blockedHandoff.activate(
+          spec,
+          stillWanted: () => wanted,
+          shouldRestorePrevious: () => wanted,
+        );
+        await entered.future;
+        wanted = false;
+        release.complete();
+        await expectLater(pending, throwsA(isA<StateError>()));
+        expect(blockedRuntime.isRunning, isFalse);
+        expect(mihomoRunning, isFalse);
+        expect(blockedHandoff.hasMihomoToRestore, isFalse);
+        expect(blockedHandoff.blocksMihomoStart, isFalse);
+        expect(calls, ['mihomo:false', 'release proxy']);
+      } finally {
+        if (!release.isCompleted) release.complete();
+        if (blockedRuntime.isRunning) await blockedRuntime.stop();
+        await blockedHandoff.close();
+        await blockedRuntime.close();
+      }
+    },
+  );
+
+  test('failed cleanup keeps the obsolete process owned', () async {
+    final entered = Completer<void>();
+    final release = Completer<void>();
+    final stubborn = _UnstoppableChild();
+    var wanted = true;
+    final blockedRuntime = NativeCoreRuntime(
+      run: (_, _, {workingDirectory}) async => ProcessResult(1, 0, '', ''),
+      start: (_, _, {workingDirectory}) async {
+        entered.complete();
+        await release.future;
+        return stubborn;
+      },
+    );
+    final blockedHandoff = NativeCoreHandoff(
+      runtime: blockedRuntime,
+      isMihomoRunning: () => mihomoRunning,
+      setMihomoRunning: (value) async {
+        calls.add('mihomo:$value');
+        mihomoRunning = value;
+        return true;
+      },
+      releaseMihomoProxy: () async => calls.add('release proxy'),
+    );
+    try {
+      final pending = blockedHandoff.activate(
+        spec,
+        stillWanted: () => wanted,
+        shouldRestorePrevious: () => wanted,
+      );
+      await entered.future;
+      wanted = false;
+      release.complete();
+      await expectLater(pending, throwsA(isA<TimeoutException>()));
+      expect(blockedRuntime.activeSpec, same(spec));
+      expect(blockedRuntime.blocksMihomoStart, isTrue);
+      expect(blockedHandoff.blocksMihomoStart, isTrue);
+      expect(mihomoRunning, isFalse);
+      expect(calls, ['mihomo:false', 'release proxy']);
+      final settled = blockedHandoff.busyChanges.firstWhere((busy) => !busy);
+      stubborn.finish(0);
+      await settled;
+      expect(blockedRuntime.isRunning, isFalse);
+      expect(mihomoRunning, isFalse);
+      expect(blockedHandoff.hasMihomoToRestore, isFalse);
+    } finally {
+      if (!release.isCompleted) release.complete();
+      stubborn.finish(0);
+      await Future<void>.delayed(Duration.zero);
+      await blockedHandoff.close();
+      await blockedRuntime.close();
+    }
+  });
+  test(
+    'late supersession during readiness prevents settled takeover',
+    () async {
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      var wanted = true;
+      final proxyHandoff = NativeCoreHandoff(
+        runtime: runtime,
+        isMihomoRunning: () => mihomoRunning,
+        setMihomoRunning: (value) async {
+          calls.add('mihomo:$value');
+          mihomoRunning = value;
+          return true;
+        },
+        releaseMihomoProxy: () async => calls.add('release proxy'),
+        useNativeSystemProxy: () => true,
+        detectHttpEndpoint: (_) async => const NativeHttpEndpoint(8090),
+        isHttpPortAvailable: (_) async => true,
+        waitForHttpEndpoint: (_) async {
+          entered.complete();
+          await release.future;
+          return true;
+        },
+        activateNativeProxy: (_) async {
+          calls.add('native proxy');
+          return true;
+        },
+        releaseNativeProxy: () async => calls.add('release native proxy'),
+      );
+      try {
+        final pending = proxyHandoff.activate(spec, stillWanted: () => wanted);
+        await entered.future;
+        wanted = false;
+        release.complete();
+        await expectLater(pending, throwsA(isA<StateError>()));
+        expect(calls, ['mihomo:false', 'release proxy', 'mihomo:true']);
+        expect(runtime.isRunning, isFalse);
+        expect(proxyHandoff.ownsNativeSystemProxy, isFalse);
+      } finally {
+        if (!release.isCompleted) release.complete();
+        if (runtime.isRunning) await runtime.stop();
+        await proxyHandoff.close();
+      }
+    },
+  );
   test('handoff publishes settled state after start and stop', () async {
     final transitions = <bool>[];
     final subscription = handoff.busyChanges.listen(transitions.add);
@@ -764,4 +946,9 @@ class _Child implements Process {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _UnstoppableChild extends _Child {
+  @override
+  bool kill([ProcessSignal signal = ProcessSignal.sigterm]) => false;
 }
