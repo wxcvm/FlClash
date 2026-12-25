@@ -1,4 +1,5 @@
 import 'package:fl_clash/core/android_core_insight.dart';
+import 'package:fl_clash/l10n/l10n_en.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -158,5 +159,125 @@ void main() {
     );
     expect(residual.nativeRunning, isFalse);
     expect(residual.canStopNative, isTrue);
+  });
+
+  group('native start disposition', () {
+    const mihomo = AndroidNativeStatus(
+      available: true,
+      engine: 'mihomo',
+      nativeOwner: false,
+      state: 'STARTED',
+      startedAt: 12,
+    );
+    const restored = AndroidNativeStatus(
+      available: true,
+      engine: 'mihomo',
+      nativeOwner: false,
+      state: 'STARTED',
+      startedAt: 34,
+    );
+    const idle = AndroidNativeStatus(
+      available: true,
+      engine: 'idle',
+      nativeOwner: false,
+      state: 'STOPPED',
+    );
+    const concord = AndroidNativeStatus(
+      available: true,
+      engine: 'concord',
+      nativeOwner: true,
+      state: 'STARTED',
+      startedAt: 56,
+    );
+    const rejected = AndroidNativeStartResult(
+      started: false,
+      restoredMihomo: false,
+      error: 'untrusted native detail',
+    );
+    const rolledBack = AndroidNativeStartResult(
+      started: false,
+      restoredMihomo: true,
+      error: 'untrusted native detail',
+    );
+    const startedResult = AndroidNativeStartResult(
+      started: true,
+      restoredMihomo: false,
+      error: '',
+    );
+
+    AndroidNativeStartDisposition classify(
+      AndroidNativeStartResult result,
+      AndroidNativeStatus? after, {
+      AndroidNativeStatus? before = mihomo,
+      bool refreshFailed = false,
+    }) => AndroidNativeStartDisposition.fromResult(
+      result,
+      before: before,
+      after: after,
+      refreshFailed: refreshFailed,
+      expectedEngine: 'concord',
+    );
+
+    test('distinguishes preserved, restored and only observed Mihomo', () {
+      expect(
+        classify(rejected, mihomo),
+        AndroidNativeStartDisposition.rejectedMihomoPreserved,
+      );
+      expect(
+        classify(rolledBack, restored),
+        AndroidNativeStartDisposition.rejectedMihomoRestored,
+      );
+      expect(
+        classify(rejected, restored),
+        AndroidNativeStartDisposition.rejectedMihomoObserved,
+      );
+    });
+
+    test('does not claim fallback when state is unavailable', () {
+      expect(
+        classify(rolledBack, mihomo, refreshFailed: true),
+        AndroidNativeStartDisposition.rejectedUnconfirmed,
+      );
+      expect(
+        classify(rolledBack, null),
+        AndroidNativeStartDisposition.rejectedUnconfirmed,
+      );
+      expect(
+        classify(rolledBack, idle),
+        AndroidNativeStartDisposition.rejectedStopped,
+      );
+    });
+
+    test('failure presentation never includes native error details', () {
+      final l = AppLocalizationsEn();
+      for (final observed in [mihomo, restored, idle, null]) {
+        final message = classify(rejected, observed).failureMessage(l);
+        expect(message, contains(l.engineRejected));
+        expect(message, isNot(contains(rejected.error)));
+      }
+      expect(
+        classify(rolledBack, restored).failureMessage(l),
+        l.engineFallback(l.engineRejected),
+      );
+      expect(
+        classify(rolledBack, mihomo, refreshFailed: true).failureMessage(l),
+        contains(l.unknown),
+      );
+    });
+
+    test('success acknowledgement is distinct from settled observation', () {
+      expect(
+        classify(startedResult, concord),
+        AndroidNativeStartDisposition.started,
+      );
+      expect(
+        classify(startedResult, mihomo),
+        AndroidNativeStartDisposition.startedUnconfirmed,
+      );
+      expect(
+        classify(startedResult, concord, refreshFailed: true),
+        AndroidNativeStartDisposition.startedUnconfirmed,
+      );
+    });
   });
 }
