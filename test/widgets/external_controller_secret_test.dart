@@ -3,12 +3,13 @@ import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
-import 'package:fl_clash/views/config/general.dart';
+import 'package:fl_clash/views/config/network.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prism_ui/prism_ui.dart';
 
+import '../helpers/preferences.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
 
@@ -19,7 +20,8 @@ void main() {
 
   late ProviderContainer container;
 
-  Future<void> pumpGeneralView(WidgetTester tester) async {
+  Future<void> pumpNetworkView(WidgetTester tester) async {
+    await mockPreferences();
     tester.view.physicalSize = const Size(1000, 3000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -37,26 +39,27 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const TestApp(child: GeneralView()),
+        child: const TestApp(child: NetworkListView()),
       ),
     );
     await tester.pumpAndSettle();
   }
 
   Future<void> tapControllerSwitch(WidgetTester tester) async {
-    await tester.tap(
-      find.descendant(
-        of: find.widgetWithText(ListRow, 'External controller'),
-        matching: find.byType(Switch),
-      ),
+    final target = find.descendant(
+      of: find.widgetWithText(ListRow, 'External controller'),
+      matching: find.byType(Switch),
     );
+    expect(target, findsOneWidget);
+    await tester.ensureVisible(target);
+    await tester.tap(target);
     await tester.pumpAndSettle();
   }
 
   testWidgets('opening the controller shows the secret it was given', (
     tester,
   ) async {
-    await pumpGeneralView(tester);
+    await pumpNetworkView(tester);
     expect(find.text(_secretLabel), findsNothing);
 
     await tapControllerSwitch(tester);
@@ -71,7 +74,7 @@ void main() {
   testWidgets('a secret typed into the row replaces the generated one', (
     tester,
   ) async {
-    await pumpGeneralView(tester);
+    await pumpNetworkView(tester);
     await tapControllerSwitch(tester);
 
     await tester.tap(find.text(_secretLabel));
@@ -85,7 +88,7 @@ void main() {
   });
 
   testWidgets('the row refuses an empty secret', (tester) async {
-    await pumpGeneralView(tester);
+    await pumpNetworkView(tester);
     await tapControllerSwitch(tester);
     final generated = container.read(patchClashConfigProvider).secret;
 
@@ -102,7 +105,7 @@ void main() {
   testWidgets('closing the controller drops the secret and its row', (
     tester,
   ) async {
-    await pumpGeneralView(tester);
+    await pumpNetworkView(tester);
     await tapControllerSwitch(tester);
 
     await tapControllerSwitch(tester);
