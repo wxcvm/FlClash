@@ -1,4 +1,5 @@
 import 'package:fl_clash/common/boot_record.dart';
+import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/plugins/service.dart';
 
 /// Explains the actual Android VPN runtime without changing its configuration.
@@ -135,6 +136,63 @@ class AndroidCoreActions {
       settled && native!.state == 'STARTED' && native!.nativeEngine;
 
   bool get canStopNative => settled && native!.ownsRuntime;
+}
+
+enum AndroidNativeStartDisposition {
+  started,
+  startedUnconfirmed,
+  rejectedMihomoPreserved,
+  rejectedMihomoRestored,
+  rejectedMihomoObserved,
+  rejectedStopped,
+  rejectedUnconfirmed;
+
+  static AndroidNativeStartDisposition fromResult(
+    AndroidNativeStartResult result, {
+    required AndroidNativeStatus? before,
+    required AndroidNativeStatus? after,
+    required bool refreshFailed,
+    required String expectedEngine,
+  }) {
+    if (refreshFailed || after == null) {
+      return result.started ? startedUnconfirmed : rejectedUnconfirmed;
+    }
+    if (result.started) {
+      return after.engine == expectedEngine &&
+              after.nativeEngine &&
+              after.state == 'STARTED'
+          ? started
+          : startedUnconfirmed;
+    }
+    if (after.engine == 'mihomo' &&
+        after.state == 'STARTED' &&
+        !after.ownsRuntime) {
+      if (result.restoredMihomo) return rejectedMihomoRestored;
+      if (before != null &&
+          before.engine == 'mihomo' &&
+          before.state == 'STARTED' &&
+          before.startedAt > 0 &&
+          before.startedAt == after.startedAt) {
+        return rejectedMihomoPreserved;
+      }
+      return rejectedMihomoObserved;
+    }
+    if (after.engine == 'idle' &&
+        after.state == 'STOPPED' &&
+        !after.ownsRuntime) {
+      return rejectedStopped;
+    }
+    return rejectedUnconfirmed;
+  }
+
+  String failureMessage(AppLocalizations l) => switch (this) {
+    started || startedUnconfirmed => '',
+    rejectedMihomoRestored => l.engineFallback(l.engineRejected),
+    rejectedMihomoPreserved || rejectedMihomoObserved =>
+      '${l.engineRejected}\n${l.coreStatus}: Mihomo · ${l.running}',
+    rejectedStopped => '${l.engineRejected}\n${l.coreStatus}: ${l.notRunning}',
+    rejectedUnconfirmed => '${l.engineRejected}\n${l.coreStatus}: ${l.unknown}',
+  };
 }
 
 String androidExitLabel(AppExitReason reason) => switch (reason) {
