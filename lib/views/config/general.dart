@@ -4,7 +4,6 @@ import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/download_speed.dart';
-import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/views/config/on_demand.dart';
 import 'package:fl_clash/views/config/override.dart';
@@ -102,51 +101,6 @@ class PortItem extends ConsumerWidget {
       subtitle: Text('$mixedPort'),
       onTap: () {
         handleShowPortForm(context);
-      },
-    );
-  }
-}
-
-class HostsItem extends ConsumerWidget {
-  const HostsItem({super.key});
-
-  @override
-  Widget build(BuildContext context, ref) {
-    final appLocalizations = context.appLocalizations;
-    final hosts = ref.watch(
-      patchClashConfigProvider.select((state) => state.hosts),
-    );
-    final taken =
-        ref.watch(mitmTakeoverProvider).value?.hosts ??
-        const <String, String>{};
-    return ListItem.open(
-      title: const Text('Hosts'),
-      subtitle: Text(
-        hosts.isEmpty
-            ? appLocalizations.none
-            : appLocalizations.itemsCount(hosts.length),
-      ),
-      widget: MapEditView(
-        title: 'Hosts',
-        entries: hosts,
-        keyMaxLength: TextInputLimits.domain,
-        valueMaxLength: TextInputLimits.hostValue,
-        titleBuilder: (item) => Text(item.key),
-        subtitleBuilder: (item) => Text(
-          [
-            item.value,
-            if (taken[item.key] case final module?)
-              appLocalizations.mitmChangeReplacedBy(module),
-          ].join('\n'),
-        ),
-      ),
-      onChanged: (value) {
-        if (value is! Map<String, String>) {
-          return;
-        }
-        ref
-            .read(patchClashConfigProvider.notifier)
-            .update((state) => state.copyWith(hosts: value));
       },
     );
   }
@@ -416,22 +370,6 @@ class GeneralView extends ConsumerWidget {
     ];
   }
 
-  List<Widget> _coreItems() {
-    return [
-      const HostsItem(key: ValueKey(#hosts)),
-      ConfigToggleItem(
-        key: const ValueKey(#appendSystemDns),
-        title: (l) => l.appendSystemDns,
-        selector: networkSettingProvider.select(
-          (state) => state.appendSystemDns,
-        ),
-        onChanged: (ref, value) => ref
-            .read(networkSettingProvider.notifier)
-            .update((state) => state.copyWith(appendSystemDns: value)),
-      ),
-    ];
-  }
-
   List<Widget> _logItems() {
     return [
       _appSettingToggle(
@@ -470,7 +408,6 @@ class GeneralView extends ConsumerWidget {
           OverrideSection(
             title: appLocalizations.core,
             spec: _generalOverrideSpec,
-            items: _coreItems(),
           ),
           generateSection(
             title: appLocalizations.logsAndDiagnostics,

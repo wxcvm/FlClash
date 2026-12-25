@@ -137,7 +137,7 @@ class CoreSettingsSection extends StatelessWidget {
         ListItem.open(
           title: const Text('DNS'),
           leading: const GlyphIcon(AppGlyphs.dns),
-          widget: const DnsView(),
+          widget: const GlobalDnsSettingsView(),
         ),
 
         ?access,
