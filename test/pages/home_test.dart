@@ -10,7 +10,6 @@ import 'package:fl_clash/pages/home.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
-import 'package:fl_clash/views/config/general.dart';
 import 'package:fl_clash/views/dashboard/dashboard.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/tools.dart';
@@ -570,41 +569,36 @@ void main() {
       );
       await tester.pump();
 
-      final generalItem = find.text('General');
-      await tester.scrollUntilVisible(
-        generalItem,
-        500,
-        scrollable: find
-            .descendant(
-              of: find.byType(ToolsView),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
+      final tools = find.byType(ToolsView);
+      final scrollable = find
+          .descendant(of: tools, matching: find.byType(Scrollable))
+          .first;
+      final logItem = find.descendant(of: tools, matching: find.text('Logcat'));
+      await tester.scrollUntilVisible(logItem, 500, scrollable: scrollable);
       await tester.pumpAndSettle();
-      await tester.ensureVisible(generalItem);
-      await tester.pumpAndSettle();
-      await tester.tap(generalItem);
-      await tester.pumpAndSettle();
-      expect(find.byType(GeneralView), findsOneWidget);
-
-      final logItem = find.text('Logcat');
-      await tester.scrollUntilVisible(
-        logItem,
-        500,
-        scrollable: find
-            .descendant(
-              of: find.byType(GeneralView),
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
-      await tester.pump();
+      await tester.ensureVisible(logItem);
       await tester.tap(logItem);
       await tester.pumpAndSettle();
 
       expect(container.read(appSettingProvider).openLogs, isTrue);
-      expect(find.byType(GeneralView), findsOneWidget);
+      expect(container.read(currentPageLabelProvider), PageLabel.tools);
+      expect(tools, findsOneWidget);
+      expect(logItem, findsOneWidget);
+      expect(
+        find.descendant(of: tools, matching: find.text('Logs')),
+        findsOneWidget,
+      );
+
+      await tester.ensureVisible(logItem);
+      await tester.tap(logItem);
+      await tester.pumpAndSettle();
+      expect(container.read(appSettingProvider).openLogs, isFalse);
+      expect(container.read(currentPageLabelProvider), PageLabel.tools);
+      expect(tools, findsOneWidget);
+      expect(
+        find.descendant(of: tools, matching: find.text('Logs')),
+        findsNothing,
+      );
       expect(tester.takeException(), isNull);
     },
   );
