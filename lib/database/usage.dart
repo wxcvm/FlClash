@@ -151,30 +151,86 @@ class UsageUnclassifiedReceipts extends Table {
   Set<Column> get primaryKey => {engine, epoch, sequence};
 }
 
+@DataClassName('UsageUnclassifiedEpochRow')
+class UsageUnclassifiedEpochs extends Table {
+  TextColumn get engine => text()();
+  TextColumn get epoch => text()();
+  BoolColumn get retired => boolean()();
+
+  @override
+  Set<Column> get primaryKey => {engine, epoch};
+}
+
+@DataClassName('UsageUnclassifiedHourRow')
+class UsageUnclassifiedHours extends Table {
+  TextColumn get engine => text()();
+  IntColumn get day => integer()();
+  IntColumn get hour => integer()();
+  IntColumn get up => integer()();
+  IntColumn get down => integer()();
+
+  @override
+  Set<Column> get primaryKey => {engine, day, hour};
+}
+
 /// A file of its own, so a backup of the app's database carries no browsing
 /// history, and neither a migration nor damage here reaches the user's data.
 @DriftDatabase(
-  tables: [UsageHours, UsageRecords, UsageMarks, UsageUnclassifiedReceipts],
+  tables: [
+    UsageHours,
+    UsageRecords,
+    UsageMarks,
+    UsageUnclassifiedReceipts,
+    UsageUnclassifiedEpochs,
+    UsageUnclassifiedHours,
+  ],
 )
 class UsageDatabase extends _$UsageDatabase {
   UsageDatabase([QueryExecutor? executor])
     : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) => transaction(() async {
-      if (from < 2) {
-        final table = await customSelect(
-          'SELECT name FROM sqlite_master WHERE type = ? AND name = ?',
-          variables: [
-            const Variable('table'),
-            Variable(usageUnclassifiedReceipts.actualTableName),
-          ],
-        ).getSingleOrNull();
-        if (table == null) await m.createTable(usageUnclassifiedReceipts);
+      if (from < 3) {
+        for (final table in <TableInfo<Table, Object?>>[
+          usageUnclassifiedReceipts,
+          usageUnclassifiedEpochs,
+          usageUnclassifiedHours,
+        ]) {
+          final exists = await customSelect(
+            'SELECT name FROM sqlite_master WHERE type = ? AND name = ?',
+            variables: [
+              const Variable('table'),
+              Variable(table.actualTableName),
+            ],
+          ).getSingleOrNull();
+          if (exists == null) await m.createTable(table);
+        }
+        final origins =
+            await (selectOnly(usageUnclassifiedReceipts, distinct: true)
+                  ..addColumns([
+                    usageUnclassifiedReceipts.engine,
+                    usageUnclassifiedReceipts.epoch,
+                  ]))
+                .get();
+        for (final origin in origins) {
+          final engine = origin.read(usageUnclassifiedReceipts.engine)!;
+          final epoch = origin.read(usageUnclassifiedReceipts.epoch)!;
+          if (await _findEpoch(engine, epoch) == null) {
+            await into(usageUnclassifiedEpochs).insert(
+              UsageUnclassifiedEpochsCompanion.insert(
+                engine: engine,
+                epoch: epoch,
+                retired: true,
+              ),
+            );
+            await _compactEpoch(engine, epoch);
+          }
+        }
       }
     }),
   );
@@ -280,6 +336,67 @@ class UsageDatabase extends _$UsageDatabase {
     return day;
   }
 
+  Future<UsageUnclassifiedEpochRow?> _findEpoch(String engine, String epoch) =>
+      (select(usageUnclassifiedEpochs)
+            ..where((t) => t.engine.equals(engine) & t.epoch.equals(epoch)))
+          .getSingleOrNull();
+
+  Future<bool> beginUnclassifiedEpoch({
+    required String engine,
+    required String epoch,
+  }) => transaction(() async {
+    if (engine.isEmpty || epoch.isEmpty) throw ArgumentError('Invalid epoch');
+    final known = await _findEpoch(engine, epoch);
+    if (known != null) return !known.retired;
+    final active = await (select(
+      usageUnclassifiedEpochs,
+    )..where((t) => t.retired.equals(false))).get();
+    for (final row in active) {
+      await _retireEpoch(row.engine, row.epoch);
+    }
+    await into(usageUnclassifiedEpochs).insert(
+      UsageUnclassifiedEpochsCompanion.insert(
+        engine: engine,
+        epoch: epoch,
+        retired: false,
+      ),
+    );
+    return true;
+  });
+
+  Future<bool> finalizeUnclassifiedEpoch({
+    required String engine,
+    required String epoch,
+  }) => transaction(() async {
+    final known = await _findEpoch(engine, epoch);
+    if (known == null || known.retired) return false;
+    await _retireEpoch(engine, epoch);
+    return true;
+  });
+
+  Future<void> _retireEpoch(String engine, String epoch) async {
+    await _compactEpoch(engine, epoch);
+    await (update(usageUnclassifiedEpochs)
+          ..where((t) => t.engine.equals(engine) & t.epoch.equals(epoch)))
+        .write(const UsageUnclassifiedEpochsCompanion(retired: Value(true)));
+  }
+
+  Future<void> _compactEpoch(String engine, String epoch) async {
+    await customInsert(
+      'INSERT INTO usage_unclassified_hours (engine, day, hour, up, down) '
+      'SELECT engine, day, hour, SUM(up), SUM(down) '
+      'FROM usage_unclassified_receipts WHERE engine = ? AND epoch = ? '
+      'GROUP BY engine, day, hour '
+      'ON CONFLICT (engine, day, hour) DO UPDATE SET '
+      'up = up + excluded.up, down = down + excluded.down',
+      variables: [Variable(engine), Variable(epoch)],
+      updates: {usageUnclassifiedHours},
+    );
+    await (delete(
+      usageUnclassifiedReceipts,
+    )..where((t) => t.engine.equals(engine) & t.epoch.equals(epoch))).go();
+  }
+
   Future<bool> ingestUnclassified(
     DateTime observedAt,
     UsageUnclassifiedEntry entry,
@@ -292,6 +409,8 @@ class UsageDatabase extends _$UsageDatabase {
         entry.down < 0) {
       throw ArgumentError('Invalid unclassified traffic');
     }
+    final epoch = await _findEpoch(receipt.engine, receipt.epoch);
+    if (epoch == null || epoch.retired) return false;
     final local = observedAt.toLocal();
     final day = usageDay(local);
     final existing =
@@ -325,23 +444,17 @@ class UsageDatabase extends _$UsageDatabase {
     return true;
   });
 
-  Future<Map<int, UsageHistoryTotals>> historyHours(int day) => _historySums(
-    () => hours(day),
-    usageUnclassifiedReceipts.hour,
-    usageUnclassifiedReceipts.day.equals(day),
-  );
+  Future<Map<int, UsageHistoryTotals>> historyHours(int day) =>
+      _historySums(() => hours(day), true, day, day);
 
   Future<Map<int, UsageHistoryTotals>> historyDays(int from, int to) =>
-      _historySums(
-        () => days(from, to),
-        usageUnclassifiedReceipts.day,
-        usageUnclassifiedReceipts.day.isBetweenValues(from, to),
-      );
+      _historySums(() => days(from, to), false, from, to);
 
   Future<Map<int, UsageHistoryTotals>> _historySums(
     Future<Map<int, UsageSum>> Function() classified,
-    GeneratedColumn<int> key,
-    Expression<bool> where,
+    bool byHour,
+    int from,
+    int to,
   ) => transaction(() async {
     final sums = {
       for (final item in (await classified()).entries)
@@ -352,10 +465,39 @@ class UsageDatabase extends _$UsageDatabase {
           directDown: item.value.directDown,
         ),
     };
-    final up = usageUnclassifiedReceipts.up.sum();
-    final down = usageUnclassifiedReceipts.down.sum();
+    final receipts = usageUnclassifiedReceipts;
+    final compacted = usageUnclassifiedHours;
+    await _addUnclassifiedSums(
+      sums,
+      receipts,
+      byHour ? receipts.hour : receipts.day,
+      receipts.day.isBetweenValues(from, to),
+      receipts.up,
+      receipts.down,
+    );
+    await _addUnclassifiedSums(
+      sums,
+      compacted,
+      byHour ? compacted.hour : compacted.day,
+      compacted.day.isBetweenValues(from, to),
+      compacted.up,
+      compacted.down,
+    );
+    return sums;
+  });
+
+  Future<void> _addUnclassifiedSums(
+    Map<int, UsageHistoryTotals> sums,
+    TableInfo<Table, Object?> table,
+    GeneratedColumn<int> key,
+    Expression<bool> where,
+    GeneratedColumn<int> upColumn,
+    GeneratedColumn<int> downColumn,
+  ) async {
+    final up = upColumn.sum();
+    final down = downColumn.sum();
     final rows =
-        await (selectOnly(usageUnclassifiedReceipts)
+        await (selectOnly(table)
               ..addColumns([key, up, down])
               ..where(where)
               ..groupBy([key]))
@@ -367,19 +509,24 @@ class UsageDatabase extends _$UsageDatabase {
         down: row.read(down)!,
       );
     }
-    return sums;
-  });
+  }
 
   Future<void> clearHistory() => transaction(() async {
     await delete(usageRecords).go();
     await delete(usageHours).go();
     await delete(usageMarks).go();
     await delete(usageUnclassifiedReceipts).go();
+    await delete(usageUnclassifiedHours).go();
+    await (update(usageUnclassifiedEpochs)
+          ..where((t) => t.retired.equals(false)))
+        .write(const UsageUnclassifiedEpochsCompanion(retired: Value(true)));
   });
 
   Future<bool> historyRecorded() => transaction(() async {
     return await recorded() ||
         await (select(usageUnclassifiedReceipts)..limit(1)).getSingleOrNull() !=
+            null ||
+        await (select(usageUnclassifiedHours)..limit(1)).getSingleOrNull() !=
             null;
   });
 
