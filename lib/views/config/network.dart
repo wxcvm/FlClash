@@ -1,15 +1,11 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/common/windows_adguard_dns.dart';
 import 'package:fl_clash/common/mitm_network.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/features/form/form.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/config.dart';
-import 'package:fl_clash/providers/action.dart';
-import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/providers/mitm.dart';
 import 'package:fl_clash/views/config/general.dart';
 import 'package:fl_clash/views/config/override.dart';
@@ -562,89 +558,6 @@ class VpnSections extends ConsumerWidget {
   }
 }
 
-/// AdGuard owns its DNS server choice. FlClash only switches Mihomo's
-/// generated upstreams to the Windows resolver; the saved DNS config is intact.
-class WindowsAdGuardDnsItem extends ConsumerStatefulWidget {
-  const WindowsAdGuardDnsItem({super.key});
-
-  @override
-  ConsumerState<WindowsAdGuardDnsItem> createState() =>
-      _WindowsAdGuardDnsItemState();
-}
-
-class _WindowsAdGuardDnsItemState extends ConsumerState<WindowsAdGuardDnsItem> {
-  bool? _enabled;
-  bool _busy = false;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_load());
-  }
-
-  Future<void> _load() async {
-    final enabled = await preferences.getFollowWindowsSystemDns();
-    if (mounted) setState(() => _enabled = enabled);
-  }
-
-  Future<void> _toggle() async {
-    final enabled = _enabled;
-    if (enabled == null || _busy) return;
-    final l = context.appLocalizations;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final accepted = await dialogs.showMessage(
-        title: l.adguardDnsModeTitle,
-        message: TextSpan(
-          text: enabled
-              ? l.adguardDnsRestorePreview
-              : l.adguardDnsSystemPreview,
-        ),
-        confirmText: enabled ? l.adguardDnsProfileMode : l.adguardDnsSystemMode,
-      );
-      if (accepted != true || !mounted) return;
-      final setup = ref.read(setupActionProvider.notifier);
-      await updateWindowsDnsPreference(
-        previous: enabled,
-        coreRunning: ref.read(isStartProvider),
-        save: preferences.setFollowWindowsSystemDns,
-        apply: () => setup.applyProfile(force: true),
-      );
-    } catch (error) {
-      if (mounted) setState(() => _error = compactError(error));
-    } finally {
-      final saved = await preferences.getFollowWindowsSystemDns();
-      if (mounted) {
-        setState(() {
-          _enabled = saved;
-          _busy = false;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = _enabled;
-    return ListItem(
-      title: Text(context.appLocalizations.adguardDnsModeTitle),
-      subtitle: Text(
-        _error ??
-            (enabled == null
-                ? context.appLocalizations.loading
-                : enabled
-                ? 'Mihomo · ${context.appLocalizations.adguardDnsSystemMode}'
-                : 'Mihomo · ${context.appLocalizations.adguardDnsProfileMode}'),
-      ),
-      onTap: _busy || enabled == null ? null : _toggle,
-    );
-  }
-}
-
 class SystemProxySection extends ConsumerWidget {
   const SystemProxySection({super.key});
 
@@ -658,7 +571,6 @@ class SystemProxySection extends ConsumerWidget {
       title: appLocalizations.system,
       items: [
         const SystemProxyItem(),
-        if (system.isWindows) const WindowsAdGuardDnsItem(),
         const PacModeItem(),
         if (pacMode) const PacScriptItem() else const BypassDomainItem(),
         if (system.isWindows) const LoopbackItem(),
