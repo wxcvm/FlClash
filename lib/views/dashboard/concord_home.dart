@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/concord_features.dart';
@@ -21,10 +22,94 @@ class ConcordHome extends ConsumerStatefulWidget {
   ConsumerState<ConcordHome> createState() => _ConcordHomeState();
 }
 
-class _ConcordHomeState extends ConsumerState<ConcordHome>
+class _ConcordHomeState extends ConsumerState<ConcordHome> {
+  int _page = 0;
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    final titles = [l.dashboard, l.proxies, l.tools];
+    const icons = [AppGlyphs.dashboard, AppGlyphs.proxies, AppGlyphs.tools];
+    final label = _page == 0 ? PageLabel.dashboard : PageLabel.proxies;
+    return Surface(
+      color: SurfaceLevel.page.colorOf(context.colorScheme),
+      child: Column(
+        children: [
+          Expanded(
+            child: _page == 2
+                ? const ToolsView()
+                : ConcordRuntimePage(
+                    key: ValueKey(label),
+                    startedAt: widget.startedAt,
+                    page: label,
+                    onBusyChanged: (busy) => setState(() => _busy = busy),
+                  ),
+          ),
+          NavigationBar(
+            destinations: [
+              for (final (index, glyph) in icons.indexed)
+                NavigationDestination(
+                  icon: AnimatedGlyph(glyph: glyph, filled: _page == index),
+                  label: titles[index],
+                ),
+            ],
+            selectedIndex: _page,
+            onDestinationSelected: (index) {
+              if (_busy || _page == index) return;
+              setState(() => _page = index);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ConcordRuntimePage extends StatelessWidget {
+  const ConcordRuntimePage({
+    super.key,
+    required this.startedAt,
+    required this.page,
+    this.onBusyChanged,
+  }) : assert(page == PageLabel.dashboard || page == PageLabel.proxies);
+
+  final int startedAt;
+  final PageLabel page;
+  final ValueChanged<bool>? onBusyChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return _ConcordRuntimePage(
+      key: ValueKey((startedAt, page)),
+      startedAt: startedAt,
+      page: page,
+      onBusyChanged: onBusyChanged,
+    );
+  }
+}
+
+class _ConcordRuntimePage extends ConsumerStatefulWidget {
+  const _ConcordRuntimePage({
+    super.key,
+    required this.startedAt,
+    required this.page,
+    this.onBusyChanged,
+  });
+
+  final int startedAt;
+  final PageLabel page;
+  final ValueChanged<bool>? onBusyChanged;
+
+  @override
+  ConsumerState<_ConcordRuntimePage> createState() =>
+      _ConcordRuntimePageState();
+}
+
+class _ConcordRuntimePageState extends ConsumerState<_ConcordRuntimePage>
     with WidgetsBindingObserver {
   final _service = Service();
-  int _page = 0;
+  bool get _isDashboard => widget.page == PageLabel.dashboard;
   int _revision = 0;
   bool _busy = false;
   bool _failed = false;
@@ -36,7 +121,8 @@ class _ConcordHomeState extends ConsumerState<ConcordHome>
     return mounted &&
         owner?.engine == 'concord' &&
         owner?.startedAt == widget.startedAt &&
-        owner?.state == 'STARTED';
+        owner?.state == 'STARTED' &&
+        !_service.nativeStatusUnavailable.value;
   }
 
   @override
@@ -63,9 +149,9 @@ class _ConcordHomeState extends ConsumerState<ConcordHome>
   Future<void> _refresh() async {
     _timer?.cancel();
     final revision = ++_revision;
-    if (_page == 2 || !_current) return;
+    if (!_current) return;
     try {
-      final snapshot = await (_page == 1
+      final snapshot = await (!_isDashboard
           ? _service.getNativeSnapshot()
           : _service.getNativeStatusSnapshot());
       if (!_current || revision != _revision) return;
@@ -76,7 +162,7 @@ class _ConcordHomeState extends ConsumerState<ConcordHome>
     } catch (_) {
       if (_current && revision == _revision) setState(() => _failed = true);
     }
-    if (_current && revision == _revision && _page == 0 && !_failed) {
+    if (_current && revision == _revision && _isDashboard && !_failed) {
       _timer = Timer(const Duration(seconds: 1), _refresh);
     }
   }
@@ -84,6 +170,7 @@ class _ConcordHomeState extends ConsumerState<ConcordHome>
   Future<void> _perform(Future<void> Function() operation) async {
     if (!_current || _busy) return;
     setState(() => _busy = true);
+    widget.onBusyChanged?.call(true);
     _timer?.cancel();
     _revision++;
     try {
@@ -91,8 +178,11 @@ class _ConcordHomeState extends ConsumerState<ConcordHome>
     } catch (_) {
       if (mounted) dialogs.showBanner(context.appLocalizations.engineUpdated);
     } finally {
-      if (mounted) setState(() => _busy = false);
-      if (_current && _page == 0) unawaited(_refresh());
+      if (mounted) {
+        setState(() => _busy = false);
+        widget.onBusyChanged?.call(false);
+      }
+      if (_current && _isDashboard) unawaited(_refresh());
     }
   }
 
@@ -126,8 +216,9 @@ class _ConcordHomeState extends ConsumerState<ConcordHome>
     } catch (_) {
       commonPrint.log('Usage flush failed at disconnect');
     }
-    if (_current && !await _service.stopNativeCore())
+    if (_current && !await _service.stopNativeCore()) {
       throw StateError('VPN not stopped');
+    }
   }
 
   Iterable<Map> get _groups => (_data?['groups'] as List? ?? const [])
@@ -160,7 +251,7 @@ class _ConcordHomeState extends ConsumerState<ConcordHome>
               leading: const GlyphIcon(AppGlyphs.refresh),
               onTap: _refresh,
             ),
-          if (_page == 0) ...[
+          if (_isDashboard) ...[
             generateSection(
               items: [
                 ListItem.open(
@@ -234,38 +325,6 @@ class _ConcordHomeState extends ConsumerState<ConcordHome>
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
-    final titles = [l.dashboard, l.proxies, l.tools];
-    const icons = [AppGlyphs.dashboard, AppGlyphs.proxies, AppGlyphs.tools];
-    return Surface(
-      color: SurfaceLevel.page.colorOf(context.colorScheme),
-      child: Column(
-        children: [
-          Expanded(
-            child: _page == 2
-                ? const ToolsView()
-                : _body(context, titles[_page]),
-          ),
-          NavigationBar(
-            destinations: [
-              for (final (index, glyph) in icons.indexed)
-                NavigationDestination(
-                  icon: AnimatedGlyph(glyph: glyph, filled: _page == index),
-                  label: titles[index],
-                ),
-            ],
-            selectedIndex: _page,
-            onDestinationSelected: (index) {
-              if (_busy || _page == index) return;
-              setState(() {
-                _page = index;
-                _data = null;
-                _failed = false;
-              });
-              unawaited(_refresh());
-            },
-          ),
-        ],
-      ),
-    );
+    return _body(context, _isDashboard ? l.dashboard : l.proxies);
   }
 }
