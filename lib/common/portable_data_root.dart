@@ -1,5 +1,7 @@
 import 'package:path/path.dart' as p;
 
+const portableDataDirectoryName = 'portable-data';
+
 enum PortableRootStatus { ready, readOnly, invalid, conflict }
 
 typedef PortableRootEvidence = ({
@@ -32,7 +34,7 @@ String resolveDataRoot({
     throw const PortableRootException(PortableRootStatus.invalid);
   }
   final directory = paths.dirname(paths.normalize(executablePath));
-  final candidate = paths.join(directory, 'portable-data');
+  final candidate = paths.join(directory, portableDataDirectoryName);
   final evidence = inspectPortable(candidate);
   if (evidence.status != PortableRootStatus.ready) {
     throw PortableRootException(evidence.status);
@@ -47,7 +49,10 @@ String resolveDataRoot({
   ].every(paths.isAbsolute)) {
     throw const PortableRootException(PortableRootStatus.invalid);
   }
-  final expected = paths.join(canonicalExecutableDirectory, 'portable-data');
+  final expected = paths.join(
+    canonicalExecutableDirectory,
+    portableDataDirectoryName,
+  );
   if (!paths.equals(expected, canonicalPortableRoot)) {
     throw const PortableRootException(PortableRootStatus.invalid);
   }
