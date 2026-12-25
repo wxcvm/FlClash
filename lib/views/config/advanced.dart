@@ -98,7 +98,13 @@ class AdvancedConfigView extends ConsumerWidget {
 }
 
 class CoreSettingsSection extends StatelessWidget {
-  const CoreSettingsSection({super.key, this.access});
+  const CoreSettingsSection({
+    super.key,
+    this.access,
+    this.canonicalProfilesAvailable = false,
+  });
+
+  final bool canonicalProfilesAvailable;
 
   final Widget? access;
 
@@ -116,7 +122,9 @@ class CoreSettingsSection extends StatelessWidget {
               builder: (_, core, _) => Text(core.label(appLocalizations)),
             ),
             leading: const GlyphIcon(AppGlyphs.cpu),
-            builder: (_) => _coreView(),
+            builder: (_) => _coreView(
+              canonicalProfilesAvailable: canonicalProfilesAvailable,
+            ),
           ),
         ListItem.open(
           title: Text(appLocalizations.network),
@@ -133,7 +141,7 @@ class CoreSettingsSection extends StatelessWidget {
         ),
 
         ?access,
-        const TailnetEntry(),
+        TailnetEntry(canonicalProfilesAvailable: canonicalProfilesAvailable),
       ],
     );
   }
@@ -144,10 +152,12 @@ class ConcordMitmSection extends ConsumerWidget {
     super.key,
     required this.isAndroid,
     this.last = false,
+    this.canonicalProfilesAvailable = false,
   });
 
   final bool isAndroid;
   final bool last;
+  final bool canonicalProfilesAvailable;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -172,7 +182,9 @@ class ConcordMitmSection extends ConsumerWidget {
             title: Text(appLocalizations.httpsDecryption),
             subtitle: Text(appLocalizations.engineConnectFirst),
             leading: const GlyphIcon(AppGlyphs.lockOpen),
-            builder: (_) => _coreView(),
+            builder: (_) => _coreView(
+              canonicalProfilesAvailable: canonicalProfilesAvailable,
+            ),
           ),
         const MitmModulesItem(),
         const MitmHostnameItem(),
@@ -187,12 +199,17 @@ class ConcordMitmSection extends ConsumerWidget {
   }
 }
 
-Widget _coreView() => system.isDesktop
+Widget _coreView({required bool canonicalProfilesAvailable}) => system.isDesktop
     ? const NativeCoreView()
-    : const AndroidCoreView(readOnly: false);
+    : AndroidCoreView(
+        readOnly: false,
+        canonicalProfilesAvailable: canonicalProfilesAvailable,
+      );
 
 class TailnetEntry extends ConsumerWidget {
-  const TailnetEntry({super.key});
+  const TailnetEntry({super.key, this.canonicalProfilesAvailable = false});
+
+  final bool canonicalProfilesAvailable;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -211,14 +228,18 @@ class TailnetEntry extends ConsumerWidget {
               ? l.engineRestart
               : l.engineConnectFirst,
         ),
-        builder: (_) => const _TailnetSettings(),
+        builder: (_) => _TailnetSettings(
+          canonicalProfilesAvailable: canonicalProfilesAvailable,
+        ),
       ),
     );
   }
 }
 
 class _TailnetSettings extends ConsumerStatefulWidget {
-  const _TailnetSettings();
+  const _TailnetSettings({required this.canonicalProfilesAvailable});
+
+  final bool canonicalProfilesAvailable;
 
   @override
   ConsumerState<_TailnetSettings> createState() => _TailnetSettingsState();
@@ -271,7 +292,10 @@ class _TailnetSettingsState extends ConsumerState<_TailnetSettings> {
                 ListItem.open(
                   title: Text(l.core),
                   subtitle: Text(l.engineConnectFirst),
-                  builder: (_) => _coreView(),
+                  builder: (_) => _coreView(
+                    canonicalProfilesAvailable:
+                        widget.canonicalProfilesAvailable,
+                  ),
                 ),
             ],
           ),

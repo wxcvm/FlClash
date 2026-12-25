@@ -11,6 +11,7 @@ import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/providers/mitm.dart';
+import 'package:fl_clash/views/config/general.dart';
 import 'package:fl_clash/views/config/override.dart';
 import 'package:fl_clash/views/config/tun.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -701,12 +702,14 @@ class NetworkListView extends StatelessWidget {
       children: [
         if (system.isAndroid) const VpnSections(),
         if (system.isDesktop) const SystemProxySection(),
+        const NetworkInboundSection(),
         const NetworkOptionsSection(),
         TunSection(
           isDesktop: system.isDesktop,
           isLinux: system.isLinux,
           isWindows: system.isWindows,
         ),
+        const NetworkConnectionSection(),
         generateSection(
           title: context.appLocalizations.outbound,
           items: outboundItems(

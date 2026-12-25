@@ -262,6 +262,90 @@ ConfigToggleItem _appSettingToggle({
   );
 }
 
+class NetworkInboundSection extends ConsumerWidget {
+  const NetworkInboundSection({super.key});
+
+  List<Widget> _inboundItems({
+    required bool authentication,
+    required bool externalController,
+  }) {
+    return [
+      const PortItem(),
+      _clashToggle(
+        title: (l) => l.allowLan,
+        select: (state) => state.allowLan,
+        update: (state, value) => state.copyWith(allowLan: value),
+      ),
+      _clashToggle(
+        title: (l) => l.externalController,
+        select: (state) =>
+            state.externalController == ExternalControllerStatus.open,
+        update: (state, value) => state
+            .copyWith(
+              externalController: value
+                  ? ExternalControllerStatus.open
+                  : ExternalControllerStatus.close,
+            )
+            .ensureControllerSecret(),
+      ),
+      if (externalController) const ExternalControllerSecretItem(),
+      const AuthenticationItem(),
+      if (authentication) ...const [
+        AuthenticationAccountItem(),
+        AuthenticationPasswordItem(),
+      ],
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final appLocalizations = context.appLocalizations;
+    final authentication = ref.watch(
+      networkSettingProvider.select((state) => state.authentication.enable),
+    );
+    final externalController = ref.watch(
+      patchClashConfigProvider.select(
+        (state) => state.externalController == ExternalControllerStatus.open,
+      ),
+    );
+    return generateSection(
+      title: appLocalizations.inbound,
+      items: _inboundItems(
+        authentication: authentication,
+        externalController: externalController,
+      ),
+      footer: appLocalizations.externalControllerDesc,
+    );
+  }
+}
+
+class NetworkConnectionSection extends StatelessWidget {
+  const NetworkConnectionSection({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return generateSection(
+      title: context.appLocalizations.connection,
+      items: [
+        _clashToggle(
+          title: (l) => l.alwaysFindProcess,
+          select: (state) => state.findProcessMode == FindProcessMode.always,
+          update: (state, value) => state.copyWith(
+            findProcessMode: value
+                ? FindProcessMode.always
+                : FindProcessMode.strict,
+          ),
+        ),
+        _appSettingToggle(
+          title: (l) => l.autoCloseConnections,
+          select: (state) => state.closeConnections,
+          update: (state, value) => state.copyWith(closeConnections: value),
+        ),
+      ],
+    );
+  }
+}
+
 class GeneralView extends ConsumerWidget {
   const GeneralView({super.key});
 
@@ -309,56 +393,10 @@ class GeneralView extends ConsumerWidget {
     ];
   }
 
-  List<Widget> _inboundItems({
-    required bool authentication,
-    required bool externalController,
-  }) {
-    return [
-      const PortItem(),
-      _clashToggle(
-        title: (l) => l.allowLan,
-        select: (state) => state.allowLan,
-        update: (state, value) => state.copyWith(allowLan: value),
-      ),
-      _clashToggle(
-        title: (l) => l.externalController,
-        select: (state) =>
-            state.externalController == ExternalControllerStatus.open,
-        update: (state, value) => state
-            .copyWith(
-              externalController: value
-                  ? ExternalControllerStatus.open
-                  : ExternalControllerStatus.close,
-            )
-            .ensureControllerSecret(),
-      ),
-      if (externalController) const ExternalControllerSecretItem(),
-      const AuthenticationItem(),
-      if (authentication) ...const [
-        AuthenticationAccountItem(),
-        AuthenticationPasswordItem(),
-      ],
-    ];
-  }
-
   List<Widget> _connectionItems() {
     return [
       const DelayTestTimeoutItem(),
       const _DownloadProbeUrlItem(),
-      _clashToggle(
-        title: (l) => l.alwaysFindProcess,
-        select: (state) => state.findProcessMode == FindProcessMode.always,
-        update: (state, value) => state.copyWith(
-          findProcessMode: value
-              ? FindProcessMode.always
-              : FindProcessMode.strict,
-        ),
-      ),
-      _appSettingToggle(
-        title: (l) => l.autoCloseConnections,
-        select: (state) => state.closeConnections,
-        update: (state, value) => state.copyWith(closeConnections: value),
-      ),
       _appSettingToggle(
         title: (l) => l.onlyStatisticsProxy,
         select: (state) => state.onlyStatisticsProxy,
@@ -407,14 +445,6 @@ class GeneralView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, ref) {
     final appLocalizations = context.appLocalizations;
-    final authentication = ref.watch(
-      networkSettingProvider.select((state) => state.authentication.enable),
-    );
-    final externalController = ref.watch(
-      patchClashConfigProvider.select(
-        (state) => state.externalController == ExternalControllerStatus.open,
-      ),
-    );
     return BaseScaffold(
       title: appLocalizations.general,
       body: ListView(
@@ -432,14 +462,6 @@ class GeneralView extends ConsumerWidget {
             title: appLocalizations.requests,
             items: _requestItems(),
             footer: appLocalizations.checkCertificateDesc,
-          ),
-          generateSection(
-            title: appLocalizations.inbound,
-            items: _inboundItems(
-              authentication: authentication,
-              externalController: externalController,
-            ),
-            footer: appLocalizations.externalControllerDesc,
           ),
           generateSection(
             title: appLocalizations.connection,

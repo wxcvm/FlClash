@@ -52,7 +52,7 @@ class Navigation implements NavigationPort {
       NavigationItem(
         glyph: AppGlyphs.tools,
         label: PageLabel.tools,
-        builder: (_) => const ToolsView(),
+        builder: (_) => const ToolsView(canonicalProfilesAvailable: true),
         modes: [NavigationItemMode.desktop, NavigationItemMode.mobile],
       ),
     ];

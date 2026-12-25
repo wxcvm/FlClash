@@ -22,7 +22,13 @@ import 'disclaimer.dart';
 import 'theme.dart';
 
 class ToolsView extends ConsumerStatefulWidget {
-  const ToolsView({super.key, this.morePageBuilder});
+  const ToolsView({
+    super.key,
+    this.morePageBuilder,
+    this.canonicalProfilesAvailable = false,
+  });
+
+  final bool canonicalProfilesAvailable;
 
   final Widget Function(BuildContext, NavigationItem)? morePageBuilder;
 
@@ -111,8 +117,12 @@ class _ToolViewState extends ConsumerState<ToolsView> {
       ),
       CoreSettingsSection(
         access: system.isAndroid ? const _AccessItem() : null,
+        canonicalProfilesAvailable: widget.canonicalProfilesAvailable,
       ),
-      ConcordMitmSection(isAndroid: system.isAndroid),
+      ConcordMitmSection(
+        isAndroid: system.isAndroid,
+        canonicalProfilesAvailable: widget.canonicalProfilesAvailable,
+      ),
       _getSettingList(),
       _getOtherList(developerMode),
     ];

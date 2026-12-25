@@ -6,12 +6,16 @@ import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/config/general.dart';
+import 'package:fl_clash/views/config/network.dart';
+import 'package:fl_clash/views/config/advanced.dart';
+import 'package:fl_clash/views/tools.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
+import '../helpers/preferences.dart';
 
 import 'package:prism_ui/prism_ui.dart';
 
@@ -30,8 +34,12 @@ void main() {
 
   tearDown(() => container.dispose());
 
-  Future<void> pumpGeneralView(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1000, 3000);
+  Future<void> pumpGeneralView(
+    WidgetTester tester, {
+    Size window = const Size(1000, 3000),
+  }) async {
+    container.read(viewSizeProvider.notifier).value = window;
+    tester.view.physicalSize = window;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -125,4 +133,116 @@ void main() {
     await tester.pumpAndSettle();
     expect(config().testUrl, 'https://probe.test/204');
   });
+
+  for (final window in [const Size(1000, 3000), const Size(400, 3000)]) {
+    testWidgets(
+      'inbound and connection policy have one canonical Network editor at width ${window.width}',
+      (tester) async {
+        await mockPreferences();
+        container
+            .read(patchClashConfigProvider.notifier)
+            .update(
+              (state) => state.copyWith(
+                allowLan: false,
+                externalController: ExternalControllerStatus.close,
+                secret: '',
+                findProcessMode: FindProcessMode.strict,
+              ),
+            );
+        container
+            .read(networkSettingProvider.notifier)
+            .update(
+              (state) => state.copyWith.authentication(
+                enable: false,
+                username: '',
+                password: '',
+              ),
+            );
+        container
+            .read(appSettingProvider.notifier)
+            .update((state) => state.copyWith(closeConnections: false));
+        await pumpGeneralView(tester, window: window);
+        final l = currentAppLocalizations;
+        final labels = [
+          l.port,
+          l.allowLan,
+          l.externalController,
+          l.authentication,
+          l.alwaysFindProcess,
+          l.autoCloseConnections,
+        ];
+        for (final label in labels) {
+          expect(find.text(label), findsNothing, reason: label);
+        }
+        expect(find.text(l.userAgent), findsOneWidget);
+        expect(find.text(l.autoRun), findsOneWidget);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const TestApp(
+              child: ToolsView(canonicalProfilesAvailable: true),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(CoreSettingsSection), findsOneWidget);
+        expect(
+          tester
+              .widget<CoreSettingsSection>(find.byType(CoreSettingsSection))
+              .canonicalProfilesAvailable,
+          isTrue,
+        );
+        expect(
+          tester
+              .widget<ConcordMitmSection>(find.byType(ConcordMitmSection))
+              .canonicalProfilesAvailable,
+          isTrue,
+        );
+        expect(find.text(l.network), findsOneWidget);
+        await tester.tap(find.text(l.network));
+        await tester.pumpAndSettle();
+        expect(find.byType(NetworkListView), findsOneWidget);
+        for (final label in labels) {
+          expect(find.text(label), findsOneWidget, reason: label);
+        }
+        expect(find.byType(NetworkInboundSection), findsOneWidget);
+        expect(find.byType(NetworkConnectionSection), findsOneWidget);
+        expect(find.byType(ExternalControllerSecretItem), findsNothing);
+        expect(find.byType(AuthenticationAccountItem), findsNothing);
+        expect(find.byType(AuthenticationPasswordItem), findsNothing);
+
+        Future<void> toggle(String label) async {
+          final target = find.descendant(
+            of: find.widgetWithText(DecorationListItem, label),
+            matching: find.byType(Switch),
+          );
+          expect(target, findsOneWidget);
+          await tester.ensureVisible(target);
+          await tester.tap(target);
+          await tester.pumpAndSettle();
+        }
+
+        await toggle(l.allowLan);
+        expect(config().allowLan, isTrue);
+        await toggle(l.externalController);
+        expect(config().externalController, ExternalControllerStatus.open);
+        expect(config().secret, isNotEmpty);
+        expect(find.byType(ExternalControllerSecretItem), findsOneWidget);
+        await toggle(l.authentication);
+        final auth = container.read(networkSettingProvider).authentication;
+        expect(auth.enable, isTrue);
+        expect(auth.username, isNotEmpty);
+        expect(auth.password, isNotEmpty);
+        expect(find.byType(AuthenticationAccountItem), findsOneWidget);
+        expect(find.byType(AuthenticationPasswordItem), findsOneWidget);
+        await toggle(l.alwaysFindProcess);
+        expect(config().findProcessMode, FindProcessMode.always);
+        await toggle(l.autoCloseConnections);
+        expect(container.read(appSettingProvider).closeConnections, isTrue);
+        expect(config().generalOverrideKeys, isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 }

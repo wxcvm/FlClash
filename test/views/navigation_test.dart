@@ -1,6 +1,7 @@
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/dashboard/dashboard.dart';
+import 'package:fl_clash/views/tools.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -30,6 +31,12 @@ void main() {
       (dashboard.builder(context) as DashboardView).canonicalProfilesAvailable,
       isTrue,
     );
+    final tools = items.singleWhere((item) => item.label == PageLabel.tools);
+    expect(
+      (tools.builder(context) as ToolsView).canonicalProfilesAvailable,
+      isTrue,
+    );
+    expect(const ToolsView().canonicalProfilesAvailable, isFalse);
     final profiles = items.singleWhere(
       (item) => item.label == PageLabel.profiles,
     );
