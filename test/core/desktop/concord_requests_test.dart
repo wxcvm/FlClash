@@ -114,26 +114,29 @@ void main() {
       await next.dispose();
     },
   );
-  test('current DNS completion reports interruption once without closing connections', () async {
-    final api = _Api();
-    final feed = ConcordRequests(api);
-    final failures = <String>[];
-    feed.listen(
-      connections: (_, _, _) {},
-      dns: (_, _) {},
-      failed: failures.add,
-    );
-    api.updates.add(const ConnectionsReset(ConnectionSnapshot([])));
-    expect(feed.ready, isTrue);
-    await api.queries.close();
-    expect(failures, ['dns']);
-    expect(feed.ready, isTrue);
-    api.updates.addError(StateError('connection lost'));
-    await api.updates.close();
-    expect(failures, ['dns', 'connections']);
-    expect(feed.ready, isFalse);
-    await feed.dispose();
-  });
+  test(
+    'current DNS completion reports interruption once without closing connections',
+    () async {
+      final api = _Api();
+      final feed = ConcordRequests(api);
+      final failures = <String>[];
+      feed.listen(
+        connections: (_, _, _) {},
+        dns: (_, _) {},
+        failed: failures.add,
+      );
+      api.updates.add(const ConnectionsReset(ConnectionSnapshot([])));
+      expect(feed.ready, isTrue);
+      await api.queries.close();
+      expect(failures, ['dns']);
+      expect(feed.ready, isTrue);
+      api.updates.addError(StateError('connection lost'));
+      await api.updates.close();
+      expect(failures, ['dns', 'connections']);
+      expect(feed.ready, isFalse);
+      await feed.dispose();
+    },
+  );
 
   test('relisten and dispose retire old feed callbacks', () async {
     final api = _Api();
