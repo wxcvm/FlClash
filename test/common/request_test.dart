@@ -138,7 +138,7 @@ void main() {
     // flutter_test's mocked HttpClient answers every request with HTTP 400,
     // which Dio surfaces as a badResponse DioException.
     await expectLater(
-      request.getTextResponseForUrl('http://127.0.0.1/anything'),
+      Request().getTextResponseForUrl('http://127.0.0.1/anything'),
       throwsA(
         isA<DioException>().having(
           (e) => e.type,
@@ -151,7 +151,7 @@ void main() {
 
   test('getFileResponseForUrl propagates the typed DioException', () async {
     await expectLater(
-      request.getFileResponseForUrl('http://127.0.0.1/anything'),
+      Request().getFileResponseForUrl('http://127.0.0.1/anything'),
       throwsA(
         isA<DioException>().having(
           (e) => e.type,
