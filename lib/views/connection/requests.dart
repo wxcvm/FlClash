@@ -104,9 +104,9 @@ class _RequestsViewState extends ConsumerState<RequestsView>
   }
 
   bool _showsHttp(PatchClashConfig state) =>
-      widget.boundAndroid == null && rsFeature && httpCapturing(state);
+      rsFeature && widget.boundAndroid == null && httpCapturing(state);
   bool _offersCapture(PatchClashConfig state) =>
-      widget.boundAndroid == null && rsFeature && state.mitm.enable;
+      rsFeature && widget.boundAndroid == null && state.mitm.enable;
 
   /// The dashboard's sheet can show over this page, each refreshing its own.
   late final _refreshTag = (FunctionTag.requests, this);
