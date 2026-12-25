@@ -37,10 +37,11 @@ void main() {
 
   setUp(() => reset(core));
 
-  ProviderContainer buildContainer() {
+  ProviderContainer buildContainer([CommonAction? action]) {
     final container = ProviderContainer(
       overrides: [
         coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+        if (action != null) commonActionProvider.overrideWith(() => action),
       ],
     );
     addTearDown(container.dispose);
@@ -211,6 +212,155 @@ void main() {
       verify(() => core.getTotalTraffic(true)).called(1);
     });
 
+    for (final change in ['stop', 'restart', 'suspend', 'preference']) {
+      test('discards delayed live traffic across $change', () async {
+        final container = buildContainer();
+        final action = container.read(commonActionProvider.notifier);
+        container.read(runTimeProvider.notifier).value = 1000;
+        container.read(coreStatusProvider.notifier).value =
+            CoreStatus.connected;
+        container.read(excludeSSIDsProvider.notifier).value = ['parked'];
+        container
+            .read(appSettingProvider.notifier)
+            .update((state) => state.copyWith(onlyStatisticsProxy: false));
+        final sampled = Completer<Traffic>();
+        final total = Completer<Traffic>();
+        when(() => core.getTraffic(false)).thenAnswer((_) => sampled.future);
+        when(() => core.getTotalTraffic(false)).thenAnswer((_) => total.future);
+
+        final pending = action.updateTraffic();
+        switch (change) {
+          case 'stop':
+            container.read(runTimeProvider.notifier).value = null;
+            await container.pump();
+            container.read(runTimeProvider.notifier).value = 1000;
+          case 'restart':
+            container.read(coreStatusProvider.notifier).value =
+                CoreStatus.connecting;
+            await container.pump();
+            container.read(coreStatusProvider.notifier).value =
+                CoreStatus.connected;
+          case 'suspend':
+            container.read(currentSSIDProvider.notifier).value = 'parked';
+            await container.pump();
+            container.read(currentSSIDProvider.notifier).value = null;
+          case 'preference':
+            container
+                .read(appSettingProvider.notifier)
+                .update((state) => state.copyWith(onlyStatisticsProxy: true));
+            await container.pump();
+            container
+                .read(appSettingProvider.notifier)
+                .update((state) => state.copyWith(onlyStatisticsProxy: false));
+        }
+        await container.pump();
+        container.read(trafficsProvider.notifier).clear();
+        container.read(totalTrafficProvider.notifier).value = const Traffic();
+        sampled.complete(const Traffic(up: 10, down: 20));
+        total.complete(const Traffic(up: 100, down: 200));
+        await pending;
+
+        expect(container.read(trafficsProvider).list, isEmpty);
+        expect(container.read(totalTrafficProvider), const Traffic());
+
+        when(
+          () => core.getTraffic(false),
+        ).thenAnswer((_) async => const Traffic(up: 3, down: 4));
+        when(
+          () => core.getTotalTraffic(false),
+        ).thenAnswer((_) async => const Traffic(up: 30, down: 40));
+        await action.updateTraffic();
+        expect(container.read(trafficsProvider).list, [
+          const Traffic(up: 3, down: 4),
+        ]);
+        expect(
+          container.read(totalTrafficProvider),
+          const Traffic(up: 30, down: 40),
+        );
+      });
+    }
+
+    test('discards delayed live traffic across native handoff', () async {
+      final action = _HandoffCommonAction();
+      addTearDown(action.changes.close);
+      final container = buildContainer(action);
+      final stale = Completer<Traffic>();
+      when(() => core.getTraffic(any())).thenAnswer((_) => stale.future);
+      when(() => core.getTotalTraffic(any())).thenAnswer((_) => stale.future);
+
+      final pending = container
+          .read(commonActionProvider.notifier)
+          .updateTraffic();
+      expect(action.changes.hasListener, isTrue);
+      action.setBusy(true);
+      action.setBusy(false);
+      stale.complete(const Traffic(up: 100, down: 200));
+      await pending;
+
+      expect(container.read(trafficsProvider).list, isEmpty);
+      expect(container.read(totalTrafficProvider), const Traffic());
+      expect(action.changes.hasListener, isFalse);
+      when(
+        () => core.getTraffic(any()),
+      ).thenAnswer((_) async => const Traffic(up: 3, down: 4));
+      when(
+        () => core.getTotalTraffic(any()),
+      ).thenAnswer((_) async => const Traffic(up: 30, down: 40));
+      await action.updateTraffic();
+      expect(
+        container.read(totalTrafficProvider),
+        const Traffic(up: 30, down: 40),
+      );
+      expect(action.changes.hasListener, isFalse);
+    });
+
+    test('elapsed time ticks do not invalidate a live sample', () async {
+      final container = buildContainer();
+      container.read(runTimeProvider.notifier).value = 1000;
+      final delayed = Completer<Traffic>();
+      when(() => core.getTraffic(any())).thenAnswer((_) => delayed.future);
+      when(() => core.getTotalTraffic(any())).thenAnswer((_) => delayed.future);
+
+      final pending = container
+          .read(commonActionProvider.notifier)
+          .updateTraffic();
+      container.read(runTimeProvider.notifier).value = 2000;
+      await container.pump();
+      delayed.complete(const Traffic(up: 1, down: 2));
+      await pending;
+
+      expect(container.read(trafficsProvider).list, [
+        const Traffic(up: 1, down: 2),
+      ]);
+      expect(
+        container.read(totalTrafficProvider),
+        const Traffic(up: 1, down: 2),
+      );
+    });
+
+    test('cleans up in-flight display subscriptions on dispose', () async {
+      final action = _HandoffCommonAction();
+      addTearDown(action.changes.close);
+      final container = ProviderContainer(
+        overrides: [
+          coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+          commonActionProvider.overrideWith(() => action),
+        ],
+      );
+      final delayed = Completer<Traffic>();
+      when(() => core.getTraffic(any())).thenAnswer((_) => delayed.future);
+      when(() => core.getTotalTraffic(any())).thenAnswer((_) => delayed.future);
+
+      final pending = container
+          .read(commonActionProvider.notifier)
+          .updateTraffic();
+      expect(action.changes.hasListener, isTrue);
+      container.dispose();
+      expect(action.changes.hasListener, isFalse);
+      delayed.complete(const Traffic(up: 100, down: 200));
+      await expectLater(pending, completes);
+    });
+
     test('swallows a core failure and leaves the total untouched', () async {
       final container = buildContainer();
       final before = container.read(totalTrafficProvider);
@@ -277,4 +427,20 @@ void main() {
       );
     });
   });
+}
+
+class _HandoffCommonAction extends CommonAction {
+  final changes = StreamController<bool>.broadcast();
+  bool _busy = false;
+
+  @override
+  bool get trafficHandoffBusy => _busy;
+
+  @override
+  Stream<bool> get trafficHandoffChanges => changes.stream;
+
+  void setBusy(bool value) {
+    _busy = value;
+    changes.add(value);
+  }
 }

@@ -311,27 +311,73 @@ class CommonAction extends _$CommonAction {
     });
   }
 
+  @protected
+  bool get trafficHandoffBusy => nativeCoreHandoff.busy;
+
+  @protected
+  Stream<bool> get trafficHandoffChanges => nativeCoreHandoff.busyChanges;
+
   Future<void> updateTraffic() async {
     if (_isUpdatingTraffic || service?.nativeOwnsRuntime == true) {
       return;
     }
+    final displayRef = ref;
     _isUpdatingTraffic = true;
+    final listeners = <ProviderSubscription<Object?>>[];
+    StreamSubscription<bool>? handoff;
+    void Function()? removeDispose;
+    var stale = false;
+    void watch<T>(ProviderListenable<T> source) {
+      listeners.add(displayRef.listen(source, (_, _) => stale = true));
+    }
+
+    final proxyOnly = appSettingProvider.select(
+      (state) => state.onlyStatisticsProxy,
+    );
+    final running = runTimeProvider.select((value) => value != null);
+    Object desktopContext() => (
+      displayRef.read(running),
+      displayRef.read(suspendProvider),
+      displayRef.read(coreStatusProvider),
+      displayRef.read(proxyOnly),
+      trafficHandoffBusy,
+      nativeCoreRuntime.activeKind,
+      nativeCoreHandoff.recoveryPending,
+    );
     try {
-      final onlyStatisticsProxy = ref.read(
-        appSettingProvider.select((state) => state.onlyStatisticsProxy),
-      );
+      final onlyStatisticsProxy = displayRef.read(proxyOnly);
+      final before = system.isDesktop ? desktopContext() : null;
+      if (before != null) {
+        watch(running);
+        watch(suspendProvider);
+        watch(coreStatusProvider);
+        watch(proxyOnly);
+        handoff = trafficHandoffChanges.listen((_) => stale = true);
+        removeDispose = displayRef.onDispose(
+          () => unawaited(handoff?.cancel()),
+        );
+      }
       final [traffic, totalTraffic] = await Future.wait([
         _readTraffic(() => _core.getTraffic(onlyStatisticsProxy)),
         _readTraffic(() => _core.getTotalTraffic(onlyStatisticsProxy)),
       ]);
-      if (service?.nativeOwnsRuntime == true) return;
+      if (!displayRef.mounted || service?.nativeOwnsRuntime == true) return;
+      if (before != null &&
+          (desktopContext() != before || stale || trafficHandoffBusy)) {
+        return;
+      }
       if (traffic != null) {
-        ref.read(trafficsProvider.notifier).addTraffic(traffic);
+        displayRef.read(trafficsProvider.notifier).addTraffic(traffic);
       }
       if (totalTraffic != null) {
-        ref.read(totalTrafficProvider.notifier).value = totalTraffic;
+        displayRef.read(totalTrafficProvider.notifier).value = totalTraffic;
       }
     } finally {
+      for (final listener in listeners) {
+        listener.close();
+      }
+      if (displayRef.mounted) removeDispose?.call();
+      unawaited(handoff?.cancel());
       _isUpdatingTraffic = false;
     }
   }
