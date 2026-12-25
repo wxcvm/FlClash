@@ -15,7 +15,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'card.dart';
 
 class AndroidCoreStatusCard extends ConsumerWidget {
-  const AndroidCoreStatusCard({super.key});
+  const AndroidCoreStatusCard({
+    super.key,
+    this.canonicalProfilesAvailable = false,
+  });
+
+  final bool canonicalProfilesAvailable;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -44,7 +49,10 @@ class AndroidCoreStatusCard extends ConsumerWidget {
           onTap: () => unawaited(
             showSheet<void>(
               context: context,
-              builder: (_) => const AndroidCoreView(readOnly: false),
+              builder: (_) => AndroidCoreView(
+                readOnly: false,
+                canonicalProfilesAvailable: canonicalProfilesAvailable,
+              ),
             ),
           ),
           child: Column(
