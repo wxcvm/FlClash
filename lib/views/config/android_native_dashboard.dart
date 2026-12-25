@@ -283,6 +283,15 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
     }
   }
 
+  bool _confirmedSession(int session) {
+    final status = _service.nativeStatus.value;
+    return session > 0 &&
+        !_service.nativeStatusUnavailable.value &&
+        status?.engine == 'sing-box' &&
+        status?.state == 'STARTED' &&
+        status?.startedAt == session;
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -292,7 +301,7 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
     _continuous.disable();
     _service.nativeStatus.removeListener(_onNativeStatus);
     _cancelRequested = true;
-    if (_qualityRequested) {
+    if (_qualityRequested && _confirmedSession(_sessionStartedAt)) {
       unawaited(_service.cancelNativeQuality().catchError((Object _) {}));
     }
     super.dispose();
@@ -378,6 +387,7 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
     bool active() =>
         mounted &&
         session == _sessionStartedAt &&
+        _confirmedSession(session) &&
         !_cancelRequested &&
         (scheduledRevision == null ||
             (widget.active &&
@@ -481,7 +491,9 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
       // Stop the native stream before releasing this page's single-test slot.
       if (session == _sessionStartedAt) {
         try {
-          await _service.cancelNativeQuality();
+          if (mounted && _confirmedSession(session)) {
+            await _service.cancelNativeQuality();
+          }
         } finally {
           _qualityRequested = false;
           if (mounted)
@@ -499,6 +511,7 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
 
   Future<void> _cancelQuality() async {
     _cancelRequested = true;
+    if (!mounted || !_confirmedSession(_sessionStartedAt)) return;
     try {
       await _service.cancelNativeQuality();
     } catch (error) {
