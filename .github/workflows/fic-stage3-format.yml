@@ -1,0 +1,29 @@
+name: FIC stage3 format diagnostic
+
+on:
+  push:
+    branches: [test/fic-stage3-format-20261225]
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.3'
+          cache: false
+      - run: flutter pub get
+      - name: Read exact formatter diff
+        run: |
+          dart --version
+          dart format lib/core/usage_total_recorder.dart
+          git diff --no-ext-diff -- lib/core/usage_total_recorder.dart
