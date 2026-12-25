@@ -9,6 +9,8 @@ import 'package:fl_clash/views/config/general.dart';
 import 'package:fl_clash/views/config/network.dart';
 import 'package:fl_clash/views/config/advanced.dart';
 import 'package:fl_clash/views/tools.dart';
+import 'package:fl_clash/views/navigation.dart';
+import 'package:fl_clash/views/logs.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -241,6 +243,68 @@ void main() {
         await toggle(l.autoCloseConnections);
         expect(container.read(appSettingProvider).closeConnections, isTrue);
         expect(config().generalOverrideKeys, isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  for (final window in [const Size(1000, 3000), const Size(400, 3000)]) {
+    testWidgets(
+      'Tools diagnostics owns log setting and viewer at width ${window.width}',
+      (tester) async {
+        await mockPreferences();
+        navigationPort = navigation;
+        addTearDown(() => navigationPort = null);
+        container
+            .read(appSettingProvider.notifier)
+            .update((state) => state.copyWith(openLogs: false));
+        final logLevel = config().logLevel;
+        await pumpGeneralView(tester, window: window);
+        final l = currentAppLocalizations;
+        expect(find.text(l.logcat), findsNothing);
+        expect(find.text(l.logsAndDiagnostics), findsNothing);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const TestApp(child: ToolsView()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(l.logcat), findsOneWidget);
+        expect(
+          find.widgetWithText(ListHeader, l.logsAndDiagnostics),
+          findsOneWidget,
+        );
+        expect(find.text(l.logs), findsNothing);
+        Finder toggle() => find.descendant(
+          of: find.widgetWithText(DecorationListItem, l.logcat),
+          matching: find.byType(Switch),
+        );
+        await tester.ensureVisible(toggle());
+        await tester.tap(toggle());
+        await tester.pumpAndSettle();
+        expect(container.read(appSettingProvider).openLogs, isTrue);
+        expect(find.text(l.logcat), findsOneWidget);
+        expect(find.text(l.logs), findsOneWidget);
+        await tester.tap(find.text(l.logs));
+        await tester.pumpAndSettle();
+        expect(find.byType(LogsView), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(LogsView),
+            matching: find.text(l.logcat),
+          ),
+          findsNothing,
+        );
+        Navigator.of(tester.element(find.byType(LogsView))).pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(LogsView), findsNothing);
+        await tester.tap(toggle());
+        await tester.pumpAndSettle();
+        expect(container.read(appSettingProvider).openLogs, isFalse);
+        expect(find.text(l.logcat), findsOneWidget);
+        expect(find.text(l.logs), findsNothing);
+        expect(config().logLevel, logLevel);
         expect(tester.takeException(), isNull);
       },
     );
