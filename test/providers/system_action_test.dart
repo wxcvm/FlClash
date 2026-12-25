@@ -45,8 +45,13 @@ class TestSystemAction extends SystemAction {
     }
   }
 
+  final exitObserved = Completer<void>();
+
   @override
-  Future<void> exitApplication() async => calls.add('exit');
+  Future<void> exitApplication() async {
+    calls.add('exit');
+    if (!exitObserved.isCompleted) exitObserved.complete();
+  }
 }
 
 class _PersistenceSystemAction extends SystemAction {
@@ -215,19 +220,30 @@ void main() {
     expect(calls, ['cleanup', 'window', 'core', 'exit']);
   });
 
-  test('watchdog and normal completion share one application exit', () async {
+  testWidgets('watchdog and normal completion share one application exit', (
+    tester,
+  ) async {
     final closeCoreCompleter = Completer<void>();
+    var closeCoreEntered = false;
     var exitCount = 0;
     final coordinator = SystemExitCoordinator(
       watchdogDuration: const Duration(milliseconds: 1),
       closeWindow: () async {},
-      closeCore: () => closeCoreCompleter.future,
+      closeCore: () {
+        closeCoreEntered = true;
+        return closeCoreCompleter.future;
+      },
       exitApplication: () async => exitCount++,
     );
 
     final operation = coordinator.exit(cleanup: () async {});
-    await Future<void>.delayed(const Duration(milliseconds: 10));
+    await tester.pump();
+    expect(closeCoreEntered, isTrue);
+    expect(closeCoreCompleter.isCompleted, isFalse);
+    expect(exitCount, 0);
 
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(closeCoreCompleter.isCompleted, isFalse);
     expect(exitCount, 1);
     closeCoreCompleter.complete();
     await operation;
@@ -322,8 +338,10 @@ void main() {
         action.closeCoreGate = Completer<void>();
 
         final operation = notifier().handleExit();
-        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(action.calls, isNot(contains('exit')));
+        await action.exitObserved.future.timeout(const Duration(seconds: 5));
 
+        expect(action.closeCoreGate!.isCompleted, isFalse);
         expect(action.calls, ['cleanup', 'window', 'core', 'exit']);
 
         action.closeCoreGate!.complete();
