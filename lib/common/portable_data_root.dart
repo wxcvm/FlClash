@@ -32,7 +32,7 @@ String resolveDataRoot({
     throw const PortableRootException(PortableRootStatus.invalid);
   }
   final directory = paths.dirname(paths.normalize(executablePath));
-  final candidate = paths.join(directory, 'data');
+  final candidate = paths.join(directory, 'portable-data');
   final evidence = inspectPortable(candidate);
   if (evidence.status != PortableRootStatus.ready) {
     throw PortableRootException(evidence.status);
@@ -47,7 +47,7 @@ String resolveDataRoot({
   ].every(paths.isAbsolute)) {
     throw const PortableRootException(PortableRootStatus.invalid);
   }
-  final expected = paths.join(canonicalExecutableDirectory, 'data');
+  final expected = paths.join(canonicalExecutableDirectory, 'portable-data');
   if (!paths.equals(expected, canonicalPortableRoot)) {
     throw const PortableRootException(PortableRootStatus.invalid);
   }
