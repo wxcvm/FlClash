@@ -116,6 +116,21 @@ void main() {
     },
   );
 
+  test('stale uninstall artifacts are never archived or staged', () async {
+    final stale = File(p.join(bundle.path, 'UNINS000.DAT'))
+      ..writeAsStringSync('keep');
+    expect(
+      () => requireUnmarkedWindowsBundle(bundle),
+      throwsA(isA<PackageError>()),
+    );
+    await expectLater(
+      writeWindowsPortableZip(bundle, output),
+      throwsA(isA<PackageError>()),
+    );
+    expect(File(output).existsSync(), isFalse);
+    expect(stale.readAsStringSync(), 'keep');
+  });
+
   test('portable state in build bundle is never archived', () async {
     Directory(p.join(bundle.path, portableDataDirectoryName)).createSync();
     expect(

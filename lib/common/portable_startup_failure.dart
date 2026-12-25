@@ -7,6 +7,7 @@ import 'package:fl_clash/common/portable_data_root.dart';
 String portableStartupFailureMessage(PortableRootStatus? status) =>
     'Portable mode startup failed (${status?.name ?? 'invalid'}).\n'
     '便携模式启动失败。\n\n'
+    'Extract the ZIP into a separate folder from installed FlClash. '
     'Check FlClash.portable, portable-data access and any running instance, '
     'then restart. Installed application data will not be cleared.';
 

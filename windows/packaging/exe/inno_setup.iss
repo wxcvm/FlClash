@@ -76,6 +76,8 @@ function QueryFullProcessImageName(hProcess: THandle; dwFlags: DWORD; lpExeName:
   external 'QueryFullProcessImageNameW@kernel32.dll stdcall';
 function GetLastError(): DWORD;
   external 'GetLastError@kernel32.dll stdcall';
+function OpenPortableMutex(dwDesiredAccess: DWORD; bInheritHandle: BOOL; lpName: String): THandle;
+  external 'OpenMutexW@kernel32.dll stdcall';
 function CreateFile(lpFileName: String; dwDesiredAccess, dwShareMode: DWORD; lpSecurityAttributes: Integer; dwCreationDisposition, dwFlagsAndAttributes: DWORD; hTemplateFile: THandle): THandle;
   external 'CreateFileW@kernel32.dll stdcall';
 
@@ -391,11 +393,80 @@ begin
   end;
 end;
 
+function PortablePathExistsOrUnknown(Path: String): Boolean;
+var
+  Attributes, Error: DWORD;
+  Parent, Name: String;
+  Entry: TFindRec;
+begin
+  Result := True;
+  Attributes := FIC_GetFileAttributes(Path);
+  if Attributes <> FIC_INVALID_FILE_ATTRIBUTES then Exit;
+  Error := DLLGetLastError;
+  if (Error <> 2) and (Error <> 3) then Exit;
+
+  Parent := ExtractFileDir(Path);
+  Name := ExtractFileName(Path);
+  if (Parent = '') or (Parent = Path) or (Name = '') then Exit;
+  Attributes := FIC_GetFileAttributes(Parent);
+  if Attributes = FIC_INVALID_FILE_ATTRIBUTES then
+  begin
+    Error := DLLGetLastError;
+    if (Error = 2) or (Error = 3) then
+      Result := PortablePathExistsOrUnknown(Parent);
+    Exit;
+  end;
+  if (Attributes and FIC_FILE_ATTRIBUTE_DIRECTORY) = 0 then Exit;
+
+  if not FindFirst(AddBackslash(Parent) + '*', Entry) then Exit;
+  try
+    repeat
+      if CompareText(Entry.Name, Name) = 0 then Exit;
+    until not FindNext(Entry);
+    Attributes := FIC_GetFileAttributes(Path);
+    Result := Attributes <> FIC_INVALID_FILE_ATTRIBUTES;
+    if not Result then
+    begin
+      Error := DLLGetLastError;
+      Result := (Error <> 2) and (Error <> 3);
+    end;
+  finally
+    FindClose(Entry);
+  end;
+end;
+
+function PortableArtifactExistsOrUnknown(Name: String): Boolean;
+begin
+  Result := PortablePathExistsOrUnknown(AddBackslash(ExpandConstant('{app}')) + Name);
+end;
+
+function PortableDestinationError: String;
+var
+  Handle: THandle;
+begin
+  Result := '';
+  if PortableArtifactExistsOrUnknown('FlClash.portable') or
+     PortableArtifactExistsOrUnknown('portable-data') then
+  begin
+    Result := CustomMessage('PortableDestination');
+    Exit;
+  end;
+  Handle := OpenPortableMutex(SYNCHRONIZE, False, 'Local\flclash.portable.active.v1');
+  if Handle <> 0 then
+  begin
+    CloseHandle(Handle);
+    Result := CustomMessage('PortableRunning');
+  end
+  else if DLLGetLastError <> 2 then
+    Result := CustomMessage('PortableRunning');
+end;
+
 procedure ClearStaleProxy;
 var
   AppPath: String;
   ResultCode: Integer;
 begin
+  if PortableDestinationError <> '' then Exit;
   AppPath := ExpandConstant('{app}\\{{EXECUTABLE_NAME}}');
   if FileExists(AppPath) then
   begin
@@ -434,6 +505,8 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
+  Result := PortableDestinationError;
+  if Result <> '' then Exit;
   Result := WaitForUpdatingApp;
   if Result <> '' then Exit;
   if not WaitForInteractiveExit(WizardSilent or IsAppUpdate) then
@@ -446,7 +519,14 @@ begin
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Error: String;
 begin
+  if CurStep = ssInstall then
+  begin
+    Error := PortableDestinationError;
+    if Error <> '' then RaiseException(Error);
+  end;
   if CurStep = ssPostInstall then
   begin
     ClearStaleProxy;
@@ -457,6 +537,13 @@ function InitializeUninstall(): Boolean;
 var
   Error: String;
 begin
+  Error := PortableDestinationError;
+  if Error <> '' then
+  begin
+    Result := False;
+    if not UninstallSilent then MsgBox(Error, mbError, MB_OK);
+    Exit;
+  end;
   Result := WaitForInteractiveExit(UninstallSilent);
   if not Result then Exit;
   Error := UnregisterHelperService(False);
@@ -484,6 +571,7 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
   begin
+    if PortableDestinationError <> '' then Exit;
     RemoveUserRegistrations;
     if not UninstallSilent and (MsgBox(CustomMessage('RemoveUserData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES) then
     begin
@@ -497,6 +585,10 @@ Name: "chineseSimplified"; MessagesFile: "{{CHINESE_SIMPLIFIED_MESSAGES}}"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
+chineseSimplified.PortableDestination=此目录包含便携版标记或数据，不能安装或卸载。请选择独立目录，保留现有数据。
+english.PortableDestination=This folder contains portable application state or cannot be verified. Use a separate folder and retain existing data.
+chineseSimplified.PortableRunning=便携版仍在运行，或无法确认其状态。请完全退出便携版后重试。
+english.PortableRunning=Portable FlClash is running or its state cannot be verified. Exit it before continuing.
 chineseSimplified.AskToQuit=FlClash 正在运行。是否让它保存设置、退出并继续？%n%n代理连接会暂时中断。选择“取消”将保留当前连接。
 english.AskToQuit=Let FlClash save its settings and quit before continuing?%n%nThis briefly interrupts proxy connections. Cancel to keep the current session.
 chineseSimplified.ExitFromTray=FlClash 仍在运行。请在任务栏右下角展开隐藏图标，右键单击 FlClash，选择“退出”，然后单击“重试”。%n%n关闭窗口只会隐藏应用。若已退出，请等待几秒后重试。

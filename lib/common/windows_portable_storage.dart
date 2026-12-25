@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:fl_clash/common/lock.dart';
 import 'package:fl_clash/common/path.dart';
+import 'package:fl_clash/common/portable_data_root.dart';
 import 'package:fl_clash/common/portable_filesystem.dart';
 import 'package:fl_clash/common/portable_path_provider.dart';
 import 'package:fl_clash/common/portable_startup.dart';
@@ -33,6 +34,13 @@ Future<StartupRootOutcome> prepareWindowsPortableStorage(
     ),
     readMarker: readPortableMarker,
     readInstalledRoot: () async {
+      await for (final entry in Directory(
+        p.dirname(path),
+      ).list(followLinks: false)) {
+        if (isWindowsUninstallArtifact(p.basename(entry.path))) {
+          throw const PortableRootException(PortableRootStatus.conflict);
+        }
+      }
       final roots =
           await (readInstalledRoots ??
               () => WindowsMetadataReader.native().readRoots())();

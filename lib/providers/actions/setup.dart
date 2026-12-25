@@ -928,7 +928,9 @@ class SetupAction extends _$SetupAction {
             .read(patchClashConfigProvider.notifier)
             .update((state) => state.copyWith.tun(enable: false));
         dialogs.showBanner(
-          currentAppLocalizations.tunAuthorizationFailed,
+          AppPath.isPortable
+              ? 'Portable mode · ${currentAppLocalizations.helperCorruptTip}'
+              : currentAppLocalizations.tunAuthorizationFailed,
           level: BannerLevel.error,
         );
         return true;

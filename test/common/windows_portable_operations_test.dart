@@ -6,6 +6,8 @@ import 'package:fl_clash/common/portable_data_root.dart';
 import 'package:fl_clash/common/portable_filesystem.dart';
 import 'package:fl_clash/common/portable_startup_failure.dart';
 import 'package:fl_clash/common/protocol.dart';
+import 'package:fl_clash/common/system.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -70,6 +72,19 @@ void main() {
       await Protocol().registerWindows(protocolSchemes);
       expect(spy.calls, 0);
       expect(registrations, 0);
+      var helperInstalls = 0;
+      expect(
+        await registerHelperService(() async {
+          helperInstalls++;
+          return true;
+        }),
+        AuthorizeCode.error,
+      );
+      expect(await system.authorizeCore(), AuthorizeCode.error);
+      if (Platform.isWindows) {
+        expect(system.hasHelperService, isFalse);
+      }
+      expect(helperInstalls, 0);
     },
   );
 

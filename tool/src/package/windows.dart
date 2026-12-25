@@ -147,6 +147,11 @@ TargetPlan planZip(PackageContext context) {
 }
 
 void requireUnmarkedWindowsBundle(Directory bundle) {
+  if (bundle
+      .listSync(followLinks: false)
+      .any((entry) => isWindowsUninstallArtifact(p.basename(entry.path)))) {
+    throw const PackageError('Windows build bundle contains installer state');
+  }
   for (final name in [portableMarkerName, portableDataDirectoryName]) {
     if (FileSystemEntity.typeSync(
           p.join(bundle.path, name),

@@ -6,6 +6,7 @@ import 'package:fl_clash/common/boot_record.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/system_dns.dart';
 import 'package:fl_clash/core/desktop/helper_client.dart';
+import 'package:fl_clash/core/desktop/windows_launch.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -120,9 +121,11 @@ class System {
   late final bool _hasSystemd = Directory('/run/systemd/system').existsSync();
 
   bool get hasHelperService =>
-      isWindows || (isLinux && !isAppImage && _hasSystemd);
+      (isWindows && !AppPath.isPortable) ||
+      (isLinux && !isAppImage && _hasSystemd);
 
   Future<bool> checkIsAdmin() async {
+    if (isWindows && AppPath.isPortable) return isWindowsProcessElevated();
     if (hasHelperService) {
       return await helperClient.readiness() == HelperReadiness.ready;
     }
@@ -195,6 +198,7 @@ class System {
   }
 
   Future<AuthorizeCode> authorizeCore() async {
+    if (AppPath.isPortable) return AuthorizeCode.error;
     if (system.isAndroid) {
       return AuthorizeCode.error;
     }
@@ -343,6 +347,7 @@ typedef ElevatedHelperInstaller = Future<bool> Function();
 Future<AuthorizeCode> registerHelperService(
   ElevatedHelperInstaller install,
 ) async {
+  if (AppPath.isPortable) return AuthorizeCode.error;
   final readiness = await helperClient.readiness();
   switch (readiness) {
     case HelperReadiness.ready:

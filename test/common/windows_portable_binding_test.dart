@@ -44,6 +44,8 @@ void main() {
             readInstalledRoots: metadata,
           );
 
+      final uninstall = File(p.join(bundle.path, 'unins000.exe'))
+        ..writeAsStringSync('stale');
       expect((await prepare()).mode, StartupRootMode.installed);
       expect(AppPath.isPortable, isFalse);
       marker.writeAsStringSync('invalid');
@@ -53,6 +55,21 @@ void main() {
         (await prepare(['--resume-update=test'])).mode,
         StartupRootMode.rejected,
       );
+      expect(metadataReads, 0);
+      expect(Directory(root).existsSync(), isFalse);
+      expect(await prepare(), (
+        mode: StartupRootMode.rejected,
+        failure: PortableRootStatus.conflict,
+      ));
+      expect(uninstall.readAsStringSync(), 'stale');
+      await uninstall.delete();
+      for (final name in ['UNINS001.DAT', 'unins000.msg']) {
+        final artifact = File(p.join(bundle.path, name))
+          ..writeAsStringSync('retained');
+        expect((await prepare()).mode, StartupRootMode.rejected);
+        expect(artifact.readAsStringSync(), 'retained');
+        await artifact.delete();
+      }
       expect(metadataReads, 0);
       expect(Directory(root).existsSync(), isFalse);
 

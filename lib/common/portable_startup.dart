@@ -6,6 +6,14 @@ import 'package:path/path.dart' as p;
 const portableMarkerName = 'FlClash.portable';
 const portableMarkerValue = 'flclash-portable-v1';
 
+final _windowsUninstallArtifact = RegExp(
+  r'^unins.*\.(exe|dat|msg)$',
+  caseSensitive: false,
+);
+
+bool isWindowsUninstallArtifact(String fileName) =>
+    _windowsUninstallArtifact.hasMatch(fileName);
+
 enum PortableMarkerState { absent, enabled, invalid }
 
 final class PortableDataLease {
