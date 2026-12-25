@@ -8,6 +8,7 @@ import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/pages/editor.dart';
 import 'package:fl_clash/providers/mitm.dart';
+import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/views/config/override.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -155,6 +156,96 @@ const _mitmKeys = {
   DnsOverrideKey.defaultNameserver: MitmNetworkKey.defaultNameserver,
   DnsOverrideKey.fakeIpFilter: MitmNetworkKey.fakeIpFilter,
 };
+
+class GlobalDnsSettingsView extends StatelessWidget {
+  const GlobalDnsSettingsView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    return BaseScaffold(
+      title: 'DNS',
+      body: ListView(
+        padding: context.listInsets.page().copyWith(
+          top: context.sectionsTopPadding,
+          bottom: 16 + context.bottomInset,
+        ),
+        children: [
+          generateSection(
+            items: [
+              const HostsItem(key: ValueKey(#hosts)),
+              ConfigToggleItem(
+                key: const ValueKey(#appendSystemDns),
+                title: (l) => l.appendSystemDns,
+                selector: networkSettingProvider.select(
+                  (state) => state.appendSystemDns,
+                ),
+                onChanged: (ref, value) => ref
+                    .read(networkSettingProvider.notifier)
+                    .update((state) => state.copyWith(appendSystemDns: value)),
+              ),
+            ],
+          ),
+          generateSection(
+            items: [
+              ListItem.open(
+                title: Text(l.overrideEntries),
+                subtitle: Text(l.dnsOverrideDesc),
+                builder: (_) => const DnsView(),
+              ),
+            ],
+            last: true,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class HostsItem extends ConsumerWidget {
+  const HostsItem({super.key});
+
+  @override
+  Widget build(BuildContext context, ref) {
+    final appLocalizations = context.appLocalizations;
+    final hosts = ref.watch(
+      patchClashConfigProvider.select((state) => state.hosts),
+    );
+    final taken =
+        ref.watch(mitmTakeoverProvider).value?.hosts ??
+        const <String, String>{};
+    return ListItem.open(
+      title: const Text('Hosts'),
+      subtitle: Text(
+        hosts.isEmpty
+            ? appLocalizations.none
+            : appLocalizations.itemsCount(hosts.length),
+      ),
+      widget: MapEditView(
+        title: 'Hosts',
+        entries: hosts,
+        keyMaxLength: TextInputLimits.domain,
+        valueMaxLength: TextInputLimits.hostValue,
+        titleBuilder: (item) => Text(item.key),
+        subtitleBuilder: (item) => Text(
+          [
+            item.value,
+            if (taken[item.key] case final module?)
+              appLocalizations.mitmChangeReplacedBy(module),
+          ].join('\n'),
+        ),
+      ),
+      onChanged: (value) {
+        if (value is! Map<String, String>) {
+          return;
+        }
+        ref
+            .read(patchClashConfigProvider.notifier)
+            .update((state) => state.copyWith(hosts: value));
+      },
+    );
+  }
+}
 
 class DnsView extends OverrideView<DnsOverrideKey, Dns> {
   /// The keys written over the DNS of every subscription and file profile.

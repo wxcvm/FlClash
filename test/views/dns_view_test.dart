@@ -8,6 +8,8 @@ import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/config/dns.dart';
+import 'package:fl_clash/views/config/general.dart';
+import 'package:fl_clash/views/tools.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
+import '../helpers/preferences.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 const _profileId = 1;
@@ -24,8 +27,13 @@ void main() {
 
   late ProviderContainer container;
 
-  Future<void> pumpView(WidgetTester tester, {bool profile = false}) async {
-    tester.view.physicalSize = const Size(1200, 1000);
+  Future<void> pumpView(
+    WidgetTester tester, {
+    bool profile = false,
+    Widget? child,
+    Size window = const Size(1200, 1000),
+  }) async {
+    tester.view.physicalSize = window;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -45,15 +53,15 @@ void main() {
     );
     addTearDown(container.dispose);
     globalState.container = container;
-    container
-        .read(viewSizeProvider.notifier)
-        .update((_) => const Size(1200, 1000));
+    container.read(viewSizeProvider.notifier).update((_) => window);
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
         child: TestApp(
-          child: profile ? DnsView.profile(_profileId) : const DnsView(),
+          child:
+              child ??
+              (profile ? DnsView.profile(_profileId) : const DnsView()),
         ),
       ),
     );
@@ -103,6 +111,163 @@ void main() {
           matching: find.byType(IconButton),
         ),
       );
+
+  for (final window in [const Size(1200, 1000), const Size(400, 1200)]) {
+    testWidgets(
+      'Tools DNS owns global Hosts and system DNS separately from overrides at width ${window.width}',
+      (tester) async {
+        await mockPreferences();
+        await pumpView(tester, child: const GeneralView(), window: window);
+        final l = currentAppLocalizations;
+        expect(find.byType(HostsItem), findsNothing);
+        expect(find.text(l.appendSystemDns), findsNothing);
+
+        container
+            .read(patchClashConfigProvider.notifier)
+            .update(
+              (state) => state.copyWith(
+                hosts: const {'old.test': '192.0.2.1'},
+                dnsOverrideKeys: {},
+                generalOverrideKeys: {GeneralOverrideKey.tcpConcurrent},
+                dns: state.dns.copyWith(ipv6: !defaultDns.ipv6),
+              ),
+            );
+        container
+            .read(networkSettingProvider.notifier)
+            .update((state) => state.copyWith(appendSystemDns: false));
+        setProfileKeys({DnsOverrideKey.respectRules});
+        container
+            .read(profilesProvider.notifier)
+            .put(
+              const Profile(
+                id: 2,
+                type: ProfileType.custom,
+                autoUpdateDuration: Duration.zero,
+              ),
+            );
+        container
+            .read(profilesProvider.notifier)
+            .updateProfile(
+              2,
+              (profile) => profile.copyWith.overrides(
+                dnsOverrideKeys: {DnsOverrideKey.preferH3},
+              ),
+            );
+        final first = overrides();
+        final second = container
+            .read(profilesProvider)
+            .getProfile(2)!
+            .overrides;
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const TestApp(child: ToolsView()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final dns = find.text('DNS');
+        await tester.scrollUntilVisible(
+          dns,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(dns);
+        await tester.pumpAndSettle();
+        expect(find.byType(GlobalDnsSettingsView), findsOneWidget);
+        expect(find.byType(HostsItem), findsOneWidget);
+        expect(find.text(l.appendSystemDns), findsOneWidget);
+        expect(find.text(l.overrideEntries), findsOneWidget);
+
+        final resolver = find.descendant(
+          of: find.widgetWithText(DecorationListItem, l.appendSystemDns),
+          matching: find.byType(Switch),
+        );
+        await tester.tap(resolver);
+        await tester.pumpAndSettle();
+        expect(container.read(networkSettingProvider).appendSystemDns, isTrue);
+
+        await tester.tap(find.text('Hosts'));
+        await tester.pumpAndSettle();
+        expect(find.byType(MapEditView), findsOneWidget);
+        expect(find.text('old.test'), findsOneWidget);
+        await tester.tap(find.byTooltip(l.add));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(PopupMenu),
+            matching: find.text(l.add),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final fields = find.byType(TextFormField);
+        await tester.enterText(fields.first, 'new.test');
+        await tester.enterText(fields.last, '192.0.2.2');
+        await tester.tap(
+          find.byTooltip(l.confirm).evaluate().isEmpty
+              ? find.text(l.confirm)
+              : find.byTooltip(l.confirm),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byTooltip(l.save).evaluate().isEmpty
+              ? find.text(l.save)
+              : find.byTooltip(l.save),
+        );
+        await tester.pumpAndSettle();
+        expect(config().hosts, {
+          'old.test': '192.0.2.1',
+          'new.test': '192.0.2.2',
+        });
+
+        await tester.tap(find.text(l.overrideEntries));
+        await tester.pumpAndSettle();
+        expect(find.byType(DnsView), findsOneWidget);
+        expect(find.text(emptyLabel()), findsOneWidget);
+        expect(find.byType(HostsItem), findsNothing);
+        expect(find.text(l.appendSystemDns), findsNothing);
+        await openAddSheet(tester);
+        await tester.tap(find.text('IPv6'));
+        await tester.pumpAndSettle();
+        expect(config().dnsOverrideKeys, {DnsOverrideKey.ipv6});
+        expect(config().dns.ipv6, defaultDns.ipv6);
+        final sheet = find.byType(SelectionSheet<DnsOverrideKey>);
+        expect(sheet, findsOneWidget);
+        Navigator.of(tester.element(sheet)).pop();
+        await tester.pumpAndSettle();
+        expect(sheet, findsNothing);
+        await tester.tap(find.byTooltip(l.remove));
+        await tester.pumpAndSettle();
+        expect(config().dnsOverrideKeys, isEmpty);
+        expect(config().dns.ipv6, defaultDns.ipv6);
+        expect(config().generalOverrideKeys, {
+          GeneralOverrideKey.tcpConcurrent,
+        });
+        expect(config().hosts, {
+          'old.test': '192.0.2.1',
+          'new.test': '192.0.2.2',
+        });
+        expect(container.read(networkSettingProvider).appendSystemDns, isTrue);
+        expect(overrides(), first);
+        expect(
+          container.read(profilesProvider).getProfile(2)!.overrides,
+          second,
+        );
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: TestApp(child: DnsView.profile(_profileId)),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(HostsItem), findsNothing);
+        expect(find.text(l.appendSystemDns), findsNothing);
+        expect(find.byType(GlobalDnsSettingsView), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets('a key picked from the sheet starts at its default', (
     tester,

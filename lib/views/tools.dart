@@ -105,13 +105,40 @@ class _ToolViewState extends ConsumerState<ToolsView> {
           final state = ref.watch(moreToolsSelectorStateProvider);
           return generateSection(
             items: [
-              ...state.navigationItems.map(_buildNavigationMenuItem),
+              ...state.navigationItems
+                  .where((item) => item.label != PageLabel.logs)
+                  .map(_buildNavigationMenuItem),
               ListItem.open(
                 leading: const GlyphIcon(AppGlyphs.dataUsage),
                 title: Text(context.appLocalizations.trafficUsage),
                 builder: (_) => const UsageView(),
               ),
             ],
+          );
+        },
+      ),
+      Consumer(
+        builder: (_, ref, _) {
+          final logs = ref.watch(
+            moreToolsSelectorStateProvider.select(
+              (state) => state.navigationItems
+                  .where((item) => item.label == PageLabel.logs)
+                  .firstOrNull,
+            ),
+          );
+          return generateSection(
+            title: context.appLocalizations.logsAndDiagnostics,
+            items: [
+              ConfigToggleItem(
+                title: (l) => l.logcat,
+                selector: appSettingProvider.select((state) => state.openLogs),
+                onChanged: (ref, value) => ref
+                    .read(appSettingProvider.notifier)
+                    .update((state) => state.copyWith(openLogs: value)),
+              ),
+              if (logs != null) _buildNavigationMenuItem(logs),
+            ],
+            footer: context.appLocalizations.logcatDesc,
           );
         },
       ),
