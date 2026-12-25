@@ -2,12 +2,30 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/portable_filesystem.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 
 class AppPath {
   static AppPath? _instance;
+  static PortableDirectories? _portableDirectories;
+
+  static bool get isPortable => _portableDirectories != null;
+
+  static void configurePortableDirectories(PortableDirectories dirs) {
+    if (_instance != null || _portableDirectories != null) {
+      throw StateError('Application directories already bound');
+    }
+    if (!isAbsolute(dirs.root) ||
+        !equals(dirs.cache, join(dirs.root, 'cache')) ||
+        !equals(dirs.temp, join(dirs.root, 'tmp')) ||
+        !equals(dirs.downloads, join(dirs.root, 'downloads'))) {
+      throw const FormatException('Invalid portable application directories');
+    }
+    _portableDirectories = dirs;
+  }
+
   late ResolveOnce<Directory> _dataDir;
   late ResolveOnce<Directory?> _downloadDir;
   late ResolveOnce<Directory> _tempDir;
@@ -41,6 +59,13 @@ class AppPath {
   }
 
   void _bind() {
+    if (_portableDirectories case final dirs?) {
+      _dataDir = ResolveOnce(() async => Directory(dirs.root));
+      _downloadDir = ResolveOnce(() async => Directory(dirs.downloads));
+      _tempDir = ResolveOnce(() async => Directory(dirs.temp));
+      cacheDir.complete(Directory(dirs.cache));
+      return;
+    }
     _dataDir = ResolveOnce(supportDirectory);
     _downloadDir = ResolveOnce(downloadDirectory);
     _tempDir = ResolveOnce(temporaryDirectory);
