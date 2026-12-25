@@ -2,6 +2,64 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "0.9.14",
+      "tag": "v0.9.14",
+      "date": "2026-12-24",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "6eaa7a4",
+              "scope": "desktop",
+              "text": "Keep Concord lifecycle ownership through failures"
+            },
+            {
+              "id": "403789f",
+              "scope": "android",
+              "text": "Own the Concord physical DNS watcher"
+            },
+            {
+              "id": "74970e7",
+              "scope": "core",
+              "text": "Keep incomplete Windows uplinks inconclusive"
+            },
+            {
+              "id": "efff9c3",
+              "scope": "desktop",
+              "text": "Bound native downloads and prefer installed Concord"
+            },
+            {
+              "id": "81bb795",
+              "scope": "desktop",
+              "text": "Retry failed native HTTP readiness probes"
+            },
+            {
+              "id": "fcba95a",
+              "scope": "http",
+              "text": "Route desktop requests through the verified native proxy"
+            },
+            {
+              "id": "5f7a60e",
+              "scope": "windows",
+              "text": "Retain native core state across updates"
+            },
+            {
+              "id": "f0383b0",
+              "scope": "windows",
+              "text": "Avoid Inno Setup identifier collisions"
+            },
+            {
+              "id": "c2e27c8",
+              "scope": "windows",
+              "text": "Recognize verified legacy helper during in-place upgrade"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.9.13",
       "tag": "v0.9.13",
       "date": "2026-12-21",

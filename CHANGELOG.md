@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.9.14 (2026-12-24)
+
+**Bug Fixes**
+
+- **desktop** Keep Concord lifecycle ownership through failures (6eaa7a4)
+- **android** Own the Concord physical DNS watcher (403789f)
+- **core** Keep incomplete Windows uplinks inconclusive (74970e7)
+- **desktop** Bound native downloads and prefer installed Concord (efff9c3)
+- **desktop** Retry failed native HTTP readiness probes (81bb795)
+- **http** Route desktop requests through the verified native proxy (fcba95a)
+- **windows** Retain native core state across updates (5f7a60e)
+- **windows** Avoid Inno Setup identifier collisions (f0383b0)
+- **windows** Recognize verified legacy helper during in-place upgrade (c2e27c8)
+
 ## v0.9.13 (2026-12-21)
 
 **Features**
