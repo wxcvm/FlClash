@@ -331,6 +331,7 @@
   "appIconDesign": "App icon design",
   "autoCloseConnections": "Auto close connections",
   "onlyStatisticsProxy": "Only count proxy traffic",
+  "usageLiveMihomoDesc": "Mihomo dashboard and Android notification only. History is unchanged.",
   "showNotificationStopAction": "Stop button in notification",
   "pureBlackMode": "Pure black mode",
   "sidebar": "Sidebar",

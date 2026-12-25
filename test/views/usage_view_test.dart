@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:fl_clash/common/preferences.dart';
 import 'package:fl_clash/database/usage.dart';
+import 'package:fl_clash/database/database.dart' as db;
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/usage_history.dart';
+import 'package:fl_clash/models/usage_period.dart';
 import 'package:fl_clash/providers/usage_history.dart';
 import 'package:fl_clash/core/usage_recording_port.dart';
 import 'package:fl_clash/providers/usage_recorder.dart';
@@ -12,16 +15,23 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/usage.dart';
 import 'package:fl_clash/providers/usage_availability.dart';
 import 'package:fl_clash/views/usage/usage.dart';
+import 'package:fl_clash/views/tools.dart';
+import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/usage/usage_detail.dart';
 import 'package:fl_clash/views/usage/usage_summary.dart';
 import 'package:fl_clash/ui/list_item.dart';
-import 'package:prism_ui/prism_ui.dart' show TonalButton;
+import 'package:prism_ui/prism_ui.dart'
+    show DecorationListItem, Switch, TonalButton;
 import 'package:flutter/widgets.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
 import '../helpers/test_app.dart';
+import '../helpers/test_profiles.dart';
+import '../helpers/preferences.dart';
+import '../helpers/app_paths.dart';
 
 UsageSample _sample(DateTime slot, String app, {bool direct = false}) =>
     UsageSample(
@@ -86,10 +96,218 @@ class _CountingUsageAction extends Fake implements UsageRecorderPort {
 }
 
 void main() {
+  late Directory home;
+  setUpAll(() async {
+    home = Directory.systemTemp.createTempSync('flclash-usage-view-');
+    await useAppPaths(home);
+    db.database = db.Database(NativeDatabase.memory());
+  });
+  tearDownAll(() async {
+    await db.database.close();
+    if (home.existsSync()) home.deleteSync(recursive: true);
+  });
+
   setUp(() {
     usageDatabase = UsageDatabase(NativeDatabase.memory());
   });
 
+  for (final scenario in [
+    (
+      width: 400.0,
+      availability: UsageAvailability.unknown,
+      selected: StartupCore.mihomo,
+      active: null,
+      recording: false,
+      loading: true,
+    ),
+    (
+      width: 1200.0,
+      availability: UsageAvailability.unsupported,
+      selected: StartupCore.mihomo,
+      active: 'Mihomo',
+      recording: false,
+      loading: false,
+    ),
+    (
+      width: 400.0,
+      availability: UsageAvailability.available,
+      selected: StartupCore.mihomo,
+      active: 'Mihomo',
+      recording: false,
+      loading: false,
+    ),
+    (
+      width: 400.0,
+      availability: UsageAvailability.available,
+      selected: StartupCore.singBox,
+      active: 'sing-box',
+      recording: true,
+      loading: false,
+    ),
+    (
+      width: 1200.0,
+      availability: UsageAvailability.available,
+      selected: StartupCore.concord,
+      active: 'Concord',
+      recording: true,
+      loading: false,
+    ),
+  ]) {
+    testWidgets('live Mihomo display is an independent preference: $scenario', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(scenario.width, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await mockPreferences();
+      final throughTools = scenario.availability != UsageAvailability.available;
+      final usage = _CountingUsageAction()..active = scenario.recording;
+      final today = DateTime.now();
+      if (scenario.recording) {
+        await tester.runAsync(
+          () => usageDatabase.ingest(1, [
+            _sample(today, 'browser'),
+            _sample(today, 'local', direct: true),
+          ]),
+        );
+      }
+      Future<(int, int, int)> totals() async {
+        final day = usageDay(today);
+        final sums = await usageDatabase.historyDays(day, day);
+        final sample = sums[day] ?? const UsageHistoryTotals();
+        return (sample.proxy, sample.direct, sample.unclassified);
+      }
+
+      final before = await tester.runAsync(totals);
+      var clears = 0;
+      final container = ProviderContainer(
+        overrides: [
+          packageIconSourceProvider.overrideWithValue(null),
+          safeModeProvider.overrideWithValue(true),
+          profilesProvider.overrideWith(TestProfiles.new),
+          viewSizeProvider.overrideWithBuild(
+            (_, _) => Size(scenario.width, 1600),
+          ),
+          usageRuntimeProvider.overrideWithValue((
+            selected: scenario.selected,
+            active: scenario.active,
+            availability: scenario.availability,
+          )),
+          usageRecorderProvider.overrideWithValue(
+            scenario.availability == UsageAvailability.available ? usage : null,
+          ),
+          usageClearHistoryProvider.overrideWithValue(() async => clears++),
+          if (scenario.loading)
+            usageHistoryRecordedProvider.overrideWith(
+              (_) => Stream<bool>.multi((_) {}),
+            ),
+        ],
+      );
+      addTearDown(container.dispose);
+      globalState.container = container;
+      container.read(viewSizeProvider.notifier).value = Size(
+        scenario.width,
+        1600,
+      );
+      container
+          .read(appSettingProvider.notifier)
+          .update((state) => state.copyWith(onlyStatisticsProxy: false));
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: TestApp(
+            child: throughTools ? const ToolsView() : const UsageView(),
+          ),
+        ),
+      );
+      await tester.pump();
+      if (throughTools) {
+        final entry = find.text('Traffic usage');
+        await tester.scrollUntilVisible(
+          entry,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(entry);
+        await tester.tap(entry);
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump();
+        expect(find.byType(UsageView), findsOneWidget);
+        if (scenario.width == 400) {
+          await _until(
+            tester,
+            () => tester.getRect(find.byType(UsageView)).left.abs() < 1,
+          );
+        }
+      }
+      if (!scenario.loading) {
+        await _until(
+          tester,
+          () => _shows(
+            find.text(
+              scenario.recording
+                  ? 'Week'
+                  : scenario.availability == UsageAvailability.available
+                  ? 'Turn on'
+                  : 'Not recording',
+            ),
+          ),
+        );
+      }
+      final collects = usage.collects;
+      final originalPeriod = container.read(appSettingProvider).usagePeriod;
+      final settings = find.byTooltip('Mihomo · Live status');
+      expect(settings, findsOneWidget);
+      await tester.tap(settings);
+      await tester.pump();
+      final description = find.text(
+        'Mihomo dashboard and Android notification only. History is unchanged.',
+        findRichText: true,
+      );
+      expect(description, findsOneWidget);
+      expect(
+        tester.renderObject<RenderParagraph>(description).didExceedMaxLines,
+        isFalse,
+      );
+      final target = find.descendant(
+        of: find.widgetWithText(DecorationListItem, 'Only count proxy traffic'),
+        matching: find.byType(Switch),
+      );
+      expect(target, findsOneWidget);
+      Future<void> toggle() async {
+        expect(
+          tester.widget<Switch>(target).value,
+          container.read(appSettingProvider).onlyStatisticsProxy,
+        );
+        await tester.tap(target);
+        await tester.pump();
+        await tester.pump();
+      }
+
+      await toggle();
+      expect(container.read(appSettingProvider).onlyStatisticsProxy, isTrue);
+      expect(usage.active, scenario.recording);
+      expect(usage.starts, 0);
+      expect(usage.stops, 0);
+      expect(usage.collects, collects);
+      expect(clears, 0);
+      expect(container.read(appSettingProvider).usagePeriod, originalPeriod);
+      expect(await tester.runAsync(totals), before);
+      await toggle();
+      expect(container.read(appSettingProvider).onlyStatisticsProxy, isFalse);
+      expect(usage.collects, collects);
+      expect(await tester.runAsync(totals), before);
+      await tester.tap(settings);
+      await tester.pump();
+      expect(target, findsNothing);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(usageDatabase.close);
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
   testWidgets('takes once as it is shown and each time it is shown again, and '
       'leaves the minutes to the app', (tester) async {
     final usage = _CountingUsageAction()..active = true;

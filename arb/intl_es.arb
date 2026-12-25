@@ -282,6 +282,7 @@
   "appIconDesign": "Diseño del icono de la app",
   "autoCloseConnections": "Cerrar conexiones automáticamente",
   "onlyStatisticsProxy": "Contar solo el tráfico del proxy",
+  "usageLiveMihomoDesc": "Solo datos en vivo de Mihomo y notificación de Android. El historial no cambia.",
   "showNotificationStopAction": "Botón de detener en la notificación",
   "pureBlackMode": "Modo negro puro",
   "sidebar": "Barra lateral",

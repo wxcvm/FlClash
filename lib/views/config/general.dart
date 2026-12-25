@@ -348,15 +348,7 @@ class GeneralView extends ConsumerWidget {
   }
 
   List<Widget> _connectionItems() {
-    return [
-      const DelayTestTimeoutItem(),
-      const _DownloadProbeUrlItem(),
-      _appSettingToggle(
-        title: (l) => l.onlyStatisticsProxy,
-        select: (state) => state.onlyStatisticsProxy,
-        update: (state, value) => state.copyWith(onlyStatisticsProxy: value),
-      ),
-    ];
+    return [const DelayTestTimeoutItem(), const _DownloadProbeUrlItem()];
   }
 
   List<Widget> _requestItems() {

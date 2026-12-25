@@ -882,6 +882,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onlyStatisticsProxy => '仅统计代理流量';
 
   @override
+  String get usageLiveMihomoDesc => '仅影响 Mihomo 首页和 Android 通知的实时流量显示，不影响历史统计。';
+
+  @override
   String get showNotificationStopAction => '通知栏显示停止按钮';
 
   @override

@@ -886,6 +886,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get onlyStatisticsProxy => 'プロキシトラフィックのみ集計';
 
   @override
+  String get usageLiveMihomoDesc =>
+      'Mihomo のダッシュボードと Android 通知のリアルタイム表示のみ。履歴は変わりません。';
+
+  @override
   String get showNotificationStopAction => '通知に停止ボタンを表示';
 
   @override

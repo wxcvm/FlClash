@@ -69,6 +69,7 @@ void main() {
     expect(find.text(l.checkCertificateDesc), findsOneWidget);
     expect(find.text(l.autoCheckUpdate), findsNothing);
     expect(find.text(l.updateChannel), findsNothing);
+    expect(find.text(l.onlyStatisticsProxy), findsNothing);
   });
 
   testWidgets('lists no override until one is added', (tester) async {

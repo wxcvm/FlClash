@@ -915,6 +915,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlyStatisticsProxy => 'Only count proxy traffic';
 
   @override
+  String get usageLiveMihomoDesc =>
+      'Mihomo dashboard and Android notification only. History is unchanged.';
+
+  @override
   String get showNotificationStopAction => 'Stop button in notification';
 
   @override

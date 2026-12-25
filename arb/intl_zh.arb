@@ -282,6 +282,7 @@
   "appIconDesign": "应用图标设计",
   "autoCloseConnections": "自动关闭连接",
   "onlyStatisticsProxy": "仅统计代理流量",
+  "usageLiveMihomoDesc": "仅影响 Mihomo 首页和 Android 通知的实时流量显示，不影响历史统计。",
   "showNotificationStopAction": "通知栏显示停止按钮",
   "pureBlackMode": "纯黑模式",
   "sidebar": "侧边栏",
