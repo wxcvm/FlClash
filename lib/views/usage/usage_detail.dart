@@ -2,6 +2,7 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/database/usage.dart';
 import 'package:fl_clash/models/usage_period.dart';
 import 'package:fl_clash/providers/usage.dart';
+import 'package:fl_clash/providers/usage_history.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -68,6 +69,7 @@ class UsageDetailSheet extends ConsumerWidget {
       usageDetailProvider(dimension, name, range, from, to),
     );
     final detail = state.value;
+    final coverage = ref.watch(usageHistoryTotalProvider((from, to))).value;
     final error = detail == null ? state.error : null;
     return DetailSheet(
       title: switch (dimension) {
@@ -98,7 +100,9 @@ class UsageDetailSheet extends ConsumerWidget {
                           child: _Head(
                             dimension: dimension,
                             name: name,
-                            share: detail.share,
+                            share: coverage?.unclassified == 0
+                                ? detail.share
+                                : null,
                           ),
                         ),
                         SliverPadding(
@@ -163,7 +167,7 @@ class _Head extends ConsumerWidget {
 
   final UsageDimension dimension;
   final String name;
-  final int share;
+  final int? share;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -176,7 +180,8 @@ class _Head extends ConsumerWidget {
       subtitle: RecordLabelLine(
         text: dimension == UsageDimension.app && shown != name ? name : '',
         labels: [
-          RecordLabel(label: context.appLocalizations.usageShare(share)),
+          if (share != null)
+            RecordLabel(label: context.appLocalizations.usageShare(share!)),
         ],
       ),
     );

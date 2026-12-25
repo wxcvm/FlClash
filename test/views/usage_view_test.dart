@@ -4,6 +4,8 @@ import 'package:drift/native.dart';
 import 'package:fl_clash/common/preferences.dart';
 import 'package:fl_clash/database/usage.dart';
 import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/models/usage_history.dart';
+import 'package:fl_clash/providers/usage_history.dart';
 import 'package:fl_clash/core/desktop/concord_usage.dart';
 import 'package:fl_clash/providers/concord_features.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -183,9 +185,12 @@ void main() {
               concordUsageProvider.overrideWithValue(
                 _CountingUsageAction()..active = true,
               ),
-              usageBarsProvider.overrideWith(
+              usageHistoryBarsProvider.overrideWith(
                 (_, range) => Stream.value(
-                  List.filled(range.barCount, const UsageSum(proxyDown: 1024)),
+                  List.filled(
+                    range.barCount,
+                    const UsageHistoryTotals(proxyDown: 1024),
+                  ),
                 ),
               ),
               usageTopProvider.overrideWith((_, args) async* {
@@ -282,6 +287,101 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  for (final classified in [true, false]) {
+    testWidgets('unclassified history is visible without an invented share '
+        '(classified: $classified)', (tester) async {
+      tester.view.physicalSize = const Size(400, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final now = DateTime.now();
+      final noon = DateTime(now.year, now.month, now.day, 12);
+      await tester.runAsync(() async {
+        if (classified) {
+          await usageDatabase.ingest(1, [_sample(noon, 'browser')]);
+        }
+        await usageDatabase.beginUnclassifiedEpoch(
+          engine: 'sing-box',
+          epoch: 'session',
+        );
+        await usageDatabase.ingestUnclassified(noon, (
+          receipt: (engine: 'sing-box', epoch: 'session', sequence: 1),
+          up: 3072,
+          down: 1024,
+        ));
+      });
+      final semantics = tester.ensureSemantics();
+
+      await tester.pumpWidget(
+        TestApp(
+          overrides: [
+            packageIconSourceProvider.overrideWithValue(null),
+            usageRuntimeProvider.overrideWithValue((
+              selected: StartupCore.singBox,
+              active: 'sing-box',
+              availability: UsageAvailability.unsupported,
+            )),
+          ],
+          child: const UsageView(),
+        ),
+      );
+      await _until(tester, () => _shows(find.byType(UsageSummary)));
+      final summary = tester.widget<UsageSummary>(find.byType(UsageSummary));
+      final totals = historySumOf(summary.history!);
+      expect(totals.total, classified ? 6144 : 4096);
+      expect(totals.unclassified, 4096);
+      expect(find.text('Unknown'), findsWidgets);
+      expect(find.textContaining(RegExp(r'^\d+%$')), findsNothing);
+      expect(find.text('browser'), classified ? findsOneWidget : findsNothing);
+      expect(
+        find.bySemanticsLabel(RegExp(r'12:00 – 13:00, .*KB')),
+        findsOneWidget,
+      );
+      expect(find.text('Turn on'), findsNothing);
+      await tester.tap(find.bySemanticsLabel(RegExp(r'12:00 – 13:00, .*KB')));
+      await _until(tester, () {
+        final view = tester.widget<UsageSummary>(find.byType(UsageSummary));
+        return view.selected == 12;
+      });
+      expect(find.textContaining(RegExp(r'^\d+%$')), findsNothing);
+
+      await tester.tap(find.text('Week'));
+      await _until(tester, () {
+        final view = tester.widget<UsageSummary>(find.byType(UsageSummary));
+        return view.range.period == UsagePeriod.week;
+      });
+      final week = tester.widget<UsageSummary>(find.byType(UsageSummary));
+      expect(historySumOf(week.history!).total, totals.total);
+      final day = find.bySemanticsLabel(
+        RegExp('^${DateFormat.MMMd('en').format(noon)} .*KB'),
+      );
+      expect(day, findsOneWidget);
+      await tester.tap(day);
+      await _until(tester, () {
+        final view = tester.widget<UsageSummary>(find.byType(UsageSummary));
+        return view.selected != null;
+      });
+      expect(find.textContaining(RegExp(r'^\d+%$')), findsNothing);
+
+      if (classified) {
+        await tester.ensureVisible(find.text('browser'));
+        await tester.tap(find.text('browser'));
+        await _until(tester, () => _shows(find.byType(UsageDetailSheet)));
+        expect(find.textContaining('% of total'), findsNothing);
+        Navigator.of(tester.element(find.byType(UsageDetailSheet))).pop();
+        await _settle(tester);
+      }
+      await tester.ensureVisible(find.text('Clear all'));
+      await tester.tap(find.text('Clear all'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await _until(tester, () => !_shows(find.byType(UsageSummary)));
+      expect(await tester.runAsync(usageDatabase.historyRecorded), isFalse);
+      semantics.dispose();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(usageDatabase.close);
+      await tester.pump(const Duration(seconds: 1));
+    });
+  }
   testWidgets('names an app by its label where it has one', (tester) async {
     tester.view.physicalSize = const Size(400, 1600);
     tester.view.devicePixelRatio = 1;
@@ -897,9 +997,12 @@ void main() {
             concordUsageProvider.overrideWithValue(
               _CountingUsageAction()..active = true,
             ),
-            usageBarsProvider.overrideWith(
+            usageHistoryBarsProvider.overrideWith(
               (_, range) => Stream.value(
-                List.filled(range.barCount, const UsageSum(proxyDown: 1024)),
+                List.filled(
+                  range.barCount,
+                  const UsageHistoryTotals(proxyDown: 1024),
+                ),
               ),
             ),
             usageTopProvider.overrideWith((_, args) async* {
