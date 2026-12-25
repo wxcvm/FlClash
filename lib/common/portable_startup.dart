@@ -14,6 +14,8 @@ final class PortableDataLease {
 
   PortableDataLease(this._release);
 
+  bool get isReleased => _completion != null;
+
   Future<void> release() => _completion ??= Future<void>.sync(_release);
 }
 
