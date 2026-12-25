@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/models/usage_history.dart';
 import 'package:fl_clash/models/usage_period.dart';
 import 'package:fl_clash/state.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -136,15 +137,47 @@ class UsageMarks extends Table {
   Set<Column> get primaryKey => {name};
 }
 
+@DataClassName('UsageUnclassifiedReceiptRow')
+class UsageUnclassifiedReceipts extends Table {
+  TextColumn get engine => text()();
+  TextColumn get epoch => text()();
+  IntColumn get sequence => integer()();
+  IntColumn get day => integer()();
+  IntColumn get hour => integer()();
+  IntColumn get up => integer()();
+  IntColumn get down => integer()();
+
+  @override
+  Set<Column> get primaryKey => {engine, epoch, sequence};
+}
+
 /// A file of its own, so a backup of the app's database carries no browsing
 /// history, and neither a migration nor damage here reaches the user's data.
-@DriftDatabase(tables: [UsageHours, UsageRecords, UsageMarks])
+@DriftDatabase(
+  tables: [UsageHours, UsageRecords, UsageMarks, UsageUnclassifiedReceipts],
+)
 class UsageDatabase extends _$UsageDatabase {
   UsageDatabase([QueryExecutor? executor])
     : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) => transaction(() async {
+      if (from < 2) {
+        final table = await customSelect(
+          'SELECT name FROM sqlite_master WHERE type = ? AND name = ?',
+          variables: [
+            const Variable('table'),
+            Variable(usageUnclassifiedReceipts.actualTableName),
+          ],
+        ).getSingleOrNull();
+        if (table == null) await m.createTable(usageUnclassifiedReceipts);
+      }
+    }),
+  );
 
   String get _ownApp => system.isAndroid
       ? globalState.packageInfo.packageName
@@ -247,10 +280,107 @@ class UsageDatabase extends _$UsageDatabase {
     return day;
   }
 
+  Future<bool> ingestUnclassified(
+    DateTime observedAt,
+    UsageUnclassifiedEntry entry,
+  ) => transaction(() async {
+    final receipt = entry.receipt;
+    if (receipt.engine.isEmpty ||
+        receipt.epoch.isEmpty ||
+        receipt.sequence < 0 ||
+        entry.up < 0 ||
+        entry.down < 0) {
+      throw ArgumentError('Invalid unclassified traffic');
+    }
+    final local = observedAt.toLocal();
+    final day = usageDay(local);
+    final existing =
+        await (select(usageUnclassifiedReceipts)..where(
+              (t) =>
+                  t.engine.equals(receipt.engine) &
+                  t.epoch.equals(receipt.epoch) &
+                  t.sequence.equals(receipt.sequence),
+            ))
+            .getSingleOrNull();
+    if (existing != null) {
+      if (existing.up != entry.up ||
+          existing.down != entry.down ||
+          existing.day != day ||
+          existing.hour != local.hour) {
+        throw StateError('Conflicting traffic receipt');
+      }
+      return false;
+    }
+    await into(usageUnclassifiedReceipts).insert(
+      UsageUnclassifiedReceiptsCompanion.insert(
+        engine: receipt.engine,
+        epoch: receipt.epoch,
+        sequence: receipt.sequence,
+        day: day,
+        hour: local.hour,
+        up: entry.up,
+        down: entry.down,
+      ),
+    );
+    return true;
+  });
+
+  Future<Map<int, UsageHistoryTotals>> historyHours(int day) => _historySums(
+    () => hours(day),
+    usageUnclassifiedReceipts.hour,
+    usageUnclassifiedReceipts.day.equals(day),
+  );
+
+  Future<Map<int, UsageHistoryTotals>> historyDays(int from, int to) =>
+      _historySums(
+        () => days(from, to),
+        usageUnclassifiedReceipts.day,
+        usageUnclassifiedReceipts.day.isBetweenValues(from, to),
+      );
+
+  Future<Map<int, UsageHistoryTotals>> _historySums(
+    Future<Map<int, UsageSum>> Function() classified,
+    GeneratedColumn<int> key,
+    Expression<bool> where,
+  ) => transaction(() async {
+    final sums = {
+      for (final item in (await classified()).entries)
+        item.key: UsageHistoryTotals(
+          proxyUp: item.value.proxyUp,
+          proxyDown: item.value.proxyDown,
+          directUp: item.value.directUp,
+          directDown: item.value.directDown,
+        ),
+    };
+    final up = usageUnclassifiedReceipts.up.sum();
+    final down = usageUnclassifiedReceipts.down.sum();
+    final rows =
+        await (selectOnly(usageUnclassifiedReceipts)
+              ..addColumns([key, up, down])
+              ..where(where)
+              ..groupBy([key]))
+            .get();
+    for (final row in rows) {
+      final slot = row.read(key)!;
+      sums[slot] = (sums[slot] ?? const UsageHistoryTotals()).addUnclassified(
+        up: row.read(up)!,
+        down: row.read(down)!,
+      );
+    }
+    return sums;
+  });
+
   Future<void> clearHistory() => transaction(() async {
     await delete(usageRecords).go();
     await delete(usageHours).go();
     await delete(usageMarks).go();
+    await delete(usageUnclassifiedReceipts).go();
+  });
+
+  Future<bool> historyRecorded() => transaction(() async {
+    return await recorded() ||
+        await (select(usageUnclassifiedReceipts)..limit(1)).getSingleOrNull() !=
+            null;
   });
 
   Future<bool> recorded() async =>
