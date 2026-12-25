@@ -1,7 +1,7 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/desktop/native_core.dart';
 import 'package:fl_clash/plugins/service.dart';
-import 'package:fl_clash/providers/concord_features.dart';
+import 'package:fl_clash/providers/usage_recorder.dart';
 import 'package:fl_clash/providers/native_core.dart';
 import 'package:fl_clash/providers/state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,12 +26,14 @@ UsageRuntime usageRuntime({
   required bool changing,
   required bool known,
   required bool recorderAvailable,
+  bool? supportsRecording,
 }) {
   final availability = switch (true) {
     _ when changing => UsageAvailability.changing,
     _ when !known => UsageAvailability.unknown,
     _ when active == null => UsageAvailability.disconnected,
-    _ when active != 'Concord' => UsageAvailability.unsupported,
+    _ when !(supportsRecording ?? active == 'Concord') =>
+      UsageAvailability.unsupported,
     _ when !recorderAvailable => UsageAvailability.unknown,
     _ => UsageAvailability.available,
   };
@@ -43,7 +45,7 @@ final usageRuntimeProvider = Provider<UsageRuntime>((ref) {
   preference.addListener(ref.invalidateSelf);
   ref.onDispose(() => preference.removeListener(ref.invalidateSelf));
   final selected = preference.value;
-  final recorder = ref.watch(concordUsageProvider);
+  final recorder = ref.watch(usageRecorderProvider);
   final android = service;
   if (android != null) {
     final status = android.nativeStatus;
@@ -74,6 +76,8 @@ final usageRuntimeProvider = Provider<UsageRuntime>((ref) {
           (active != null ||
               (current?.state == 'STOPPED' && current?.engine == 'idle')),
       recorderAvailable: recorder != null,
+      supportsRecording:
+          active == 'Concord' || active == 'Mihomo' || active == 'sing-box',
     );
   }
   final running = ref.watch(isStartProvider);

@@ -39,6 +39,38 @@ final class UsageCounterSourceMapper {
     return _sample(observed, sequence, up, down);
   }
 
+  UsageSourceReading fromMihomoResponse({
+    required UsageSourceIdentity? actual,
+    required bool started,
+    required UsageSourceIdentity? consent,
+    required UsageSourceIdentity observed,
+    required int sequence,
+    required bool onlyProxy,
+    required Object? response,
+  }) {
+    final failure = _guard(
+      actual: actual,
+      started: started,
+      consent: consent,
+      observed: observed,
+      sequence: sequence,
+      accepts: (identity) => identity.engine == 'mihomo',
+    );
+    if (failure != null) return failure;
+    if (onlyProxy ||
+        response is! Map<Object?, Object?> ||
+        response['up'] is! int ||
+        response['down'] is! int) {
+      return const UsageSourceReading._(UsageSourceState.unavailable);
+    }
+    return _sample(
+      observed,
+      sequence,
+      response['up'] as int,
+      response['down'] as int,
+    );
+  }
+
   UsageSourceReading fromAndroidSingBox({
     required UsageSourceIdentity? actual,
     required bool started,
