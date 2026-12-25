@@ -19,7 +19,11 @@ void main() {
   );
 
   Matcher failsWith(PortableRootStatus status) => throwsA(
-    isA<PortableRootException>().having((error) => error.status, 'status', status),
+    isA<PortableRootException>().having(
+      (error) => error.status,
+      'status',
+      status,
+    ),
   );
 
   test('normal mode keeps the OS root without probing a portable path', () {
