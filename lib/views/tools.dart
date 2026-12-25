@@ -22,7 +22,9 @@ import 'disclaimer.dart';
 import 'theme.dart';
 
 class ToolsView extends ConsumerStatefulWidget {
-  const ToolsView({super.key});
+  const ToolsView({super.key, this.morePageBuilder});
+
+  final Widget Function(BuildContext, NavigationItem)? morePageBuilder;
 
   @override
   ConsumerState<ToolsView> createState() => _ToolViewState();
@@ -44,10 +46,14 @@ class _ToolViewState extends ConsumerState<ToolsView> {
   }
 
   Widget _buildNavigationMenuItem(NavigationItem navigationItem) {
+    final morePageBuilder = widget.morePageBuilder;
     return ListItem.open(
       leading: GlyphIcon(navigationItem.glyph),
       title: Text(navigationItem.label.label),
-      widget: navigationItem.builder(context),
+      widget: morePageBuilder == null ? navigationItem.builder(context) : null,
+      builder: morePageBuilder == null
+          ? null
+          : (context) => morePageBuilder(context, navigationItem),
       forceFull: navigationItem.modes.contains(NavigationItemMode.moreFull),
     );
   }

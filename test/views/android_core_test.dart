@@ -1,4 +1,9 @@
 import 'package:fl_clash/pages/home.dart';
+import 'package:fl_clash/manager/app_manager.dart';
+import 'package:fl_clash/views/navigation.dart';
+import 'package:fl_clash/views/tools.dart';
+import 'package:fl_clash/views/connection/requests.dart';
+import 'package:fl_clash/views/config/android_native_dashboard.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/views/dashboard/concord_home.dart';
 import 'package:fl_clash/views/dashboard/widgets/android_core_status.dart';
@@ -9,7 +14,7 @@ import 'package:fl_clash/common/preferences.dart';
 import '../helpers/preferences.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/service.dart';
-import 'package:fl_clash/providers/state.dart';
+import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/views/config/android_core.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -64,6 +69,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          navigationItemsStateProvider.overrideWithValue(
+            NavigationItemsState(value: navigation.getItems()),
+          ),
           currentProfileProvider.overrideWithValue(
             const Profile(
               id: 42,
@@ -193,6 +201,7 @@ void main() {
         tester,
         home: AndroidRuntimeHome(
           status: owner,
+          unavailable: Service().nativeStatusUnavailable,
           child: const Text('normal home'),
         ),
       );
@@ -215,6 +224,227 @@ void main() {
     },
   );
 
+  testWidgets(
+    'canonical Android shell stays mounted across actual owner changes',
+    (tester) async {
+      final owner = Service().nativeStatus;
+      final unusable = Service().nativeStatusUnavailable;
+      owner.value = AndroidNativeStatus.fromMap(status);
+      await open(
+        tester,
+        home: AndroidRuntimeHome(
+          status: owner,
+          unavailable: unusable,
+          child: const Text('normal home'),
+        ),
+      );
+      final shell = tester.element(find.byType(AppSidebarContainer));
+      final container = ProviderScope.containerOf(shell);
+      List<PageLabel> routeIds() => [
+        for (final item
+            in container.read(currentNavigationItemsStateProvider).value)
+          item.label,
+      ];
+      final canonical = routeIds();
+      expect(canonical, [
+        PageLabel.dashboard,
+        PageLabel.proxies,
+        PageLabel.profiles,
+        PageLabel.tools,
+      ]);
+      expect(find.text('normal home'), findsOneWidget);
+      await tester.tap(find.text('Proxies').first);
+      await tester.pumpAndSettle();
+      expect(container.read(currentPageLabelProvider), PageLabel.proxies);
+
+      void setOwner(String engine, String state, {int startedAt = 1000}) {
+        status['engine'] = engine;
+        status['state'] = state;
+        status['startedAt'] = startedAt;
+        owner.value = AndroidNativeStatus.fromMap(status);
+      }
+
+      setOwner('idle', 'STARTING');
+      await tester.pumpAndSettle();
+      expect(find.text('normal home'), findsNothing);
+      expect(find.text('Unavailable'), findsOneWidget);
+      expect(reads, isEmpty);
+      expect(tester.element(find.byType(AppSidebarContainer)), same(shell));
+      expect(routeIds(), canonical);
+      expect(container.read(currentPageLabelProvider), PageLabel.proxies);
+      expect(routeIds(), canonical);
+
+      await tester.tap(find.text('Dashboard').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(AndroidCoreView), findsOneWidget);
+      expect(
+        tester.widget<DecorationListItem>(profileRow()).onPressed,
+        isNotNull,
+      );
+      expect(reads, ['nativeCoreStatus']);
+      await tester.tap(find.text('Proxies').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(AndroidCoreView), findsNothing);
+
+      setOwner('concord', 'STARTED');
+      await tester.pumpAndSettle();
+      expect(find.text('Route'), findsOneWidget);
+      expect(reads, ['nativeCoreStatus', 'nativeSnapshot']);
+      expect(tester.element(find.byType(AppSidebarContainer)), same(shell));
+      expect(routeIds(), canonical);
+
+      unusable.value = true;
+      await tester.pumpAndSettle();
+      expect(find.text('Route'), findsNothing);
+      expect(find.text('Unavailable'), findsOneWidget);
+      expect(reads, ['nativeCoreStatus', 'nativeSnapshot']);
+      unusable.value = false;
+      setOwner('sing-box', 'STARTED', startedAt: 2000);
+      await tester.pumpAndSettle();
+      expect(find.byType(AndroidNativeDashboard), findsOneWidget);
+      expect(
+        tester
+            .widget<AndroidNativeDashboard>(find.byType(AndroidNativeDashboard))
+            .section,
+        AndroidNativeSection.proxies,
+      );
+      expect(container.read(currentPageLabelProvider), PageLabel.proxies);
+      expect(reads, ['nativeCoreStatus', 'nativeSnapshot', 'nativeSnapshot']);
+      expect(tester.element(find.byType(AppSidebarContainer)), same(shell));
+      expect(routeIds(), canonical);
+
+      await tester.tap(find.text('Tools').first);
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<AndroidNativeDashboard>(find.byType(AndroidNativeDashboard))
+            .section,
+        AndroidNativeSection.tools,
+      );
+      expect(find.text('Default core'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+      expect(reads, [
+        'nativeCoreStatus',
+        'nativeSnapshot',
+        'nativeSnapshot',
+        'nativeStatusSnapshot',
+      ]);
+      await tester.tap(find.text('Profiles').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Unavailable'), findsOneWidget);
+      expect(reads, [
+        'nativeCoreStatus',
+        'nativeSnapshot',
+        'nativeSnapshot',
+        'nativeStatusSnapshot',
+      ]);
+      await tester.pump(const Duration(seconds: 8));
+      expect(reads, [
+        'nativeCoreStatus',
+        'nativeSnapshot',
+        'nativeSnapshot',
+        'nativeStatusSnapshot',
+      ]);
+
+      setOwner('idle', 'STOPPED');
+      await tester.pumpAndSettle();
+      expect(find.text('normal home'), findsOneWidget);
+      expect(container.read(currentPageLabelProvider), PageLabel.profiles);
+      expect(tester.element(find.byType(AppSidebarContainer)), same(shell));
+      expect(routeIds(), canonical);
+      expect(reads, [
+        'nativeCoreStatus',
+        'nativeSnapshot',
+        'nativeSnapshot',
+        'nativeStatusSnapshot',
+      ]);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+  testWidgets(
+    'Concord Tools opens only a bound requests page and stops with owner',
+    (tester) async {
+      final owner = Service().nativeStatus;
+      status['engine'] = 'concord';
+      status['concordAvailable'] = true;
+      owner.value = AndroidNativeStatus.fromMap(status);
+      final commands = <String>[];
+      final commandTimes = <DateTime>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'concordCommand') {
+              final args = call.arguments as Map;
+              expect(args['startedAt'], status['startedAt']);
+              commands.add(args['method'] as String);
+              commandTimes.add(tester.binding.clock.now());
+              return '{"connections":[]}';
+            }
+            reads.add(call.method);
+            if (call.method == 'nativeStatusSnapshot') return '{}';
+            if (call.method == 'nativeCoreStatus') return status;
+            throw PlatformException(code: 'unexpected');
+          });
+      await open(
+        tester,
+        home: AndroidRuntimeHome(
+          status: owner,
+          unavailable: Service().nativeStatusUnavailable,
+          child: const Text('normal home'),
+        ),
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AndroidRuntimeHome)),
+      );
+      container
+          .read(requestsProvider.notifier)
+          .addRequest(
+            TrackerInfo(
+              id: 'old-mihomo',
+              start: DateTime.utc(2026),
+              metadata: const Metadata(network: 'tcp', host: 'old.invalid'),
+              chains: const [],
+              rule: 'MATCH',
+              rulePayload: '',
+            ),
+          );
+      await tester.tap(find.text('Tools').first);
+      await tester.pumpAndSettle();
+      final tools = tester.widget<ToolsView>(find.byType(ToolsView));
+      final item = navigation.getItems().singleWhere(
+        (item) => item.label == PageLabel.requests,
+      );
+      expect(
+        tools.morePageBuilder!(tester.element(find.byType(ToolsView)), item),
+        isA<AndroidConcordRequestsPage>(),
+      );
+      await tester.tap(find.text('Requests').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(AndroidConcordRequestsPage), findsOneWidget);
+      expect(find.byType(RequestsView), findsOneWidget);
+      expect(commands, isNotEmpty);
+      expect(commands, everyElement('connection.watch'));
+      expect(find.text('old.invalid'), findsNothing);
+      for (var index = 1; index < commandTimes.length; index++) {
+        expect(
+          commandTimes[index].difference(commandTimes[index - 1]),
+          greaterThanOrEqualTo(const Duration(seconds: 1)),
+        );
+      }
+      final beforeSwitch = commands.length;
+      status['engine'] = 'mihomo';
+      status['state'] = 'STARTED';
+      owner.value = AndroidNativeStatus.fromMap(status);
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestsView), findsNothing);
+      expect(find.text('Unavailable'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      expect(commands.length, beforeSwitch);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
   testWidgets(
     'Concord needs no sing-box package and the default is not the active engine',
     (tester) async {

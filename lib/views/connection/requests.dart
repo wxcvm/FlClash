@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/desktop/native_core.dart';
+import 'package:fl_clash/core/android_concord.dart';
 import 'package:fl_clash/core/controller.dart';
 import 'package:fl_clash/core/method.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -32,6 +33,7 @@ class RequestsView extends ConsumerStatefulWidget {
   final bool initialTopology;
   final Future<List<TrackerInfo>> Function()? connectionsReader;
   final MitmQuery? httpQuery;
+  final AndroidConcord? boundAndroid;
 
   const RequestsView({
     super.key,
@@ -39,6 +41,7 @@ class RequestsView extends ConsumerStatefulWidget {
     this.segment = RequestsSegment.connections,
     this.status = ConnectionStatus.all,
     this.initialTopology = false,
+    this.boundAndroid,
     @visibleForTesting this.connectionsReader,
     @visibleForTesting this.httpQuery,
   });
@@ -92,6 +95,19 @@ class _RequestsViewState extends ConsumerState<RequestsView>
 
   CoreController get _core => ref.read(coreHandlerProvider);
 
+  bool _boundTracker(TrackerInfo tracker) {
+    final bound = widget.boundAndroid;
+    if (bound == null) return true;
+    final session = bound.readySession;
+    if (session == null) return false;
+    return tracker.id.startsWith('concord:android:$session:');
+  }
+
+  bool _showsHttp(PatchClashConfig state) =>
+      widget.boundAndroid == null && rsFeature && httpCapturing(state);
+  bool _offersCapture(PatchClashConfig state) =>
+      widget.boundAndroid == null && rsFeature && state.mitm.enable;
+
   /// The dashboard's sheet can show over this page, each refreshing its own.
   late final _refreshTag = (FunctionTag.requests, this);
   late final _dnsRefreshTag = (FunctionTag.dnsQueries, this);
@@ -108,6 +124,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     _filters
       ..status = widget.status
       ..addListener(_showWhere);
+    if (widget.boundAndroid != null) _showWhere();
     if (_segment == RequestsSegment.http &&
         !_showsHttp(ref.read(patchClashConfigProvider))) {
       _segment = RequestsSegment.connections;
@@ -165,7 +182,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
       _behind.add(RequestsSegment.dns);
       return;
     }
-    _dnsFeed.offer(dnsQueries);
+    _dnsFeed.offer(widget.boundAndroid == null ? dnsQueries : const []);
   }
 
   void _offerDns() {
@@ -225,7 +242,9 @@ class _RequestsViewState extends ConsumerState<RequestsView>
 
   Future<void> _readHttp() async {
     // The isolated profile never inherits Mihomo HTTPS capture.
-    if (nativeCoreRuntime.concord != null) return;
+    if (widget.boundAndroid != null || nativeCoreRuntime.concord != null) {
+      return;
+    }
     final query =
         widget.httpQuery ??
         (ref.read(coreStatusProvider) == CoreStatus.connected
@@ -254,11 +273,15 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     }
   }
 
-  Future<void> _readConnections() => _poller.read(
-    ref,
-    reader: widget.connectionsReader,
-    mounted: () => mounted,
-  );
+  Future<void> _readConnections() {
+    final bound = widget.boundAndroid;
+    if (bound != null && bound.readySession == null) return Future.value();
+    return _poller.read(
+      ref,
+      reader: bound?.connections ?? widget.connectionsReader,
+      mounted: () => mounted && (bound == null || bound.readySession != null),
+    );
+  }
 
   void _scheduleRefresh() {
     throttler.call(_refreshTag, () {
@@ -277,14 +300,30 @@ class _RequestsViewState extends ConsumerState<RequestsView>
 
   void _follow() => _rows.follow(ref.read(requestsProvider));
 
-  void _offerCounts() => _filters.offerCounts(_rows.counts, () => _rows.held);
+  void _offerCounts() {
+    if (widget.boundAndroid == null) {
+      _filters.offerCounts(_rows.counts, () => _rows.held);
+      return;
+    }
+    final held = _rows.held.where(_boundTracker).toList();
+    _filters.offerCounts({
+      ConnectionStatus.all: held.length,
+      ConnectionStatus.active: held.where((row) => row.isActive).length,
+      ConnectionStatus.failed: held.where((row) => row.failure != null).length,
+    }, () => held);
+  }
 
   void _showWhere() {
     _rowsQuery = _query;
     final searched = trackerInfoQueryMatcher(_query);
     final filtered = _filters.shows;
     _rows.showWhere(
-      searched == null
+      widget.boundAndroid != null
+          ? (trackerInfo) =>
+                _boundTracker(trackerInfo) &&
+                (searched == null || searched(trackerInfo)) &&
+                (filtered == null || filtered(trackerInfo))
+          : searched == null
           ? filtered
           : filtered == null
           ? searched
@@ -397,7 +436,8 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     final appLocalizations = context.appLocalizations;
     var cleared = false;
     try {
-      await (ref.read(androidConcordProvider)?.clearDnsCache() ??
+      await (widget.boundAndroid?.clearDnsCache() ??
+          ref.read(androidConcordProvider)?.clearDnsCache() ??
           nativeCoreRuntime.concord?.api.clearDnsCache() ??
           _core.clearDnsCache());
       cleared = true;
@@ -517,6 +557,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
 
   Future<void> _closeConnection(TrackerInfo trackerInfo) => _close(
     () =>
+        widget.boundAndroid?.closeOne(trackerInfo.id) ??
         ref.read(androidConcordProvider)?.closeOne(trackerInfo.id) ??
         nativeCoreRuntime.closeTrackedConnection(
           trackerInfo.id,
@@ -526,9 +567,14 @@ class _RequestsViewState extends ConsumerState<RequestsView>
 
   Future<void> _closeActiveConnections() async {
     final session = nativeCoreRuntime.concord;
-    final android = ref.read(androidConcordProvider);
+    final bound = widget.boundAndroid;
+    if (bound != null && bound.readySession == null) return;
+    final android = bound ?? ref.read(androidConcordProvider);
     final lineage = ref.read(requestsProvider).lineage;
-    final count = ref.read(requestsProvider).activeCount;
+    final log = ref.read(requestsProvider);
+    final count = bound == null
+        ? log.activeCount
+        : log.list.where((row) => row.isActive && _boundTracker(row)).length;
     if (count == 0) {
       return;
     }
@@ -544,7 +590,9 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     if (confirmed == true &&
         mounted &&
         identical(session, nativeCoreRuntime.concord) &&
-        identical(android, ref.read(androidConcordProvider)) &&
+        (bound != null
+            ? bound.readySession != null
+            : identical(android, ref.read(androidConcordProvider))) &&
         identical(lineage, ref.read(requestsProvider).lineage)) {
       await _close(
         () =>
@@ -602,7 +650,11 @@ class _RequestsViewState extends ConsumerState<RequestsView>
   @override
   Widget build(BuildContext context) {
     final hasActive = ref.watch(
-      requestsProvider.select((log) => log.activeCount > 0),
+      requestsProvider.select(
+        (log) => widget.boundAndroid == null
+            ? log.activeCount > 0
+            : log.list.any((row) => row.isActive && _boundTracker(row)),
+      ),
     );
     final showsHttp = ref.watch(patchClashConfigProvider.select(_showsHttp));
     final offersCapture = ref.watch(
@@ -694,14 +746,20 @@ class _RequestsViewState extends ConsumerState<RequestsView>
         ),
       ),
       RequestsSegment.http => _buildHttp(scrollController),
-      RequestsSegment.dns => DnsQueryList(
-        feed: _dnsFeed,
-        filters: _dnsFilters,
-        scrollController: scrollController,
-        selected: _dnsSelected,
-        onSelect: _selectDns,
-        onFollow: _followDns,
-      ),
+      RequestsSegment.dns =>
+        widget.boundAndroid != null
+            ? NullStatus(
+                label: context.appLocalizations.serviceUnavailable,
+                illustration: NullStatusIllustration.data,
+              )
+            : DnsQueryList(
+                feed: _dnsFeed,
+                filters: _dnsFilters,
+                scrollController: scrollController,
+                selected: _dnsSelected,
+                onSelect: _selectDns,
+                onFollow: _followDns,
+              ),
     };
   }
 
@@ -825,7 +883,10 @@ class _RequestsViewState extends ConsumerState<RequestsView>
             RequestsSegment.http => ConditionFilterRow(
               controller: _httpFilters,
             ),
-            RequestsSegment.dns => ConditionFilterRow(controller: _dnsFilters),
+            RequestsSegment.dns =>
+              widget.boundAndroid != null
+                  ? const SizedBox.shrink()
+                  : ConditionFilterRow(controller: _dnsFilters),
           },
         ],
       ),
@@ -887,10 +948,6 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     );
   }
 }
-
-bool _showsHttp(PatchClashConfig state) => rsFeature && httpCapturing(state);
-
-bool _offersCapture(PatchClashConfig state) => rsFeature && state.mitm.enable;
 
 const _listWidth = 392.0;
 const _headerTop = 4.0;
