@@ -592,6 +592,17 @@ void main() {
       writeFile(join(home.path, 'profiles', '1.yaml'), 'proxies: []');
       writeFile(join(home.path, 'profiles', '9.yaml'), 'not listed');
       writeFile(join(home.path, 'scripts', '2.js'), 'body');
+      for (final name in [
+        'usage.sqlite',
+        'usage.sqlite-wal',
+        'usage.sqlite-shm',
+      ]) {
+        writeFile(join(home.path, name), 'synthetic usage history');
+      }
+      writeFile(
+        join(home.path, 'usage-history-hourly.json'),
+        '["flclash-usage-hourly",1,[[20260301,12,0,0,0,0,0,5]]]',
+      );
 
       final archivePath = await backup();
 
