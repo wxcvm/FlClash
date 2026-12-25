@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/providers/concord_features.dart';
 import 'core_picker.dart';
+import 'app_appearance.dart';
 import 'package:fl_clash/common/boot_record.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -26,10 +27,12 @@ class AndroidCoreView extends ConsumerStatefulWidget {
     super.key,
     this.readOnly = true,
     this.canonicalProfilesAvailable = false,
+    this.showAppAppearanceSettings = false,
   });
 
   final bool readOnly;
   final bool canonicalProfilesAvailable;
+  final bool showAppAppearanceSettings;
 
   @override
   ConsumerState<AndroidCoreView> createState() => _AndroidCoreViewState();
@@ -441,9 +444,11 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
                       widget: const LogsView(),
                     ),
                 ],
-                last: true,
+                last: !widget.showAppAppearanceSettings,
                 footer: '切换 VPN 会短暂中断连接。原订阅文件不会被覆盖。',
               ),
+              if (widget.showAppAppearanceSettings)
+                const AppAppearanceSettingsSection(),
             ],
           );
         },

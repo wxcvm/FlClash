@@ -2,12 +2,14 @@ import 'package:fl_clash/pages/home.dart';
 import 'package:fl_clash/manager/app_manager.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/tools.dart';
+import 'package:fl_clash/views/config/app_appearance.dart';
+import 'package:fl_clash/views/theme.dart';
 import 'package:fl_clash/views/connection/requests.dart';
 import 'package:fl_clash/views/config/android_native_dashboard.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/views/dashboard/concord_home.dart';
 import 'package:fl_clash/views/dashboard/widgets/android_core_status.dart';
-import 'package:prism_ui/prism_ui.dart' show DecorationListItem;
+import 'package:prism_ui/prism_ui.dart' show DecorationListItem, ThemeMode;
 import 'package:fl_clash/core/android_concord.dart';
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/preferences.dart';
@@ -62,8 +64,12 @@ void main() {
     Service().nativeStatusUnavailable.value = false;
   });
 
-  Future<void> open(WidgetTester tester, {Widget? home}) async {
-    tester.view.physicalSize = const Size(360, 980);
+  Future<void> open(
+    WidgetTester tester, {
+    Widget? home,
+    Size window = const Size(360, 980),
+  }) async {
+    tester.view.physicalSize = window;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -72,6 +78,7 @@ void main() {
           navigationItemsStateProvider.overrideWithValue(
             NavigationItemsState(value: navigation.getItems()),
           ),
+          safeModeProvider.overrideWithValue(true),
           currentProfileProvider.overrideWithValue(
             const Profile(
               id: 42,
@@ -146,6 +153,8 @@ void main() {
       tester.widget<DecorationListItem>(profileRow()).onPressed,
       isNotNull,
     );
+    expect(find.byType(AppLanguageItem), findsNothing);
+    expect(find.byType(AppThemeItem), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -363,6 +372,127 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+  for (final width in [400.0, 1000.0]) {
+    testWidgets(
+      'app appearance stays available across owners at width $width',
+      (tester) async {
+        final owner = Service().nativeStatus;
+        final unusable = Service().nativeStatusUnavailable;
+        owner.value = AndroidNativeStatus.fromMap(status);
+        await open(
+          tester,
+          window: Size(width, 1600),
+          home: AndroidRuntimeHome(
+            status: owner,
+            unavailable: unusable,
+            child: const ToolsView(),
+          ),
+        );
+        final shell = tester.element(find.byType(AppSidebarContainer));
+        final container = ProviderScope.containerOf(shell);
+        final themeSubscription = container.listen(
+          themeSettingProvider,
+          (_, _) {},
+        );
+        addTearDown(themeSubscription.close);
+        container.read(viewSizeProvider.notifier).value = Size(width, 1600);
+        container.read(currentPageLabelProvider.notifier).value =
+            PageLabel.tools;
+        await tester.pumpAndSettle();
+
+        Future<void> assertAppearance(String language, ThemeMode theme) async {
+          final languageItem = find.byType(AppLanguageItem);
+          final themeItem = find.byType(AppThemeItem);
+          expect(languageItem, findsOneWidget);
+          expect(themeItem, findsOneWidget);
+          await tester.ensureVisible(languageItem);
+          expect(
+            find.descendant(of: languageItem, matching: find.text(language)),
+            findsOneWidget,
+          );
+          expect(container.read(themeSettingProvider).themeMode, theme);
+          expect(container.read(currentPageLabelProvider), PageLabel.tools);
+          expect(tester.element(find.byType(AppSidebarContainer)), same(shell));
+        }
+
+        Future<void> chooseLanguage(String language, String code) async {
+          final before = List<String>.of(reads);
+          await tester.ensureVisible(find.byType(AppLanguageItem));
+          await tester.tap(find.text('Language'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(language).last);
+          await tester.pumpAndSettle();
+          expect(container.read(appSettingProvider).locale, code);
+          expect(reads, before);
+        }
+
+        Future<void> chooseTheme(String label, ThemeMode mode) async {
+          final before = List<String>.of(reads);
+          await tester.ensureVisible(find.byType(AppThemeItem));
+          await tester.tap(find.text('Theme').last);
+          await tester.pumpAndSettle();
+          expect(find.byType(ThemeView), findsOneWidget);
+          await tester.tap(find.text(label).first);
+          await tester.pumpAndSettle();
+          expect(container.read(themeSettingProvider).themeMode, mode);
+          Navigator.of(tester.element(find.byType(ThemeView))).pop();
+          await tester.pumpAndSettle();
+          expect(reads, before);
+        }
+
+        Future<void> setOwner(
+          String engine,
+          String state,
+          int startedAt,
+        ) async {
+          status['engine'] = engine;
+          status['state'] = state;
+          status['startedAt'] = startedAt;
+          owner.value = AndroidNativeStatus.fromMap(status);
+          await tester.pumpAndSettle();
+        }
+
+        await chooseLanguage('Spanish', 'es');
+        await chooseTheme('Dark', ThemeMode.dark);
+        await assertAppearance('Spanish', ThemeMode.dark);
+
+        await setOwner('idle', 'STARTING', 1000);
+        expect(find.byType(AndroidCoreView), findsOneWidget);
+        await assertAppearance('Spanish', ThemeMode.dark);
+        await chooseLanguage('French', 'fr');
+
+        await setOwner('concord', 'STARTED', 2000);
+        expect(find.byType(ToolsView), findsOneWidget);
+        await assertAppearance('French', ThemeMode.dark);
+
+        await setOwner('sing-box', 'STARTED', 3000);
+        expect(find.byType(AndroidNativeDashboard), findsOneWidget);
+        await assertAppearance('French', ThemeMode.dark);
+        await chooseTheme('Light', ThemeMode.light);
+
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              reads.add(call.method);
+              throw PlatformException(code: 'status unavailable');
+            });
+        unusable.value = true;
+        await tester.pumpAndSettle();
+        expect(find.byType(AndroidCoreView), findsOneWidget);
+        await assertAppearance('French', ThemeMode.light);
+        await chooseLanguage('Spanish', 'es');
+
+        unusable.value = false;
+        await setOwner('idle', 'STOPPED', 4000);
+        expect(find.byType(ToolsView), findsOneWidget);
+        await assertAppearance('Spanish', ThemeMode.light);
+        expect(tester.takeException(), isNull);
+        themeSubscription.close();
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 1));
+      },
+    );
+  }
+
   testWidgets(
     'Concord Tools opens only a bound requests page and stops with owner',
     (tester) async {
