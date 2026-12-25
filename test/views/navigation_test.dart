@@ -27,10 +27,11 @@ void main() {
   List<PageLabel> labelsFor(
     NavigationItemMode mode, {
     bool capturing = false,
+    bool hasProxies = true,
   }) => [
     for (final item in navigation.getItems(
       openLogs: true,
-      hasProxies: true,
+      hasProxies: hasProxies,
       capturing: capturing,
     ))
       if (item.modes.contains(mode)) item.label,
@@ -48,6 +49,17 @@ void main() {
     }
   });
 
+  test('destinations stay stable with no current proxy groups', () {
+    for (final capturing in [false, true]) {
+      for (final mode in NavigationItemMode.values) {
+        expect(
+          labelsFor(mode, capturing: capturing, hasProxies: false),
+          labelsFor(mode, capturing: capturing),
+          reason: '$mode, capturing: $capturing',
+        );
+      }
+    }
+  });
   test('logs open from the tools list alone', () {
     for (final mode in NavigationItemMode.values) {
       expect(
