@@ -658,8 +658,8 @@ class CommonAction extends _$CommonAction {
           'Active native connection has no verifiable HTTP or TUN path',
         );
       }
-      await preferences.saveConfig(before);
       final transaction = await WindowsUpdateTransaction.prepare(
+        saveConfig: () => preferences.saveConfig(before),
         installer: download.path,
         installerSha256: checksum,
         installDir: appPath.executableDirPath,

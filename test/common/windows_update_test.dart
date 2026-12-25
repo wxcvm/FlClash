@@ -6,6 +6,34 @@ import 'package:fl_clash/core/desktop/native_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('refuses staging when configuration persistence fails', () async {
+    var calls = 0;
+    await expectLater(
+      WindowsUpdateTransaction.prepare(
+        installer: 'unused-installer.exe',
+        installerSha256: '',
+        installDir: 'unused-install-dir',
+        dataDir: 'unused-data-dir',
+        running: false,
+        tun: false,
+        systemProxy: false,
+        nativeCore: null,
+        saveConfig: () async {
+          calls++;
+          return false;
+        },
+      ),
+      throwsA(
+        isA<StateError>().having(
+          (error) => error.message,
+          'message',
+          'Failed to save configuration before update',
+        ),
+      ),
+    );
+    expect(calls, 1);
+  });
+
   test(
     'update resume restores native profile and state without including them in receipts',
     () async {

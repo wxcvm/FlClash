@@ -185,7 +185,11 @@ final class WindowsUpdateTransaction {
     required bool tun,
     required bool systemProxy,
     required NativeCoreSpec? nativeCore,
+    required Future<bool> Function() saveConfig,
   }) async {
+    if (!await saveConfig()) {
+      throw StateError('Failed to save configuration before update');
+    }
     final random = Random.secure();
     final id = List.generate(
       16,
