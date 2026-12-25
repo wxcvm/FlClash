@@ -1062,12 +1062,471 @@ class UsageMarksCompanion extends UpdateCompanion<UsageMarkRow> {
   }
 }
 
+class $UsageUnclassifiedReceiptsTable extends UsageUnclassifiedReceipts
+    with
+        TableInfo<
+          $UsageUnclassifiedReceiptsTable,
+          UsageUnclassifiedReceiptRow
+        > {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $UsageUnclassifiedReceiptsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _engineMeta = const VerificationMeta('engine');
+  @override
+  late final GeneratedColumn<String> engine = GeneratedColumn<String>(
+    'engine',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _epochMeta = const VerificationMeta('epoch');
+  @override
+  late final GeneratedColumn<String> epoch = GeneratedColumn<String>(
+    'epoch',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sequenceMeta = const VerificationMeta(
+    'sequence',
+  );
+  @override
+  late final GeneratedColumn<int> sequence = GeneratedColumn<int>(
+    'sequence',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<int> day = GeneratedColumn<int>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _hourMeta = const VerificationMeta('hour');
+  @override
+  late final GeneratedColumn<int> hour = GeneratedColumn<int>(
+    'hour',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _upMeta = const VerificationMeta('up');
+  @override
+  late final GeneratedColumn<int> up = GeneratedColumn<int>(
+    'up',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _downMeta = const VerificationMeta('down');
+  @override
+  late final GeneratedColumn<int> down = GeneratedColumn<int>(
+    'down',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    engine,
+    epoch,
+    sequence,
+    day,
+    hour,
+    up,
+    down,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'usage_unclassified_receipts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<UsageUnclassifiedReceiptRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('engine')) {
+      context.handle(
+        _engineMeta,
+        engine.isAcceptableOrUnknown(data['engine']!, _engineMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_engineMeta);
+    }
+    if (data.containsKey('epoch')) {
+      context.handle(
+        _epochMeta,
+        epoch.isAcceptableOrUnknown(data['epoch']!, _epochMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_epochMeta);
+    }
+    if (data.containsKey('sequence')) {
+      context.handle(
+        _sequenceMeta,
+        sequence.isAcceptableOrUnknown(data['sequence']!, _sequenceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sequenceMeta);
+    }
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('hour')) {
+      context.handle(
+        _hourMeta,
+        hour.isAcceptableOrUnknown(data['hour']!, _hourMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_hourMeta);
+    }
+    if (data.containsKey('up')) {
+      context.handle(_upMeta, up.isAcceptableOrUnknown(data['up']!, _upMeta));
+    } else if (isInserting) {
+      context.missing(_upMeta);
+    }
+    if (data.containsKey('down')) {
+      context.handle(
+        _downMeta,
+        down.isAcceptableOrUnknown(data['down']!, _downMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_downMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {engine, epoch, sequence};
+  @override
+  UsageUnclassifiedReceiptRow map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return UsageUnclassifiedReceiptRow(
+      engine: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}engine'],
+      )!,
+      epoch: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}epoch'],
+      )!,
+      sequence: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sequence'],
+      )!,
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}day'],
+      )!,
+      hour: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}hour'],
+      )!,
+      up: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}up'],
+      )!,
+      down: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}down'],
+      )!,
+    );
+  }
+
+  @override
+  $UsageUnclassifiedReceiptsTable createAlias(String alias) {
+    return $UsageUnclassifiedReceiptsTable(attachedDatabase, alias);
+  }
+}
+
+class UsageUnclassifiedReceiptRow extends DataClass
+    implements Insertable<UsageUnclassifiedReceiptRow> {
+  final String engine;
+  final String epoch;
+  final int sequence;
+  final int day;
+  final int hour;
+  final int up;
+  final int down;
+  const UsageUnclassifiedReceiptRow({
+    required this.engine,
+    required this.epoch,
+    required this.sequence,
+    required this.day,
+    required this.hour,
+    required this.up,
+    required this.down,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['engine'] = Variable<String>(engine);
+    map['epoch'] = Variable<String>(epoch);
+    map['sequence'] = Variable<int>(sequence);
+    map['day'] = Variable<int>(day);
+    map['hour'] = Variable<int>(hour);
+    map['up'] = Variable<int>(up);
+    map['down'] = Variable<int>(down);
+    return map;
+  }
+
+  UsageUnclassifiedReceiptsCompanion toCompanion(bool nullToAbsent) {
+    return UsageUnclassifiedReceiptsCompanion(
+      engine: Value(engine),
+      epoch: Value(epoch),
+      sequence: Value(sequence),
+      day: Value(day),
+      hour: Value(hour),
+      up: Value(up),
+      down: Value(down),
+    );
+  }
+
+  factory UsageUnclassifiedReceiptRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return UsageUnclassifiedReceiptRow(
+      engine: serializer.fromJson<String>(json['engine']),
+      epoch: serializer.fromJson<String>(json['epoch']),
+      sequence: serializer.fromJson<int>(json['sequence']),
+      day: serializer.fromJson<int>(json['day']),
+      hour: serializer.fromJson<int>(json['hour']),
+      up: serializer.fromJson<int>(json['up']),
+      down: serializer.fromJson<int>(json['down']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'engine': serializer.toJson<String>(engine),
+      'epoch': serializer.toJson<String>(epoch),
+      'sequence': serializer.toJson<int>(sequence),
+      'day': serializer.toJson<int>(day),
+      'hour': serializer.toJson<int>(hour),
+      'up': serializer.toJson<int>(up),
+      'down': serializer.toJson<int>(down),
+    };
+  }
+
+  UsageUnclassifiedReceiptRow copyWith({
+    String? engine,
+    String? epoch,
+    int? sequence,
+    int? day,
+    int? hour,
+    int? up,
+    int? down,
+  }) => UsageUnclassifiedReceiptRow(
+    engine: engine ?? this.engine,
+    epoch: epoch ?? this.epoch,
+    sequence: sequence ?? this.sequence,
+    day: day ?? this.day,
+    hour: hour ?? this.hour,
+    up: up ?? this.up,
+    down: down ?? this.down,
+  );
+  UsageUnclassifiedReceiptRow copyWithCompanion(
+    UsageUnclassifiedReceiptsCompanion data,
+  ) {
+    return UsageUnclassifiedReceiptRow(
+      engine: data.engine.present ? data.engine.value : this.engine,
+      epoch: data.epoch.present ? data.epoch.value : this.epoch,
+      sequence: data.sequence.present ? data.sequence.value : this.sequence,
+      day: data.day.present ? data.day.value : this.day,
+      hour: data.hour.present ? data.hour.value : this.hour,
+      up: data.up.present ? data.up.value : this.up,
+      down: data.down.present ? data.down.value : this.down,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UsageUnclassifiedReceiptRow(')
+          ..write('engine: $engine, ')
+          ..write('epoch: $epoch, ')
+          ..write('sequence: $sequence, ')
+          ..write('day: $day, ')
+          ..write('hour: $hour, ')
+          ..write('up: $up, ')
+          ..write('down: $down')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(engine, epoch, sequence, day, hour, up, down);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is UsageUnclassifiedReceiptRow &&
+          other.engine == this.engine &&
+          other.epoch == this.epoch &&
+          other.sequence == this.sequence &&
+          other.day == this.day &&
+          other.hour == this.hour &&
+          other.up == this.up &&
+          other.down == this.down);
+}
+
+class UsageUnclassifiedReceiptsCompanion
+    extends UpdateCompanion<UsageUnclassifiedReceiptRow> {
+  final Value<String> engine;
+  final Value<String> epoch;
+  final Value<int> sequence;
+  final Value<int> day;
+  final Value<int> hour;
+  final Value<int> up;
+  final Value<int> down;
+  final Value<int> rowid;
+  const UsageUnclassifiedReceiptsCompanion({
+    this.engine = const Value.absent(),
+    this.epoch = const Value.absent(),
+    this.sequence = const Value.absent(),
+    this.day = const Value.absent(),
+    this.hour = const Value.absent(),
+    this.up = const Value.absent(),
+    this.down = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  UsageUnclassifiedReceiptsCompanion.insert({
+    required String engine,
+    required String epoch,
+    required int sequence,
+    required int day,
+    required int hour,
+    required int up,
+    required int down,
+    this.rowid = const Value.absent(),
+  }) : engine = Value(engine),
+       epoch = Value(epoch),
+       sequence = Value(sequence),
+       day = Value(day),
+       hour = Value(hour),
+       up = Value(up),
+       down = Value(down);
+  static Insertable<UsageUnclassifiedReceiptRow> custom({
+    Expression<String>? engine,
+    Expression<String>? epoch,
+    Expression<int>? sequence,
+    Expression<int>? day,
+    Expression<int>? hour,
+    Expression<int>? up,
+    Expression<int>? down,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (engine != null) 'engine': engine,
+      if (epoch != null) 'epoch': epoch,
+      if (sequence != null) 'sequence': sequence,
+      if (day != null) 'day': day,
+      if (hour != null) 'hour': hour,
+      if (up != null) 'up': up,
+      if (down != null) 'down': down,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  UsageUnclassifiedReceiptsCompanion copyWith({
+    Value<String>? engine,
+    Value<String>? epoch,
+    Value<int>? sequence,
+    Value<int>? day,
+    Value<int>? hour,
+    Value<int>? up,
+    Value<int>? down,
+    Value<int>? rowid,
+  }) {
+    return UsageUnclassifiedReceiptsCompanion(
+      engine: engine ?? this.engine,
+      epoch: epoch ?? this.epoch,
+      sequence: sequence ?? this.sequence,
+      day: day ?? this.day,
+      hour: hour ?? this.hour,
+      up: up ?? this.up,
+      down: down ?? this.down,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (engine.present) {
+      map['engine'] = Variable<String>(engine.value);
+    }
+    if (epoch.present) {
+      map['epoch'] = Variable<String>(epoch.value);
+    }
+    if (sequence.present) {
+      map['sequence'] = Variable<int>(sequence.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<int>(day.value);
+    }
+    if (hour.present) {
+      map['hour'] = Variable<int>(hour.value);
+    }
+    if (up.present) {
+      map['up'] = Variable<int>(up.value);
+    }
+    if (down.present) {
+      map['down'] = Variable<int>(down.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UsageUnclassifiedReceiptsCompanion(')
+          ..write('engine: $engine, ')
+          ..write('epoch: $epoch, ')
+          ..write('sequence: $sequence, ')
+          ..write('day: $day, ')
+          ..write('hour: $hour, ')
+          ..write('up: $up, ')
+          ..write('down: $down, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$UsageDatabase extends GeneratedDatabase {
   _$UsageDatabase(QueryExecutor e) : super(e);
   $UsageDatabaseManager get managers => $UsageDatabaseManager(this);
   late final $UsageHoursTable usageHours = $UsageHoursTable(this);
   late final $UsageRecordsTable usageRecords = $UsageRecordsTable(this);
   late final $UsageMarksTable usageMarks = $UsageMarksTable(this);
+  late final $UsageUnclassifiedReceiptsTable usageUnclassifiedReceipts =
+      $UsageUnclassifiedReceiptsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1076,6 +1535,7 @@ abstract class _$UsageDatabase extends GeneratedDatabase {
     usageHours,
     usageRecords,
     usageMarks,
+    usageUnclassifiedReceipts,
   ];
 }
 
@@ -1702,6 +2162,275 @@ typedef $$UsageMarksTableProcessedTableManager =
       UsageMarkRow,
       PrefetchHooks Function()
     >;
+typedef $$UsageUnclassifiedReceiptsTableCreateCompanionBuilder =
+    UsageUnclassifiedReceiptsCompanion Function({
+      required String engine,
+      required String epoch,
+      required int sequence,
+      required int day,
+      required int hour,
+      required int up,
+      required int down,
+      Value<int> rowid,
+    });
+typedef $$UsageUnclassifiedReceiptsTableUpdateCompanionBuilder =
+    UsageUnclassifiedReceiptsCompanion Function({
+      Value<String> engine,
+      Value<String> epoch,
+      Value<int> sequence,
+      Value<int> day,
+      Value<int> hour,
+      Value<int> up,
+      Value<int> down,
+      Value<int> rowid,
+    });
+
+class $$UsageUnclassifiedReceiptsTableFilterComposer
+    extends Composer<_$UsageDatabase, $UsageUnclassifiedReceiptsTable> {
+  $$UsageUnclassifiedReceiptsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get engine => $composableBuilder(
+    column: $table.engine,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get epoch => $composableBuilder(
+    column: $table.epoch,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sequence => $composableBuilder(
+    column: $table.sequence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get hour => $composableBuilder(
+    column: $table.hour,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get up => $composableBuilder(
+    column: $table.up,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get down => $composableBuilder(
+    column: $table.down,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$UsageUnclassifiedReceiptsTableOrderingComposer
+    extends Composer<_$UsageDatabase, $UsageUnclassifiedReceiptsTable> {
+  $$UsageUnclassifiedReceiptsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get engine => $composableBuilder(
+    column: $table.engine,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get epoch => $composableBuilder(
+    column: $table.epoch,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sequence => $composableBuilder(
+    column: $table.sequence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get hour => $composableBuilder(
+    column: $table.hour,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get up => $composableBuilder(
+    column: $table.up,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get down => $composableBuilder(
+    column: $table.down,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$UsageUnclassifiedReceiptsTableAnnotationComposer
+    extends Composer<_$UsageDatabase, $UsageUnclassifiedReceiptsTable> {
+  $$UsageUnclassifiedReceiptsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get engine =>
+      $composableBuilder(column: $table.engine, builder: (column) => column);
+
+  GeneratedColumn<String> get epoch =>
+      $composableBuilder(column: $table.epoch, builder: (column) => column);
+
+  GeneratedColumn<int> get sequence =>
+      $composableBuilder(column: $table.sequence, builder: (column) => column);
+
+  GeneratedColumn<int> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<int> get hour =>
+      $composableBuilder(column: $table.hour, builder: (column) => column);
+
+  GeneratedColumn<int> get up =>
+      $composableBuilder(column: $table.up, builder: (column) => column);
+
+  GeneratedColumn<int> get down =>
+      $composableBuilder(column: $table.down, builder: (column) => column);
+}
+
+class $$UsageUnclassifiedReceiptsTableTableManager
+    extends
+        RootTableManager<
+          _$UsageDatabase,
+          $UsageUnclassifiedReceiptsTable,
+          UsageUnclassifiedReceiptRow,
+          $$UsageUnclassifiedReceiptsTableFilterComposer,
+          $$UsageUnclassifiedReceiptsTableOrderingComposer,
+          $$UsageUnclassifiedReceiptsTableAnnotationComposer,
+          $$UsageUnclassifiedReceiptsTableCreateCompanionBuilder,
+          $$UsageUnclassifiedReceiptsTableUpdateCompanionBuilder,
+          (
+            UsageUnclassifiedReceiptRow,
+            BaseReferences<
+              _$UsageDatabase,
+              $UsageUnclassifiedReceiptsTable,
+              UsageUnclassifiedReceiptRow
+            >,
+          ),
+          UsageUnclassifiedReceiptRow,
+          PrefetchHooks Function()
+        > {
+  $$UsageUnclassifiedReceiptsTableTableManager(
+    _$UsageDatabase db,
+    $UsageUnclassifiedReceiptsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$UsageUnclassifiedReceiptsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$UsageUnclassifiedReceiptsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$UsageUnclassifiedReceiptsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> engine = const Value.absent(),
+                Value<String> epoch = const Value.absent(),
+                Value<int> sequence = const Value.absent(),
+                Value<int> day = const Value.absent(),
+                Value<int> hour = const Value.absent(),
+                Value<int> up = const Value.absent(),
+                Value<int> down = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => UsageUnclassifiedReceiptsCompanion(
+                engine: engine,
+                epoch: epoch,
+                sequence: sequence,
+                day: day,
+                hour: hour,
+                up: up,
+                down: down,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String engine,
+                required String epoch,
+                required int sequence,
+                required int day,
+                required int hour,
+                required int up,
+                required int down,
+                Value<int> rowid = const Value.absent(),
+              }) => UsageUnclassifiedReceiptsCompanion.insert(
+                engine: engine,
+                epoch: epoch,
+                sequence: sequence,
+                day: day,
+                hour: hour,
+                up: up,
+                down: down,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $UsageUnclassifiedReceiptsTable,
+                    UsageUnclassifiedReceiptRow
+                  >(table),
+                  BaseReferences<
+                    _$UsageDatabase,
+                    $UsageUnclassifiedReceiptsTable,
+                    UsageUnclassifiedReceiptRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$UsageUnclassifiedReceiptsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$UsageDatabase,
+      $UsageUnclassifiedReceiptsTable,
+      UsageUnclassifiedReceiptRow,
+      $$UsageUnclassifiedReceiptsTableFilterComposer,
+      $$UsageUnclassifiedReceiptsTableOrderingComposer,
+      $$UsageUnclassifiedReceiptsTableAnnotationComposer,
+      $$UsageUnclassifiedReceiptsTableCreateCompanionBuilder,
+      $$UsageUnclassifiedReceiptsTableUpdateCompanionBuilder,
+      (
+        UsageUnclassifiedReceiptRow,
+        BaseReferences<
+          _$UsageDatabase,
+          $UsageUnclassifiedReceiptsTable,
+          UsageUnclassifiedReceiptRow
+        >,
+      ),
+      UsageUnclassifiedReceiptRow,
+      PrefetchHooks Function()
+    >;
 
 class $UsageDatabaseManager {
   final _$UsageDatabase _db;
@@ -1712,4 +2441,9 @@ class $UsageDatabaseManager {
       $$UsageRecordsTableTableManager(_db, _db.usageRecords);
   $$UsageMarksTableTableManager get usageMarks =>
       $$UsageMarksTableTableManager(_db, _db.usageMarks);
+  $$UsageUnclassifiedReceiptsTableTableManager get usageUnclassifiedReceipts =>
+      $$UsageUnclassifiedReceiptsTableTableManager(
+        _db,
+        _db.usageUnclassifiedReceipts,
+      );
 }
