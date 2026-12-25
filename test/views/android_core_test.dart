@@ -1,6 +1,8 @@
 import 'package:fl_clash/pages/home.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/views/dashboard/concord_home.dart';
+import 'package:fl_clash/views/dashboard/widgets/android_core_status.dart';
+import 'package:prism_ui/prism_ui.dart' show DecorationListItem;
 import 'package:fl_clash/core/android_concord.dart';
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/preferences.dart';
@@ -80,6 +82,72 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Finder profileRow() => find.byWidgetPredicate(
+    (widget) =>
+        widget is DecorationListItem &&
+        widget.title is Text &&
+        (widget.title as Text).data == 'Profile',
+  );
+
+  testWidgets(
+    'normal dashboard core sheet shows only a current profile label',
+    (tester) async {
+      final owner = Service().nativeStatus;
+      owner.value = AndroidNativeStatus.fromMap(status);
+      await open(
+        tester,
+        home: const AndroidCoreStatusCard(canonicalProfilesAvailable: true),
+      );
+      await tester.tap(find.text('内核管理'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AndroidCoreView), findsOneWidget);
+      final row = tester.widget<DecorationListItem>(profileRow());
+      expect((row.subtitle as Text).data, 'Home');
+      expect(row.onPressed, isNull);
+      expect(row.trailing, isNull);
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AndroidCoreView), findsOneWidget);
+      expect(reads, ['nativeCoreStatus']);
+
+      status['engine'] = 'idle';
+      status['state'] = 'STARTING';
+      status['nativeOwner'] = true;
+      owner.value = AndroidNativeStatus.fromMap(status);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<DecorationListItem>(profileRow()).onPressed,
+        isNotNull,
+      );
+
+      status['engine'] = 'mihomo';
+      status['state'] = 'STARTED';
+      status['nativeOwner'] = false;
+      owner.value = AndroidNativeStatus.fromMap(status);
+      await tester.pumpAndSettle();
+      expect(tester.widget<DecorationListItem>(profileRow()).onPressed, isNull);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('standalone core management retains the profile shortcut', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(
+      tester.widget<DecorationListItem>(profileRow()).onPressed,
+      isNotNull,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('read-only core details do not expose a profile editor', (
+    tester,
+  ) async {
+    await open(tester, home: const AndroidCoreView());
+    expect(profileRow(), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     're-entry refreshes ownership without restarting either service',
     (tester) async {

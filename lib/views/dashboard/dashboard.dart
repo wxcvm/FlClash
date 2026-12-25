@@ -24,7 +24,13 @@ const _servicePairColumnMin = 290.0;
 const _maxColumnWidth = 440.0;
 
 class DashboardView extends ConsumerStatefulWidget {
-  const DashboardView({super.key, this.platform});
+  const DashboardView({
+    super.key,
+    this.platform,
+    this.canonicalProfilesAvailable = false,
+  });
+
+  final bool canonicalProfilesAvailable;
 
   /// The host's platform when null.
   final SupportPlatform? platform;
@@ -113,6 +119,8 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                 : _MobileDashboard(
                     controller: _controller,
                     platform: platform,
+                    canonicalProfilesAvailable:
+                        widget.canonicalProfilesAvailable,
                     gap: gap,
                     editing: editing,
                     cardKeyOf: _cardKeyOf,
@@ -358,6 +366,7 @@ class _MobileDashboard extends ConsumerWidget {
   const _MobileDashboard({
     required this.controller,
     required this.platform,
+    required this.canonicalProfilesAvailable,
     required this.gap,
     required this.editing,
     required this.cardKeyOf,
@@ -366,6 +375,7 @@ class _MobileDashboard extends ConsumerWidget {
 
   final ScrollController controller;
   final SupportPlatform platform;
+  final bool canonicalProfilesAvailable;
   final double gap;
   final bool editing;
   final GlobalKey Function(DashboardWidget widget) cardKeyOf;
@@ -412,7 +422,12 @@ class _MobileDashboard extends ConsumerWidget {
                   spacing: gap,
                   children: [
                     if (platform == SupportPlatform.Android)
-                      const _OnScreen(child: AndroidCoreStatusCard()),
+                      _OnScreen(
+                        child: AndroidCoreStatusCard(
+                          canonicalProfilesAvailable:
+                              canonicalProfilesAvailable,
+                        ),
+                      ),
                     for (final widget in widgets) ...[
                       _OnScreen(
                         key: ValueKey(widget),
