@@ -1,6 +1,8 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/desktop/native_core.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/plugins/service.dart';
+import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/usage_recorder.dart';
 import 'package:fl_clash/providers/native_core.dart';
 import 'package:fl_clash/providers/state.dart';
@@ -38,6 +40,47 @@ UsageRuntime usageRuntime({
     _ => UsageAvailability.available,
   };
   return (selected: selected, active: active, availability: availability);
+}
+
+UsageRuntime desktopUsageRuntime({
+  required StartupCore selected,
+  required NativeCoreKind? externalCore,
+  required bool switching,
+  required bool recoveryPending,
+  required bool mihomoRunning,
+  required bool mihomoSuspended,
+  required CoreStatus mihomoStatus,
+  required bool recorderAvailable,
+}) {
+  final active = switch (externalCore) {
+    NativeCoreKind.concord => 'Concord',
+    NativeCoreKind.singBox => 'sing-box',
+    NativeCoreKind.xray => 'Xray',
+    NativeCoreKind.hysteria2 => 'Hysteria2',
+    null =>
+      mihomoRunning &&
+              !mihomoSuspended &&
+              mihomoStatus == CoreStatus.connected &&
+              !switching &&
+              !recoveryPending
+          ? 'Mihomo'
+          : null,
+  };
+  final pendingMihomo =
+      externalCore == null && mihomoRunning && !mihomoSuspended;
+  return usageRuntime(
+    selected: selected,
+    active: active,
+    changing:
+        switching ||
+        (!recoveryPending &&
+            pendingMihomo &&
+            mihomoStatus == CoreStatus.connecting),
+    known:
+        !recoveryPending &&
+        (!pendingMihomo || mihomoStatus != CoreStatus.disconnected),
+    recorderAvailable: recorderAvailable,
+  );
 }
 
 final usageRuntimeProvider = Provider<UsageRuntime>((ref) {
@@ -81,24 +124,22 @@ final usageRuntimeProvider = Provider<UsageRuntime>((ref) {
     );
   }
   final running = ref.watch(isStartProvider);
+  final suspended = ref.watch(suspendProvider);
+  final status = ref.watch(coreStatusProvider);
   final busy = nativeCoreHandoff.busyChanges.listen(
     (_) => ref.invalidateSelf(),
   );
   final exits = nativeCoreRuntime.exits.listen((_) => ref.invalidateSelf());
   ref.onDispose(busy.cancel);
   ref.onDispose(exits.cancel);
-  final active = switch (nativeCoreRuntime.activeKind) {
-    NativeCoreKind.concord => 'Concord',
-    NativeCoreKind.singBox => 'sing-box',
-    NativeCoreKind.xray => 'Xray',
-    NativeCoreKind.hysteria2 => 'Hysteria2',
-    null => running ? 'Mihomo' : null,
-  };
-  return usageRuntime(
+  return desktopUsageRuntime(
     selected: selected,
-    active: active,
-    changing: nativeCoreHandoff.busy,
-    known: !nativeCoreHandoff.recoveryPending,
+    externalCore: nativeCoreRuntime.activeKind,
+    switching: nativeCoreHandoff.busy,
+    recoveryPending: nativeCoreHandoff.recoveryPending,
+    mihomoRunning: running,
+    mihomoSuspended: suspended,
+    mihomoStatus: status,
     recorderAvailable: recorder != null,
   );
 });

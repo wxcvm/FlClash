@@ -9,6 +9,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/usage_history.dart';
 import 'package:fl_clash/models/usage_period.dart';
 import 'package:fl_clash/providers/usage_history.dart';
+import 'package:fl_clash/core/desktop/native_core.dart';
 import 'package:fl_clash/core/usage_recording_port.dart';
 import 'package:fl_clash/providers/usage_recorder.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -1190,6 +1191,103 @@ void main() {
     await tester.runAsync(usageDatabase.close);
     await tester.pump(const Duration(seconds: 1));
   });
+
+  test(
+    'desktop usage respects controller state and native owner precedence',
+    () {
+      addTearDown(usageDatabase.close);
+      for (final status in CoreStatus.values) {
+        for (final running in [false, true]) {
+          for (final suspended in [false, true]) {
+            for (final switching in [false, true]) {
+              for (final recovering in [false, true]) {
+                for (final owner in [null, ...NativeCoreKind.values]) {
+                  final actual = desktopUsageRuntime(
+                    selected: StartupCore.concord,
+                    externalCore: owner,
+                    switching: switching,
+                    recoveryPending: recovering,
+                    mihomoRunning: running,
+                    mihomoSuspended: suspended,
+                    mihomoStatus: status,
+                    recorderAvailable: true,
+                  );
+                  final expected = switching
+                      ? UsageAvailability.changing
+                      : recovering
+                      ? UsageAvailability.unknown
+                      : owner == NativeCoreKind.concord
+                      ? UsageAvailability.available
+                      : owner != null
+                      ? UsageAvailability.unsupported
+                      : !running || suspended
+                      ? UsageAvailability.disconnected
+                      : status == CoreStatus.connecting
+                      ? UsageAvailability.changing
+                      : status == CoreStatus.disconnected
+                      ? UsageAvailability.unknown
+                      : UsageAvailability.unsupported;
+                  expect(actual.availability, expected);
+                  expect(actual.selected, StartupCore.concord);
+                  if (owner != null) {
+                    expect(actual.active, switch (owner) {
+                      NativeCoreKind.concord => 'Concord',
+                      NativeCoreKind.singBox => 'sing-box',
+                      NativeCoreKind.xray => 'Xray',
+                      NativeCoreKind.hysteria2 => 'Hysteria2',
+                    });
+                  } else {
+                    expect(
+                      actual.active,
+                      expected == UsageAvailability.unsupported
+                          ? 'Mihomo'
+                          : null,
+                    );
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+  );
+
+  for (final scenario in [
+    (status: CoreStatus.connecting, suspended: false, expected: 'Connecting…'),
+    (
+      status: CoreStatus.disconnected,
+      suspended: false,
+      expected: 'Unavailable',
+    ),
+    (status: CoreStatus.connected, suspended: true, expected: 'Disconnected'),
+  ]) {
+    testWidgets('desktop usage hides falsely active Mihomo: $scenario', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        TestApp(
+          overrides: [
+            usageRecorderProvider.overrideWithValue(null),
+            packageIconSourceProvider.overrideWithValue(null),
+            isStartProvider.overrideWithValue(true),
+            suspendProvider.overrideWithValue(scenario.suspended),
+            coreStatusProvider.overrideWithBuild((_, _) => scenario.status),
+          ],
+          child: const UsageView(),
+        ),
+      );
+      await _until(tester, () => _shows(find.text('Not recording')));
+      expect(find.textContaining(scenario.expected), findsWidgets);
+      expect(find.textContaining('Core: Mihomo'), findsNothing);
+      expect(find.text('Turn on'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(usageDatabase.close);
+    });
+  }
 
   for (final history in [false, true]) {
     final state = history ? 'keeps its history' : 'is empty';
