@@ -8,11 +8,19 @@ import 'package:fl_clash/core/native_quality_schedule.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 
-/// On-demand native snapshots: no background polling or Mihomo counters.
+enum AndroidNativeSection { all, overview, proxies, logs }
+
 class AndroidNativeDashboard extends StatefulWidget {
-  const AndroidNativeDashboard({super.key, this.home = false});
+  const AndroidNativeDashboard({
+    super.key,
+    this.home = false,
+    this.section = AndroidNativeSection.all,
+  });
 
   final bool home;
+
+  /// Change sections on the same mounted instance to retain the session and quality controller.
+  final AndroidNativeSection section;
 
   @override
   State<AndroidNativeDashboard> createState() => _AndroidNativeDashboardState();
@@ -570,8 +578,25 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
     final logs = (snapshot?['logs'] as List? ?? const []).whereType<String>();
     final traffic = status['trafficAvailable'] == true;
     final rates = traffic && live?['rateAvailable'] == true;
+    final section = widget.section;
+    final overview =
+        section == AndroidNativeSection.all ||
+        section == AndroidNativeSection.overview;
+    final proxies =
+        section == AndroidNativeSection.all ||
+        section == AndroidNativeSection.proxies;
+    final showLogs =
+        section == AndroidNativeSection.all ||
+        section == AndroidNativeSection.logs;
+    final l = context.appLocalizations;
     return BaseScaffold(
-      title: widget.home ? 'FlClash · sing-box' : 'sing-box 运行管理',
+      title: switch (section) {
+        AndroidNativeSection.all =>
+          widget.home ? 'FlClash · sing-box' : 'sing-box 运行管理',
+        AndroidNativeSection.overview => l.dashboard,
+        AndroidNativeSection.proxies => l.proxies,
+        AndroidNativeSection.logs => l.logs,
+      },
       body: ValueListenableBuilder<AndroidNativeStatus?>(
         valueListenable: _service.nativeStatus,
         builder: (context, native, _) {
@@ -580,116 +605,120 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
               native?.state == 'STARTING' || native?.state == 'STOPPING';
           final enabled = running && !_busy && !transitioning;
           return ListView(
+            key: ValueKey(section),
             padding: const EdgeInsets.symmetric(horizontal: 16).copyWith(
               top: context.sectionsTopPadding,
               bottom: 16 + context.bottomInset,
             ),
             children: [
-              generateSection(
-                title: '运行概览',
-                items: [
-                  ListItem(
-                    title: Text(
-                      running
-                          ? 'sing-box 正在运行'
-                          : native?.ownsRuntime == true
-                          ? '内核切换 / 清理中'
-                          : '内核已停止',
-                    ),
-                    subtitle: Text(
-                      _busy
-                          ? '读取或执行命令中…'
-                          : widget.home
-                          ? '前台每 4 秒刷新状态 · 节点与日志按需读取'
-                          : '按需刷新 · 无后台轮询',
-                    ),
-                  ),
-                  if (widget.home) ...[
-                    ListItem.open(
-                      title: Text(context.appLocalizations.startupEngine),
-                      builder: (_) => const AndroidCoreView(readOnly: false),
-                    ),
+              if (overview)
+                generateSection(
+                  title: '运行概览',
+                  items: [
                     ListItem(
-                      title: const Text('切回 Mihomo'),
-                      subtitle: const Text('恢复原订阅与策略组；切换可能中断连接'),
-                      onTap: enabled
-                          ? () => unawaited(
-                              _perform(() async {
-                                final ok = await _service.startMihomoCore();
-                                return ok ? '已切回 Mihomo' : '切换失败，请检查配置';
-                              }),
-                            )
-                          : null,
+                      title: Text(
+                        running
+                            ? 'sing-box 正在运行'
+                            : native?.ownsRuntime == true
+                            ? '内核切换 / 清理中'
+                            : '内核已停止',
+                      ),
+                      subtitle: Text(
+                        _busy
+                            ? '读取或执行命令中…'
+                            : widget.home
+                            ? '前台每 4 秒刷新状态 · 节点与日志按需读取'
+                            : '按需刷新 · 无后台轮询',
+                      ),
                     ),
+                    if (widget.home) ...[
+                      ListItem.open(
+                        title: Text(context.appLocalizations.startupEngine),
+                        builder: (_) => const AndroidCoreView(readOnly: false),
+                      ),
+                      ListItem(
+                        title: const Text('切回 Mihomo'),
+                        subtitle: const Text('恢复原订阅与策略组；切换可能中断连接'),
+                        onTap: enabled
+                            ? () => unawaited(
+                                _perform(() async {
+                                  final ok = await _service.startMihomoCore();
+                                  return ok ? '已切回 Mihomo' : '切换失败，请检查配置';
+                                }),
+                              )
+                            : null,
+                      ),
+                      ListItem(
+                        title: const Text('停止 sing-box'),
+                        subtitle: const Text('退出原生内核并返回普通首页'),
+                        onTap:
+                            !_busy &&
+                                native?.state != 'STARTING' &&
+                                native?.ownsRuntime == true
+                            ? () => unawaited(
+                                _perform(() async {
+                                  final ok = await _service.stopNativeCore();
+                                  return ok ? '已停止' : '停止未完成，请重试';
+                                }),
+                              )
+                            : null,
+                      ),
+                    ],
                     ListItem(
-                      title: const Text('停止 sing-box'),
-                      subtitle: const Text('退出原生内核并返回普通首页'),
-                      onTap:
-                          !_busy &&
-                              native?.state != 'STARTING' &&
-                              native?.ownsRuntime == true
-                          ? () => unawaited(
-                              _perform(() async {
-                                final ok = await _service.stopNativeCore();
-                                return ok ? '已停止' : '停止未完成，请重试';
-                              }),
-                            )
-                          : null,
+                      title: const Text('刷新节点、流量和日志'),
+                      onTap: enabled ? () => unawaited(_refresh()) : null,
                     ),
+                    if (running)
+                      ListItem(
+                        title: const Text('网络异常 · 重新建立连接'),
+                        subtitle: const Text('重置内核连接，不重启 VPN；现有连接可能中断'),
+                        onTap: enabled
+                            ? () => unawaited(_resetNetwork())
+                            : null,
+                      ),
+                    if (running && widget.home && _continuous.group != null)
+                      ListItem(
+                        title: Text('持续智能优选：${_continuous.group}'),
+                        subtitle: const Text('前台定期实测；点击停止'),
+                        onTap: _stopContinuous,
+                      ),
+                    if (running && _liveError != null)
+                      ListItem(title: Text(_liveError!)),
+                    if (running && live?['networkReady'] == false)
+                      const ListItem(
+                        title: Text('底层网络尚未恢复'),
+                        subtitle: Text('暂停自动测速，等待系统网络重新可用'),
+                      ),
+                    if (running && live != null) ...[
+                      ListItem(
+                        title: const Text('实时流量'),
+                        subtitle: Text(
+                          rates
+                              ? '↑ ${_bytes(status['upload'])}/s  ↓ ${_bytes(status['download'])}/s'
+                              : '暂无可用速率样本',
+                        ),
+                      ),
+                      ListItem(
+                        title: const Text('累计流量'),
+                        subtitle: Text(
+                          traffic
+                              ? '↑ ${_bytes(status['uploadTotal'])}  ↓ ${_bytes(status['downloadTotal'])}'
+                              : '当前配置未提供流量统计',
+                        ),
+                      ),
+                      ListItem(
+                        title: const Text('原生内核内存与连接'),
+                        subtitle: Text(
+                          '${_bytes(status['memory'])} · Go 协程 ${status['goroutines'] ?? '—'}'
+                          ' · 连接 ${status['connections'] ?? '—'}',
+                        ),
+                      ),
+                    ],
                   ],
-                  ListItem(
-                    title: const Text('刷新节点、流量和日志'),
-                    onTap: enabled ? () => unawaited(_refresh()) : null,
-                  ),
-                  if (running)
-                    ListItem(
-                      title: const Text('网络异常 · 重新建立连接'),
-                      subtitle: const Text('重置内核连接，不重启 VPN；现有连接可能中断'),
-                      onTap: enabled ? () => unawaited(_resetNetwork()) : null,
-                    ),
-                  if (running && widget.home && _continuous.group != null)
-                    ListItem(
-                      title: Text('持续智能优选：${_continuous.group}'),
-                      subtitle: const Text('前台定期实测；点击停止'),
-                      onTap: _stopContinuous,
-                    ),
-                  if (running && _liveError != null)
-                    ListItem(title: Text(_liveError!)),
-                  if (running && live?['networkReady'] == false)
-                    const ListItem(
-                      title: Text('底层网络尚未恢复'),
-                      subtitle: Text('暂停自动测速，等待系统网络重新可用'),
-                    ),
-                  if (running && live != null) ...[
-                    ListItem(
-                      title: const Text('实时流量'),
-                      subtitle: Text(
-                        rates
-                            ? '↑ ${_bytes(status['upload'])}/s  ↓ ${_bytes(status['download'])}/s'
-                            : '暂无可用速率样本',
-                      ),
-                    ),
-                    ListItem(
-                      title: const Text('累计流量'),
-                      subtitle: Text(
-                        traffic
-                            ? '↑ ${_bytes(status['uploadTotal'])}  ↓ ${_bytes(status['downloadTotal'])}'
-                            : '当前配置未提供流量统计',
-                      ),
-                    ),
-                    ListItem(
-                      title: const Text('原生内核内存与连接'),
-                      subtitle: Text(
-                        '${_bytes(status['memory'])} · Go 协程 ${status['goroutines'] ?? '—'}'
-                        ' · 连接 ${status['connections'] ?? '—'}',
-                      ),
-                    ),
-                  ],
-                ],
-                footer:
-                    '内存为 sing-box 原生报告值，不是 Android 整机或应用 PSS。'
-                    '流量仅在内核提供计数时展示。',
-              ),
+                  footer:
+                      '内存为 sing-box 原生报告值，不是 Android 整机或应用 PSS。'
+                      '流量仅在内核提供计数时展示。',
+                ),
               if (_message.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
@@ -699,7 +728,7 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
                 const Text('节点过多，当前快照仅展示部分数据。'),
               if (running && snapshot?['warning'] is String)
                 Text('原生数据流提示：${snapshot!['warning']}'),
-              if (running)
+              if (running && (proxies || _qualityRunning))
                 generateSection(
                   title: '真实下载 / 上传测速',
                   items: [
@@ -736,7 +765,7 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
                       '实际消耗网络流量，单次测试最长目标 30 秒；仅在主动选择自动优选时切换节点。'
                       '移动数据或限额网络请谨慎使用。',
                 ),
-              if (running && snapshot != null)
+              if (proxies && running && snapshot != null)
                 for (final group in groups)
                   generateSection(
                     title: '${group['tag']} · ${group['type']}',
@@ -833,7 +862,7 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
                     ],
                     footer: '点击当前组可请求延迟测试；刷新查看返回结果。',
                   ),
-              if (running && outbounds.isNotEmpty)
+              if (proxies && running && outbounds.isNotEmpty)
                 generateSection(
                   title: '出站节点 · 点击测试延迟',
                   items: [
@@ -847,7 +876,7 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
                       ),
                   ],
                 ),
-              if (running && outbounds.isNotEmpty)
+              if (proxies && running && outbounds.isNotEmpty)
                 generateSection(
                   title: '出站节点 · 真实测速',
                   items: [
@@ -868,7 +897,7 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
                         ),
                   ],
                 ),
-              if (running && snapshot != null)
+              if (showLogs && running && snapshot != null)
                 generateSection(
                   title: '运行日志',
                   items: [
