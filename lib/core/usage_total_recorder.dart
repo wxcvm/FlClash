@@ -25,10 +25,11 @@ abstract interface class UsageTotalWriter {
 
 // Null unless the current runtime is authoritatively started.
 typedef UsageAuthority = UsageSourceIdentity? Function();
-typedef UsageTotalRead = Future<UsageSourceReading> Function(
-  UsageSourceIdentity identity,
-  int sequence,
-);
+typedef UsageTotalRead =
+    Future<UsageSourceReading> Function(
+      UsageSourceIdentity identity,
+      int sequence,
+    );
 
 typedef _Recording = ({UsageSourceIdentity identity, String epoch});
 typedef _PendingWrite = ({DateTime observedAt, UsageRecorderEntry entry});
