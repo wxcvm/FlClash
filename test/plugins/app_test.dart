@@ -24,6 +24,31 @@ void main() {
     App().clearPackageIconCache();
   });
 
+  for (final status in <int?>[0, 1, 3, -1, 999, null]) {
+    test(
+      'verified APK cleanup requires installation success ($status)',
+      () async {
+        var cleanupCalls = 0;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              expect(call.method, 'installPackage');
+              expect(call.arguments, {'path': 'verified.apk'});
+              return status;
+            });
+        expect(
+          await App().installVerifiedPackage(
+            'verified.apk',
+            onSuccess: () async {
+              cleanupCalls++;
+            },
+          ),
+          status,
+        );
+        expect(cleanupCalls, status == 0 ? 1 : 0);
+      },
+    );
+  }
+
   test('requests every package icon from Android only once', () async {
     var iconCallCount = 0;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger

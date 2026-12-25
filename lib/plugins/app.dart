@@ -229,6 +229,15 @@ class App extends AppIconSource {
     return methodChannel.invokeMethod<int>('installPackage', {'path': path});
   }
 
+  Future<int?> installVerifiedPackage(
+    String path, {
+    required Future<void> Function() onSuccess,
+  }) async {
+    final status = await installPackage(path);
+    if (status == _packageInstallSucceeded) await onSuccess();
+    return status;
+  }
+
   Future<bool?> openAppSettings() async {
     if (!Platform.isAndroid) return false;
     return methodChannel.invokeMethod<bool>('openAppSettings');

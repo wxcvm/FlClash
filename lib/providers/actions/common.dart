@@ -597,10 +597,21 @@ class CommonAction extends _$CommonAction {
           // content URI later. Keep the verified APK and the retry entry.
           return;
         }
-        ref.read(updateDownloadStateProvider.notifier).value = null;
-        final status = await installer.installPackage(download.path);
-        await clearUpdateDownloads();
-        if (status != null && packageInstallFailed(status)) {
+        final status = await installer.installVerifiedPackage(
+          download.path,
+          onSuccess: () async {
+            if (!ref.mounted ||
+                ref.read(updateDownloadStateProvider) != download) {
+              return;
+            }
+            ref.read(updateDownloadStateProvider.notifier).value = null;
+            await clearUpdateDownloads();
+          },
+        );
+        if (!ref.mounted || ref.read(updateDownloadStateProvider) != download) {
+          return;
+        }
+        if (status == null || packageInstallFailed(status)) {
           await _showUpdateFailure(
             download.tag,
             currentAppLocalizations.updateInstallFailed,
