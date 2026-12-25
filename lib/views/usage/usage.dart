@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/start_policy.dart';
 import 'package:fl_clash/database/usage.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/usage_period.dart';
@@ -9,6 +10,7 @@ import 'package:fl_clash/plugins/app_icon.dart';
 import 'package:fl_clash/providers/concord_features.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/usage.dart';
+import 'package:fl_clash/providers/usage_availability.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -66,6 +68,10 @@ class _UsageViewState extends ConsumerState<UsageView>
 
   @override
   void didStartPolling() {
+    if (ref.read(usageRuntimeProvider).availability !=
+        UsageAvailability.available) {
+      return;
+    }
     unawaited(
       ref.read(concordUsageProvider)?.collect().catchError((Object _) {
         if (mounted) dialogs.showBanner(context.appLocalizations.error);
@@ -75,7 +81,12 @@ class _UsageViewState extends ConsumerState<UsageView>
 
   Future<void> _toggle() async {
     final recorder = ref.read(concordUsageProvider);
-    if (_busy || recorder == null) return;
+    if (_busy ||
+        recorder == null ||
+        ref.read(usageRuntimeProvider).availability !=
+            UsageAvailability.available) {
+      return;
+    }
     setState(() => _busy = true);
     try {
       if (recorder.active) {
@@ -90,17 +101,25 @@ class _UsageViewState extends ConsumerState<UsageView>
     }
   }
 
+  bool get _canClear =>
+      !_busy &&
+      ref.read(concordUsageProvider)?.active != true &&
+      switch (ref.read(usageRuntimeProvider).availability) {
+        UsageAvailability.available ||
+        UsageAvailability.disconnected ||
+        UsageAvailability.unsupported => true,
+        _ => false,
+      };
+
   Future<void> _clear() async {
     final l = context.appLocalizations;
-    if (_busy || ref.read(concordUsageProvider)?.active == true) return;
+    if (!_canClear) return;
     final confirmed = await dialogs.showMessage(
       context: context,
       title: l.clearAll,
       message: TextSpan(text: l.deleteTip(l.trafficUsage)),
     );
-    if (confirmed != true ||
-        !mounted ||
-        ref.read(concordUsageProvider)?.active == true) {
+    if (confirmed != true || !mounted || !_canClear) {
       return;
     }
     setState(() => _busy = true);
@@ -179,6 +198,7 @@ class _UsageViewState extends ConsumerState<UsageView>
     _Shown shown, {
     required bool recording,
     required bool wide,
+    required UsageRuntime runtime,
   }) {
     final l = context.appLocalizations;
     final (:range, :selected, :from, :to, :bars, :tops) = shown;
@@ -217,11 +237,7 @@ class _UsageViewState extends ConsumerState<UsageView>
     ];
     return [
       if (!recording) ...[
-        _OffNotice(
-          onEnable: ref.watch(concordUsageProvider) == null || _busy
-              ? null
-              : _toggle,
-        ),
+        _OffNotice(runtime: runtime, busy: _busy, onEnable: _toggle),
         const SizedBox(height: 12),
       ],
       if (wide)
@@ -263,7 +279,7 @@ class _UsageViewState extends ConsumerState<UsageView>
               onTap: _busy ? null : _toggle,
             )
           else
-            ListItem(title: Text(l.clearAll), onTap: _busy ? null : _clear),
+            ListItem(title: Text(l.clearAll), onTap: _canClear ? _clear : null),
         ],
       ),
     ];
@@ -274,7 +290,11 @@ class _UsageViewState extends ConsumerState<UsageView>
     final l = context.appLocalizations;
     final shown = _read();
     final recorder = ref.watch(concordUsageProvider);
-    final recording = recorder?.active == true;
+    final runtime = ref.watch(usageRuntimeProvider);
+    final recording =
+        runtime.availability == UsageAvailability.available &&
+        recorder?.active == true;
+    final notice = _usageNotice(context, runtime, _busy);
     final history = recording ? null : ref.watch(usageRecordedProvider);
     final recorded = history == null || history.hasError ? true : history.value;
     final loading = recorded == null || (recorded && shown == null);
@@ -285,12 +305,10 @@ class _UsageViewState extends ConsumerState<UsageView>
           ? const SizedBox.expand()
           : !recorded
           ? NullStatus(
-              label: l.usageOff,
-              description: recorder == null
-                  ? l.engineConnectFirst
-                  : l.usageOffDesc,
+              label: notice.title,
+              description: notice.description,
               illustration: NullStatusIllustration.usage,
-              action: recorder == null
+              action: !notice.canEnable
                   ? null
                   : TonalButton(
                       size: TonalButtonSize.bar,
@@ -304,6 +322,7 @@ class _UsageViewState extends ConsumerState<UsageView>
                   shown!,
                   recording: recording,
                   wide: constraints.maxWidth >= _columnsFrom,
+                  runtime: runtime,
                 );
                 final padding = context.listInsets.page(
                   top: context.contentTopPadding,
@@ -324,22 +343,59 @@ class _UsageViewState extends ConsumerState<UsageView>
   }
 }
 
-class _OffNotice extends ConsumerWidget {
-  const _OffNotice({required this.onEnable});
-  final VoidCallback? onEnable;
+typedef _UsageNotice = ({String title, String description, bool canEnable});
+
+_UsageNotice _usageNotice(
+  BuildContext context,
+  UsageRuntime runtime,
+  bool busy,
+) {
+  final l = context.appLocalizations;
+  final available = runtime.availability == UsageAvailability.available;
+  final status = switch (runtime.availability) {
+    UsageAvailability.available => busy ? l.loading : l.usageOffDesc,
+    UsageAvailability.disconnected => l.disconnected,
+    UsageAvailability.changing => l.connecting,
+    UsageAvailability.unsupported => l.serviceUnavailable,
+    UsageAvailability.unknown => l.serviceUnavailable,
+  };
+  final description = [
+    status,
+    if (!available) l.usageOffNotice,
+    if (runtime.active != null &&
+        runtime.availability != UsageAvailability.unknown)
+      '${l.core}: ${runtime.active}',
+    '${l.startupEngine}: ${runtime.selected.label(l)}',
+  ].join('\n');
+  return (
+    title: available ? l.usageOff : l.usageNotRecording,
+    description: description,
+    canEnable: available,
+  );
+}
+
+class _OffNotice extends StatelessWidget {
+  const _OffNotice({
+    required this.runtime,
+    required this.busy,
+    required this.onEnable,
+  });
+
+  final UsageRuntime runtime;
+  final bool busy;
+  final VoidCallback onEnable;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = context.appLocalizations;
+    final notice = _usageNotice(context, runtime, busy);
     return generateGroup([
       DecorationListItem(
-        title: Text(l.usageOff),
-        subtitle: Text(
-          onEnable == null ? l.engineConnectFirst : l.usageOffDesc,
-        ),
-        trailing: onEnable == null
-            ? null
-            : TonalButton(label: l.turnOn, onPressed: onEnable),
+        title: Text(notice.title),
+        subtitle: Text(notice.description),
+        trailing: notice.canEnable
+            ? TonalButton(label: l.turnOn, onPressed: busy ? null : onEnable)
+            : null,
       ),
     ]);
   }
