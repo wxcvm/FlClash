@@ -1,5 +1,6 @@
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/views/navigation.dart';
+import 'package:fl_clash/views/dashboard/dashboard.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -22,6 +23,20 @@ void main() {
     for (final item in items) {
       expect(item.builder(context).key, isNot(isA<GlobalKey>()));
     }
+    final dashboard = items.singleWhere(
+      (item) => item.label == PageLabel.dashboard,
+    );
+    expect(
+      (dashboard.builder(context) as DashboardView).canonicalProfilesAvailable,
+      isTrue,
+    );
+    final profiles = items.singleWhere(
+      (item) => item.label == PageLabel.profiles,
+    );
+    expect(
+      profiles.modes,
+      containsAll([NavigationItemMode.mobile, NavigationItemMode.desktop]),
+    );
   });
 
   List<PageLabel> labelsFor(

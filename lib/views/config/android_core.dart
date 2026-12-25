@@ -22,9 +22,14 @@ import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/state.dart';
 
 class AndroidCoreView extends ConsumerStatefulWidget {
-  const AndroidCoreView({super.key, this.readOnly = true});
+  const AndroidCoreView({
+    super.key,
+    this.readOnly = true,
+    this.canonicalProfilesAvailable = false,
+  });
 
   final bool readOnly;
+  final bool canonicalProfilesAvailable;
 
   @override
   ConsumerState<AndroidCoreView> createState() => _AndroidCoreViewState();
@@ -325,12 +330,20 @@ class _AndroidCoreViewState extends ConsumerState<AndroidCoreView>
                     ),
                   ),
                   if (!widget.readOnly && !native)
-                    ListItem.open(
-                      leading: const GlyphIcon(AppGlyphs.proxies),
-                      title: Text(l.profile),
-                      subtitle: Text(profile?.realLabel ?? l.profiles),
-                      builder: (_) => const ProfilesView(),
-                    ),
+                    if (widget.canonicalProfilesAvailable &&
+                        actions.canControlMihomo)
+                      ListItem(
+                        leading: const GlyphIcon(AppGlyphs.proxies),
+                        title: Text(l.profile),
+                        subtitle: Text(profile?.realLabel ?? l.profiles),
+                      )
+                    else
+                      ListItem.open(
+                        leading: const GlyphIcon(AppGlyphs.proxies),
+                        title: Text(l.profile),
+                        subtitle: Text(profile?.realLabel ?? l.profiles),
+                        builder: (_) => const ProfilesView(),
+                      ),
                   if (failed || !actions.settled)
                     ListItem(
                       leading: const GlyphIcon(AppGlyphs.refresh),
