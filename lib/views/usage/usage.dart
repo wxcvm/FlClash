@@ -3,12 +3,13 @@ import 'dart:math' as math;
 
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/core/start_policy.dart';
+import 'package:fl_clash/core/usage_recording_port.dart';
 import 'package:fl_clash/database/usage.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/usage_period.dart';
 import 'package:fl_clash/models/usage_history.dart';
 import 'package:fl_clash/plugins/app_icon.dart';
-import 'package:fl_clash/providers/concord_features.dart';
+import 'package:fl_clash/providers/usage_recorder.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/usage.dart';
 import 'package:fl_clash/providers/usage_history.dart';
@@ -67,34 +68,41 @@ class _UsageViewState extends ConsumerState<UsageView>
   Duration get pollInterval => const Duration(minutes: 1);
 
   bool _busy = false;
+  (bool, bool)? _lastRecorderState;
 
   @override
   void didStartPolling() {
-    if (ref.read(usageRuntimeProvider).availability !=
-        UsageAvailability.available) {
+    final recorder = ref.read(usageRecorderProvider);
+    if (recorder?.active != true ||
+        ref.read(usageRuntimeProvider).availability !=
+            UsageAvailability.available) {
       return;
     }
     unawaited(
-      ref.read(concordUsageProvider)?.collect().catchError((Object _) {
-        if (mounted) dialogs.showBanner(context.appLocalizations.error);
+      recorder!.collect().catchError((Object _) {
+        if (mounted && identical(recorder, ref.read(usageRecorderProvider))) {
+          dialogs.showBanner(context.appLocalizations.error);
+        }
       }),
     );
   }
 
-  Future<void> _toggle() async {
-    final recorder = ref.read(concordUsageProvider);
+  Future<void> _setRecording(bool enable, UsageRecorderPort? expected) async {
+    final recorder = ref.read(usageRecorderProvider);
     if (_busy ||
         recorder == null ||
+        !identical(recorder, expected) ||
+        recorder.active == enable ||
         ref.read(usageRuntimeProvider).availability !=
             UsageAvailability.available) {
       return;
     }
     setState(() => _busy = true);
     try {
-      if (recorder.active) {
-        await recorder.stop();
-      } else {
+      if (enable) {
         await recorder.start();
+      } else {
+        await recorder.stop();
       }
     } catch (_) {
       if (mounted) dialogs.showBanner(context.appLocalizations.error);
@@ -105,7 +113,7 @@ class _UsageViewState extends ConsumerState<UsageView>
 
   bool get _canClear =>
       !_busy &&
-      ref.read(concordUsageProvider)?.active != true &&
+      ref.read(usageRecorderProvider)?.active != true &&
       switch (ref.read(usageRuntimeProvider).availability) {
         UsageAvailability.available ||
         UsageAvailability.disconnected ||
@@ -116,17 +124,23 @@ class _UsageViewState extends ConsumerState<UsageView>
   Future<void> _clear() async {
     final l = context.appLocalizations;
     if (!_canClear) return;
+    final expectedRuntime = ref.read(usageRuntimeProvider);
+    final expectedPort = ref.read(usageRecorderProvider);
     final confirmed = await dialogs.showMessage(
       context: context,
       title: l.clearAll,
       message: TextSpan(text: l.deleteTip(l.trafficUsage)),
     );
-    if (confirmed != true || !mounted || !_canClear) {
+    if (confirmed != true ||
+        !mounted ||
+        !_canClear ||
+        expectedRuntime != ref.read(usageRuntimeProvider) ||
+        !identical(expectedPort, ref.read(usageRecorderProvider))) {
       return;
     }
     setState(() => _busy = true);
     try {
-      await usageDatabase.clearHistory();
+      await ref.read(usageClearHistoryProvider)();
     } catch (_) {
       if (mounted) dialogs.showBanner(l.error);
     } finally {
@@ -136,10 +150,16 @@ class _UsageViewState extends ConsumerState<UsageView>
 
   @override
   Future<void> poll(PollGuard isCurrent) async {
-    if (_currentDay() != _today) {
+    final recorder = ref.read(usageRecorderProvider);
+    final state = (recorder?.active == true, recorder?.failed == true);
+    if (!isCurrent()) return;
+    if (_currentDay() != _today || state != _lastRecorderState) {
       setState(() {
-        _today = _currentDay();
-        _selected = null;
+        if (_currentDay() != _today) {
+          _today = _currentDay();
+          _selected = null;
+        }
+        _lastRecorderState = state;
       });
     }
   }
@@ -201,6 +221,7 @@ class _UsageViewState extends ConsumerState<UsageView>
     required bool recording,
     required bool wide,
     required UsageRuntime runtime,
+    required UsageRecorderPort? recorder,
   }) {
     final l = context.appLocalizations;
     final (:range, :selected, :from, :to, :bars, :tops) = shown;
@@ -242,9 +263,20 @@ class _UsageViewState extends ConsumerState<UsageView>
     ];
     return [
       if (!recording) ...[
-        _OffNotice(runtime: runtime, busy: _busy, onEnable: _toggle),
+        _OffNotice(
+          runtime: runtime,
+          busy: _busy,
+          onEnable: () => _setRecording(true, recorder),
+        ),
         const SizedBox(height: 12),
       ],
+      if (recording && recorder?.failed == true)
+        generateGroup([
+          DecorationListItem(
+            title: Text(l.error),
+            subtitle: Text(l.serviceUnavailable),
+          ),
+        ]),
       if (wide)
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -288,7 +320,7 @@ class _UsageViewState extends ConsumerState<UsageView>
             ListItem(
               title: Text(l.turnOff),
               subtitle: Text(l.usageOffNotice),
-              onTap: _busy ? null : _toggle,
+              onTap: _busy ? null : () => _setRecording(false, recorder),
             )
           else
             ListItem(title: Text(l.clearAll), onTap: _canClear ? _clear : null),
@@ -301,8 +333,9 @@ class _UsageViewState extends ConsumerState<UsageView>
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
     final shown = _read();
-    final recorder = ref.watch(concordUsageProvider);
+    final recorder = ref.watch(usageRecorderProvider);
     final runtime = ref.watch(usageRuntimeProvider);
+    _lastRecorderState = (recorder?.active == true, recorder?.failed == true);
     final recording =
         runtime.availability == UsageAvailability.available &&
         recorder?.active == true;
@@ -325,7 +358,9 @@ class _UsageViewState extends ConsumerState<UsageView>
                   : TonalButton(
                       size: TonalButtonSize.bar,
                       label: l.turnOn,
-                      onPressed: _busy ? null : _toggle,
+                      onPressed: _busy
+                          ? null
+                          : () => _setRecording(true, recorder),
                     ),
             )
           : LayoutBuilder(
@@ -335,6 +370,7 @@ class _UsageViewState extends ConsumerState<UsageView>
                   recording: recording,
                   wide: constraints.maxWidth >= _columnsFrom,
                   runtime: runtime,
+                  recorder: recorder,
                 );
                 final padding = context.listInsets.page(
                   top: context.contentTopPadding,
@@ -365,7 +401,13 @@ _UsageNotice _usageNotice(
   final l = context.appLocalizations;
   final available = runtime.availability == UsageAvailability.available;
   final status = switch (runtime.availability) {
-    UsageAvailability.available => busy ? l.loading : l.usageOffDesc,
+    UsageAvailability.available =>
+      busy
+          ? l.loading
+          : runtime.active == 'Concord'
+          ? l.usageOffDesc
+          : '${l.local} · ${l.total}: ${l.upload} / ${l.download}\n'
+                '${l.usageApps} / ${l.usageDomains} / ${l.usageNodes}: ${l.unknown}',
     UsageAvailability.disconnected => l.disconnected,
     UsageAvailability.changing => l.connecting,
     UsageAvailability.unsupported => l.serviceUnavailable,

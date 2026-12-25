@@ -6,14 +6,16 @@ import 'package:fl_clash/database/usage.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/usage_history.dart';
 import 'package:fl_clash/providers/usage_history.dart';
-import 'package:fl_clash/core/desktop/concord_usage.dart';
-import 'package:fl_clash/providers/concord_features.dart';
+import 'package:fl_clash/core/usage_recording_port.dart';
+import 'package:fl_clash/providers/usage_recorder.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/usage.dart';
 import 'package:fl_clash/providers/usage_availability.dart';
 import 'package:fl_clash/views/usage/usage.dart';
 import 'package:fl_clash/views/usage/usage_detail.dart';
 import 'package:fl_clash/views/usage/usage_summary.dart';
+import 'package:fl_clash/ui/list_item.dart';
+import 'package:prism_ui/prism_ui.dart' show TonalButton;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,13 +60,24 @@ Future<void> _until(WidgetTester tester, bool Function() holds) async {
 
 bool _shows(Finder finder) => finder.evaluate().isNotEmpty;
 
-class _CountingUsageAction extends Fake implements ConcordUsage {
+class _CountingUsageAction extends Fake implements UsageRecorderPort {
   @override
   bool active = false;
   @override
-  Future<void> start() async => active = true;
+  bool failed = false;
+  int starts = 0;
+  int stops = 0;
   @override
-  Future<void> stop() async => active = false;
+  Future<void> start() async {
+    starts++;
+    active = true;
+  }
+
+  @override
+  Future<void> stop() async {
+    stops++;
+    active = false;
+  }
 
   var collects = 0;
 
@@ -79,7 +92,7 @@ void main() {
 
   testWidgets('takes once as it is shown and each time it is shown again, and '
       'leaves the minutes to the app', (tester) async {
-    final usage = _CountingUsageAction();
+    final usage = _CountingUsageAction()..active = true;
     final onTop = ValueNotifier(true);
     addTearDown(onTop.dispose);
     await tester.pumpWidget(
@@ -91,7 +104,7 @@ void main() {
             active: 'Concord',
             availability: UsageAvailability.available,
           )),
-          concordUsageProvider.overrideWithValue(usage),
+          usageRecorderProvider.overrideWithValue(usage),
         ],
         child: ValueListenableBuilder(
           valueListenable: onTop,
@@ -126,6 +139,138 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets(
+    'new Android owners require fresh consent and reject stale clear',
+    (tester) async {
+      tester.view.physicalSize = const Size(400, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final singBox = _CountingUsageAction();
+      final mihomo = _CountingUsageAction();
+      final runtime = ValueNotifier<UsageRuntime>((
+        selected: StartupCore.singBox,
+        active: 'sing-box',
+        availability: UsageAvailability.available,
+      ));
+      final port = ValueNotifier<UsageRecorderPort?>(singBox);
+      addTearDown(runtime.dispose);
+      addTearDown(port.dispose);
+      var clears = 0;
+      await tester.runAsync(
+        () => usageDatabase.ingest(1, [_sample(DateTime.now(), 'browser')]),
+      );
+      await tester.pumpWidget(
+        TestApp(
+          overrides: [
+            packageIconSourceProvider.overrideWithValue(null),
+            usageRuntimeProvider.overrideWith((ref) {
+              runtime.addListener(ref.invalidateSelf);
+              ref.onDispose(() => runtime.removeListener(ref.invalidateSelf));
+              return runtime.value;
+            }),
+            usageRecorderProvider.overrideWith((ref) {
+              port.addListener(ref.invalidateSelf);
+              ref.onDispose(() => port.removeListener(ref.invalidateSelf));
+              return port.value;
+            }),
+            usageClearHistoryProvider.overrideWithValue(() async {
+              clears++;
+              await usageDatabase.clearHistory();
+            }),
+          ],
+          child: const UsageView(),
+        ),
+      );
+      await _until(tester, () => _shows(find.text('Turn on')));
+      expect(singBox.starts, 0);
+      expect(singBox.collects, 0);
+      expect(
+        find.textContaining('Turn on to record usage by app'),
+        findsNothing,
+      );
+      final staleEnable = tester
+          .widget<TonalButton>(
+            find.byWidgetPredicate(
+              (widget) => widget is TonalButton && widget.label == 'Turn on',
+            ),
+          )
+          .onPressed!;
+      await tester.tap(find.text('Turn on'));
+      await _until(tester, () => _shows(find.text('Turn off')));
+      expect(singBox.starts, 1);
+      expect(singBox.active, isTrue);
+      final staleDisable = tester
+          .widget<ListItem>(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is ListItem &&
+                  widget.title is Text &&
+                  (widget.title as Text).data == 'Turn off',
+            ),
+          )
+          .onTap!;
+      await tester.tap(find.text('Turn off'));
+      await _until(tester, () => _shows(find.text('Turn on')));
+      expect(singBox.stops, 1);
+
+      await tester.tap(find.text('Clear all'));
+      await tester.pumpAndSettle();
+      runtime.value = (
+        selected: StartupCore.singBox,
+        active: null,
+        availability: UsageAvailability.unknown,
+      );
+      port.value = null;
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await _settle(tester);
+      expect(clears, 0);
+      expect(find.text('Turn on'), findsNothing);
+      expect(find.text('Turn off'), findsNothing);
+      expect(find.text('browser'), findsOneWidget);
+      expect(await tester.runAsync(usageDatabase.historyRecorded), isTrue);
+
+      runtime.value = (
+        selected: StartupCore.singBox,
+        active: 'Mihomo',
+        availability: UsageAvailability.available,
+      );
+      port.value = mihomo;
+      await _until(tester, () => _shows(find.text('Turn on')));
+      expect(mihomo.active, isFalse);
+      expect(mihomo.starts, 0);
+      expect(mihomo.collects, 0);
+      staleEnable();
+      staleDisable();
+      await tester.pump();
+      expect(mihomo.starts, 0);
+      expect(mihomo.stops, 0);
+      await tester.tap(find.text('Turn on'));
+      await _until(tester, () => _shows(find.text('Turn off')));
+      expect(mihomo.starts, 1);
+      staleDisable();
+      await tester.pump();
+      expect(mihomo.active, isTrue);
+      expect(mihomo.stops, 0);
+      mihomo.failed = true;
+      await tester.pump(const Duration(minutes: 1));
+      await _until(tester, () => _shows(find.text('Unavailable')));
+      expect(mihomo.collects, 0);
+      expect(find.text('Turn off'), findsOneWidget);
+      await tester.tap(find.text('Turn off'));
+      await _until(tester, () => _shows(find.text('Turn on')));
+      expect(mihomo.stops, 1);
+      await tester.tap(find.text('Clear all'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await _until(tester, () => !_shows(find.byType(UsageSummary)));
+      expect(clears, 1);
+      expect(await tester.runAsync(usageDatabase.historyRecorded), isFalse);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(usageDatabase.close);
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
   testWidgets('a half percent proxied rounds up', (tester) async {
     final now = DateTime.now();
     final noon = DateTime(now.year, now.month, now.day, 12);
@@ -182,7 +327,7 @@ void main() {
                 active: 'Concord',
                 availability: UsageAvailability.available,
               )),
-              concordUsageProvider.overrideWithValue(
+              usageRecorderProvider.overrideWithValue(
                 _CountingUsageAction()..active = true,
               ),
               usageHistoryBarsProvider.overrideWith(
@@ -315,6 +460,9 @@ void main() {
         TestApp(
           overrides: [
             packageIconSourceProvider.overrideWithValue(null),
+            usageClearHistoryProvider.overrideWithValue(
+              usageDatabase.clearHistory,
+            ),
             usageRuntimeProvider.overrideWithValue((
               selected: StartupCore.singBox,
               active: 'sing-box',
@@ -847,7 +995,7 @@ void main() {
               active: 'Concord',
               availability: UsageAvailability.available,
             )),
-            concordUsageProvider.overrideWithValue(_CountingUsageAction()),
+            usageRecorderProvider.overrideWithValue(_CountingUsageAction()),
             packageIconSourceProvider.overrideWithValue(null),
           ],
           child: const UsageView(),
@@ -954,7 +1102,7 @@ void main() {
               active: 'Mihomo',
               availability: UsageAvailability.unsupported,
             )),
-            concordUsageProvider.overrideWithValue(null),
+            usageRecorderProvider.overrideWithValue(null),
             packageIconSourceProvider.overrideWithValue(null),
           ],
           child: const UsageView(),
@@ -994,7 +1142,7 @@ void main() {
               active: 'Concord',
               availability: UsageAvailability.available,
             )),
-            concordUsageProvider.overrideWithValue(
+            usageRecorderProvider.overrideWithValue(
               _CountingUsageAction()..active = true,
             ),
             usageHistoryBarsProvider.overrideWith(
