@@ -14,7 +14,7 @@ void main() {
   }) => (
     canonicalExecutableDirectory: directory,
     canonicalOsDataRoot: os,
-    canonicalPortableRoot: root ?? windows.join(directory, 'data'),
+    canonicalPortableRoot: root ?? windows.join(directory, 'portable-data'),
     status: status,
   );
 
@@ -48,13 +48,30 @@ void main() {
           executablePath: windows.join(directory, 'FlClash.exe'),
           osDataRoot: osRoot,
           inspectPortable: (candidate) {
-            expect(candidate, windows.join(directory, 'data'));
+            expect(candidate, windows.join(directory, 'portable-data'));
             return evidence(directory);
           },
         ),
-        windows.join(directory, 'data'),
+        windows.join(directory, 'portable-data'),
       );
     }
+  });
+
+  test('opt-in must not use the existing Flutter asset bundle directory', () {
+    const directory = r'D:\FlClash';
+    expect(
+      () => resolveDataRoot(
+        paths: windows,
+        portable: true,
+        executablePath: windows.join(directory, 'FlClash.exe'),
+        osDataRoot: osRoot,
+        inspectPortable: (candidate) {
+          expect(candidate, windows.join(directory, 'portable-data'));
+          return evidence(directory, root: windows.join(directory, 'data'));
+        },
+      ),
+      failsWith(PortableRootStatus.invalid),
+    );
   });
 
   test('opt-in rejects missing validation or relative inputs', () {
@@ -107,7 +124,8 @@ void main() {
         portable: true,
         executablePath: windows.join(directory, 'FlClash.exe'),
         osDataRoot: osRoot,
-        inspectPortable: (_) => evidence(directory, root: r'E:\other\data'),
+        inspectPortable: (_) =>
+            evidence(directory, root: r'E:\other\portable-data'),
       ),
       failsWith(PortableRootStatus.invalid),
     );
@@ -116,8 +134,8 @@ void main() {
   test('opt-in refuses an OS data root overlap in either direction', () {
     const directory = r'D:\FlClash';
     for (final conflicting in [
-      r'D:\FlClash\data',
-      r'D:\FlClash\data\installed',
+      r'D:\FlClash\portable-data',
+      r'D:\FlClash\portable-data\installed',
       r'D:\FlClash',
     ]) {
       expect(
@@ -148,7 +166,7 @@ void main() {
           status: PortableRootStatus.ready,
         ),
       ),
-      '/mnt/portable/data',
+      '/mnt/portable/portable-data',
     );
   });
 }
