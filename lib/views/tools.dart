@@ -1,6 +1,5 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -19,7 +18,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'config/advanced.dart';
 import 'developer.dart';
 import 'disclaimer.dart';
-import 'theme.dart';
+import 'config/app_appearance.dart';
 
 class ToolsView extends ConsumerStatefulWidget {
   const ToolsView({
@@ -79,8 +78,8 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     return generateSection(
       title: context.appLocalizations.settings,
       items: [
-        const _LocaleItem(),
-        const _ThemeItem(),
+        const AppLanguageItem(),
+        const AppThemeItem(),
         if (system.isDesktop) const _HotkeyItem(),
         const _BackupItem(),
         const _AdvancedConfigItem(),
@@ -169,52 +168,6 @@ class _ToolViewState extends ConsumerState<ToolsView> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _LocaleItem extends ConsumerWidget {
-  const _LocaleItem();
-
-  String _getLocaleString(BuildContext context, Locale? locale) {
-    if (locale == null) return context.appLocalizations.defaultText;
-    return locale.label;
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final locale = ref.watch(
-      appSettingProvider.select((state) => state.locale),
-    );
-    final currentLocale = getLocaleForString(locale);
-    return ListItem<Locale?>.options(
-      leading: const GlyphIcon(AppGlyphs.language),
-      title: Text(context.appLocalizations.language),
-      options: [null, ...AppLocalizations.supportedLocales],
-      onChanged: (Locale? locale) {
-        ref
-            .read(appSettingProvider.notifier)
-            .update((state) => state.copyWith(locale: locale?.toString()));
-      },
-      textBuilder: (locale) => _getLocaleString(context, locale),
-      value: currentLocale == null
-          ? null
-          : basicLocaleListResolution([
-              currentLocale,
-            ], AppLocalizations.supportedLocales),
-    );
-  }
-}
-
-class _ThemeItem extends StatelessWidget {
-  const _ThemeItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.paintbrush),
-      title: Text(context.appLocalizations.theme),
-      widget: const ThemeView(),
     );
   }
 }

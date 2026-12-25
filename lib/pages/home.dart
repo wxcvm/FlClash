@@ -212,7 +212,10 @@ class _AndroidRuntimeContentState
       );
     }
     return label == PageLabel.dashboard || label == PageLabel.tools
-        ? const AndroidCoreView(readOnly: false)
+        ? AndroidCoreView(
+            readOnly: false,
+            showAppAppearanceSettings: label == PageLabel.tools,
+          )
         : _UnavailableRuntimePage(label: label, plan: plan);
   }
 }

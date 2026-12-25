@@ -4,6 +4,7 @@ import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/common/context.dart';
 import 'android_core.dart';
 import 'general.dart';
+import 'app_appearance.dart';
 import 'package:fl_clash/views/usage/usage.dart';
 import 'package:fl_clash/core/native_quality_ranking.dart';
 import 'package:fl_clash/core/native_quality_schedule.dart';
@@ -967,6 +968,8 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
                     ),
                   ],
                 ),
+              if (widget.home && section == AndroidNativeSection.tools)
+                const AppAppearanceSettingsSection(),
               if (showLogs && running && snapshot != null)
                 generateSection(
                   title: '运行日志',
