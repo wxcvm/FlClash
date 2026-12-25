@@ -13,6 +13,10 @@ import 'bootstrap.dart';
 import 'common/app_data.dart';
 import 'common/common.dart';
 import 'common/preferences_store.dart';
+import 'common/portable_data_root.dart';
+import 'common/portable_startup_failure.dart';
+import 'common/startup_root_gate.dart';
+import 'common/windows_portable_storage.dart';
 import 'common/window.dart';
 import 'common/windows_update.dart';
 import 'manager/held_escape_guard.dart';
@@ -21,11 +25,11 @@ void main(List<String> args) {
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
-      if (Platform.isWindows || Platform.isLinux) {
-        SharedPreferencesStorePlatform.instance = AtomicFilePreferencesStore(
-          appPath.sharedPreferencesPath,
-        );
+      final storage = await prepareWindowsPortableStorage(args);
+      if (storage.mode == StartupRootMode.rejected) {
+        exitPortableStartup(storage.failure);
       }
+      final portable = storage.mode == StartupRootMode.portable;
       FlutterError.onError = (details) {
         Future.microtask(() {
           commonPrint.log(
@@ -35,9 +39,14 @@ void main(List<String> args) {
         });
       };
       try {
+        if (Platform.isWindows || Platform.isLinux) {
+          SharedPreferencesStorePlatform.instance = AtomicFilePreferencesStore(
+            appPath.sharedPreferencesPath,
+          );
+        }
         await RustLib.init();
         final version = await system.init();
-        final resume = safeModeBuild
+        final resume = safeModeBuild || portable
             ? null
             : await WindowsUpdateResume.load(args);
         final container = await bootstrap.init(version, updateResume: resume);
@@ -53,6 +62,7 @@ void main(List<String> args) {
           ),
         );
       } catch (e, s) {
+        if (portable) exitPortableStartup(PortableRootStatus.invalid);
         runApp(HeldEscapeGuard(child: initFailureApp(e, s)));
         unawaited(window?.showInitFailure(onExit: _exitAfterInitFailure));
       }

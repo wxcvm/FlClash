@@ -9,6 +9,7 @@ import 'l10n_labels.dart';
 import 'app_ports.dart';
 import 'constant.dart';
 import 'keyboard.dart';
+import 'path.dart';
 import 'provider_reader.dart';
 import 'system.dart';
 import 'window.dart';
@@ -201,11 +202,12 @@ class AppTray implements TrayPort {
         ),
         const TrayMenuSeparator(),
       ],
-      TrayMenuCheckbox(
-        label: appLocalizations.autoLaunch,
-        checked: trayState.autoLaunch,
-        onSelected: systemAction.updateAutoLaunch,
-      ),
+      if (!AppPath.isPortable)
+        TrayMenuCheckbox(
+          label: appLocalizations.autoLaunch,
+          checked: trayState.autoLaunch,
+          onSelected: systemAction.updateAutoLaunch,
+        ),
       TrayMenuAction(
         label: appLocalizations.copyEnvVar,
         detail: shortcut(HotAction.copyEnv),

@@ -1,8 +1,12 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'package:rust_api/rust_api.dart' as rust_api;
 
 import 'constant.dart';
+import 'installation_operations.dart';
+import 'path.dart';
 import 'print.dart';
 
 const protocolSchemes = ['clash', 'clashmeta', 'flclash'];
@@ -62,9 +66,17 @@ class Protocol {
     return _instance!;
   }
 
+  @visibleForTesting
+  static var registerScheme = rust_api.registerUrlScheme;
+
   Future<void> registerWindows(List<String> schemes) async {
+    if (!InstallationOperations(
+      portable: AppPath.isPortable,
+    ).allows(InstallationOperation.protocolRegistration)) {
+      return;
+    }
     for (final scheme in schemes) {
-      final registered = await rust_api.registerUrlScheme(
+      final registered = await registerScheme(
         scheme: scheme,
         executable: Platform.resolvedExecutable,
       );

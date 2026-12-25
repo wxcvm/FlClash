@@ -481,6 +481,7 @@ class CommonAction extends _$CommonAction {
   }
 
   Future<void> _downloadUpdate(String tag, String name) async {
+    if (AppPath.isPortable) return;
     final download = ref.read(updateDownloadStateProvider.notifier);
     if (download.value != null) return;
     final cancelToken = CancelToken();
@@ -564,6 +565,7 @@ class CommonAction extends _$CommonAction {
   bool _installingUpdate = false;
 
   Future<void> installUpdate() async {
+    if (AppPath.isPortable) return;
     if (_installingUpdate) return;
     final download = ref.read(updateDownloadStateProvider);
     if (download is! UpdateReady) return;
@@ -744,6 +746,7 @@ class CommonAction extends _$CommonAction {
   /// Clears what an earlier update left behind and reports a macOS install
   /// that could not finish after the app quit.
   Future<void> settleUpdateDownloads() async {
+    if (AppPath.isPortable) return;
     final failure = system.isMacOS
         ? await takeMacosInstallFailure(await macosInstallFailurePath)
         : null;

@@ -131,7 +131,8 @@ Future<String> get macosInstallFailurePath async {
   return join(await appPath.updateDirPath, 'install-failed');
 }
 
-SelfUpdateAsset? get selfUpdateAsset => resolveSelfUpdateAsset();
+SelfUpdateAsset? get selfUpdateAsset =>
+    AppPath.isPortable ? null : resolveSelfUpdateAsset();
 
 @visibleForTesting
 Future<bool> Function(Uri uri) launchReleasePage = launchUrl;
@@ -216,8 +217,11 @@ Future<void> clearUpdateDownloads() async {
 }
 
 // Inno Setup writes unins000.exe beside the app; the portable zip has none.
-bool get isInstalledWindowsBuild {
-  return File(
-    join(dirname(Platform.resolvedExecutable), 'unins000.exe'),
-  ).existsSync();
+bool get isInstalledWindowsBuild =>
+    isInstalledWindowsBuildAt(Platform.resolvedExecutable);
+
+@visibleForTesting
+bool isInstalledWindowsBuildAt(String executable) {
+  if (AppPath.isPortable) return false;
+  return File(join(dirname(executable), 'unins000.exe')).existsSync();
 }

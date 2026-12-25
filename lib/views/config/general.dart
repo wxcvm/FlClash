@@ -268,11 +268,19 @@ class GeneralView extends ConsumerWidget {
   List<Widget> _startupItems(AppLocalizations appLocalizations) {
     return [
       if (system.isDesktop) ...[
-        _appSettingToggle(
-          title: (l) => l.autoLaunch,
-          select: (state) => state.autoLaunch,
-          update: (state, value) => state.copyWith(autoLaunch: value),
-        ),
+        if (AppPath.isPortable)
+          ListItem(
+            title: Text(appLocalizations.autoLaunch),
+            subtitle: Text(
+              'Portable mode · ${appLocalizations.serviceUnavailable}',
+            ),
+          )
+        else
+          _appSettingToggle(
+            title: (l) => l.autoLaunch,
+            select: (state) => state.autoLaunch,
+            update: (state, value) => state.copyWith(autoLaunch: value),
+          ),
         _appSettingToggle(
           title: (l) => l.silentLaunch,
           select: (state) => state.silentLaunch,

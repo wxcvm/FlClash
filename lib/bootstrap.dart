@@ -194,16 +194,24 @@ class Bootstrap {
       unawaited(
         _container.read(profilesActionProvider.notifier).autoUpdateProfiles(),
       );
-      unawaited(
-        _container.read(commonActionProvider.notifier).settleUpdateDownloads(),
-      );
+      if (!AppPath.isPortable) {
+        unawaited(
+          _container
+              .read(commonActionProvider.notifier)
+              .settleUpdateDownloads(),
+        );
+      }
       unawaited(
         _container.read(commonActionProvider.notifier).autoCheckUpdate(),
       );
     }
-    unawaited(
-      autoLaunch?.updateStatus(_container.read(appSettingProvider).autoLaunch),
-    );
+    if (!AppPath.isPortable) {
+      unawaited(
+        autoLaunch?.updateStatus(
+          _container.read(appSettingProvider).autoLaunch,
+        ),
+      );
+    }
     if (!_container.read(appSettingProvider).silentLaunch) {
       unawaited(window?.show());
     } else {

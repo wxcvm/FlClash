@@ -169,6 +169,7 @@ class SystemAction extends _$SystemAction {
   }
 
   void updateAutoLaunch() {
+    if (AppPath.isPortable) return;
     ref
         .read(appSettingProvider.notifier)
         .update((state) => state.copyWith(autoLaunch: !state.autoLaunch));

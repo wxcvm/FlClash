@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:fl_clash/common/app_update.dart';
+import 'package:fl_clash/common/path.dart';
 import 'package:fl_clash/core/desktop/native_core.dart';
 import 'package:path/path.dart' as p;
 
@@ -67,6 +68,9 @@ Future<bool> verifyUpdateEndpoints({
 }
 
 String windowsUpdateRoot() {
+  if (AppPath.isPortable) {
+    throw StateError('Installer update unavailable in portable mode');
+  }
   final local = Platform.environment['LOCALAPPDATA'];
   if (local == null || local.isEmpty) throw StateError('LOCALAPPDATA missing');
   return p.join(local, 'com.follow', 'clash', 'update-recovery');
@@ -187,6 +191,9 @@ final class WindowsUpdateTransaction {
     required NativeCoreSpec? nativeCore,
     required Future<bool> Function() saveConfig,
   }) async {
+    if (AppPath.isPortable) {
+      throw StateError('Installer update unavailable in portable mode');
+    }
     if (!await saveConfig()) {
       throw StateError('Failed to save configuration before update');
     }
@@ -245,6 +252,9 @@ final class WindowsUpdateResume {
         .where((value) => value.startsWith('--resume-update='))
         .toList();
     if (ids.isEmpty) return null;
+    if (AppPath.isPortable) {
+      throw const FormatException('Portable update resume is unavailable');
+    }
     if (ids.length != 1)
       throw const FormatException('Duplicate update transaction');
     final id = ids.single.substring('--resume-update='.length);

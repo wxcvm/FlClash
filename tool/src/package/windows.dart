@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
+import 'package:fl_clash/common/portable_data_root.dart';
+import 'package:fl_clash/common/portable_startup.dart';
 import 'package:fl_clash/common/release_asset.dart';
 import 'package:path/path.dart' as p;
 
@@ -88,6 +90,7 @@ TargetPlan planExe(PackageContext context) {
       Task(
         'copy ${windowsBundlePath(context)} to $stage and render $script',
         () async {
+          requireUnmarkedWindowsBundle(Directory(windowsBundlePath(context)));
           await recreateDirectory(stage);
           await _copyTree(windowsBundlePath(context), stage);
           final content = renderInnoScript(
@@ -126,10 +129,9 @@ TargetPlan planZip(PackageContext context) {
       Task(
         'zip the contents of $bundle into ${context.outputPath(name)}',
         () async {
-          final encoder = ZipFileEncoder();
-          await encoder.zipDirectory(
+          await writeWindowsPortableZip(
             Directory(bundle),
-            filename: context.outputPath(name),
+            context.outputPath(name),
           );
         },
       ),
@@ -142,6 +144,40 @@ TargetPlan planZip(PackageContext context) {
       ),
     ],
   );
+}
+
+void requireUnmarkedWindowsBundle(Directory bundle) {
+  for (final name in [portableMarkerName, portableDataDirectoryName]) {
+    if (FileSystemEntity.typeSync(
+          p.join(bundle.path, name),
+          followLinks: false,
+        ) !=
+        FileSystemEntityType.notFound) {
+      throw const PackageError('Windows build bundle contains portable state');
+    }
+  }
+}
+
+Future<void> writeWindowsPortableZip(Directory bundle, String output) async {
+  requireUnmarkedWindowsBundle(bundle);
+  if (p.isWithin(p.absolute(bundle.path), p.absolute(output)) ||
+      p.equals(p.absolute(bundle.path), p.absolute(output))) {
+    throw const PackageError('Portable output must be outside build bundle');
+  }
+  final encoder = ZipFileEncoder();
+  encoder.create(output, level: ZipFileEncoder.gzip);
+  try {
+    await encoder.addDirectory(
+      bundle,
+      includeDirName: false,
+      level: ZipFileEncoder.gzip,
+    );
+    encoder.addArchiveFile(
+      ArchiveFile.string(portableMarkerName, portableMarkerValue),
+    );
+  } finally {
+    await encoder.close();
+  }
 }
 
 Future<void> _copyTree(String from, String to) async {

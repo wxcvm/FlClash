@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:rust_api/rust_api.dart' as rust_api;
 
 import 'constant.dart';
+import 'installation_operations.dart';
+import 'path.dart';
 import 'system.dart';
 
 abstract interface class AutostartEntry {
@@ -44,18 +46,33 @@ class AutoLaunch {
   @visibleForTesting
   static AutostartEntry entry = const _SystemAutostartEntry();
 
-  Future<bool> get isEnable => entry.isEnabled();
+  InstallationOperations get _operations =>
+      InstallationOperations(portable: AppPath.isPortable);
 
-  Future<bool> enable() => entry.setEnabled(true);
+  Future<bool> get isEnable => _operations.run(
+    InstallationOperation.autostart,
+    entry.isEnabled,
+    skipped: false,
+  );
 
-  Future<bool> disable() => entry.setEnabled(false);
+  Future<bool> enable() => _operations.run(
+    InstallationOperation.autostart,
+    () => entry.setEnabled(true),
+    skipped: false,
+  );
+
+  Future<bool> disable() => _operations.run(
+    InstallationOperation.autostart,
+    () => entry.setEnabled(false),
+    skipped: false,
+  );
 
   Future<void> _update = Future.value();
 
   /// The bridge runs each call on its own worker, so an update waits for the
   /// write of the one before it rather than reading the entry around it.
   Future<void> updateStatus(bool isAutoLaunch) {
-    if (kDebugMode) {
+    if (kDebugMode || !_operations.allows(InstallationOperation.autostart)) {
       return Future.value();
     }
     final update = _update.then((_) => _apply(isAutoLaunch));
@@ -65,7 +82,7 @@ class AutoLaunch {
 
   Future<void> _apply(bool isAutoLaunch) async {
     if (await isEnable == isAutoLaunch) return;
-    await entry.setEnabled(isAutoLaunch);
+    await (isAutoLaunch ? enable() : disable());
   }
 }
 
