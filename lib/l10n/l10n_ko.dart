@@ -886,6 +886,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get onlyStatisticsProxy => '프록시 트래픽만 집계';
 
   @override
+  String get usageLiveMihomoDesc =>
+      'Mihomo 대시보드와 Android 알림의 실시간 표시에만 적용됩니다. 기록은 변경되지 않습니다.';
+
+  @override
   String get showNotificationStopAction => '알림에 중지 버튼 표시';
 
   @override

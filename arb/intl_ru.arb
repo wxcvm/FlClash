@@ -282,6 +282,7 @@
   "appIconDesign": "Дизайн значка приложения",
   "autoCloseConnections": "Автозакрытие соединений",
   "onlyStatisticsProxy": "Учитывать только трафик прокси",
+  "usageLiveMihomoDesc": "Только текущие данные Mihomo на панели и в уведомлениях Android. История не меняется.",
   "showNotificationStopAction": "Кнопка остановки в уведомлении",
   "pureBlackMode": "Чисто чёрный режим",
   "sidebar": "Боковая панель",

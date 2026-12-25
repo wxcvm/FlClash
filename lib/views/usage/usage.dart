@@ -68,6 +68,7 @@ class _UsageViewState extends ConsumerState<UsageView>
   Duration get pollInterval => const Duration(minutes: 1);
 
   bool _busy = false;
+  bool _showLiveDisplay = false;
   (bool, bool)? _lastRecorderState;
 
   @override
@@ -345,6 +346,37 @@ class _UsageViewState extends ConsumerState<UsageView>
     final loading = recorded == null || (recorded && shown == null);
     return Scaffold(
       title: l.trafficUsage,
+      iconActions: [
+        IconButtonData(
+          glyph: AppGlyphs.sliders,
+          tooltip: 'Mihomo · ${l.liveStatus}',
+          isSelected: _showLiveDisplay,
+          onPressed: () => setState(() => _showLiveDisplay = !_showLiveDisplay),
+        ),
+      ],
+      header: _showLiveDisplay
+          ? Padding(
+              padding: context.listInsets.page(top: 8, bottom: 8),
+              child: generateSection(
+                title: 'Mihomo · ${l.liveStatus}',
+                items: [
+                  ConfigToggleItem(
+                    title: (l) => l.onlyStatisticsProxy,
+                    selector: appSettingProvider.select(
+                      (state) => state.onlyStatisticsProxy,
+                    ),
+                    onChanged: (ref, value) => ref
+                        .read(appSettingProvider.notifier)
+                        .update(
+                          (state) => state.copyWith(onlyStatisticsProxy: value),
+                        ),
+                  ),
+                ],
+                footer: l.usageLiveMihomoDesc,
+                last: true,
+              ),
+            )
+          : null,
       isLoading: loading,
       body: loading
           ? const SizedBox.expand()

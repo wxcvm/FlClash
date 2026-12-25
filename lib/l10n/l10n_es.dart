@@ -928,6 +928,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get onlyStatisticsProxy => 'Contar solo el tráfico del proxy';
 
   @override
+  String get usageLiveMihomoDesc =>
+      'Solo datos en vivo de Mihomo y notificación de Android. El historial no cambia.';
+
+  @override
   String get showNotificationStopAction =>
       'Botón de detener en la notificación';
 

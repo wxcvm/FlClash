@@ -916,6 +916,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get onlyStatisticsProxy => 'Учитывать только трафик прокси';
 
   @override
+  String get usageLiveMihomoDesc =>
+      'Только текущие данные Mihomo на панели и в уведомлениях Android. История не меняется.';
+
+  @override
   String get showNotificationStopAction => 'Кнопка остановки в уведомлении';
 
   @override

@@ -282,6 +282,7 @@
   "appIconDesign": "アプリアイコンのデザイン",
   "autoCloseConnections": "接続を自動的に閉じる",
   "onlyStatisticsProxy": "プロキシトラフィックのみ集計",
+  "usageLiveMihomoDesc": "Mihomo のダッシュボードと Android 通知のリアルタイム表示のみ。履歴は変わりません。",
   "showNotificationStopAction": "通知に停止ボタンを表示",
   "pureBlackMode": "ピュアブラックモード",
   "sidebar": "サイドバー",

@@ -1806,6 +1806,12 @@ abstract class AppLocalizations {
   /// **'Only count proxy traffic'**
   String get onlyStatisticsProxy;
 
+  /// No description provided for @usageLiveMihomoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Mihomo dashboard and Android notification only. History is unchanged.'**
+  String get usageLiveMihomoDesc;
+
   /// No description provided for @showNotificationStopAction.
   ///
   /// In en, this message translates to:
