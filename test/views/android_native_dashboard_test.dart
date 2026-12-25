@@ -255,4 +255,69 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets(
+    'unknown owner unmount does not cancel old or recovered session',
+    (tester) async {
+      await open(
+        tester,
+        ValueListenableBuilder<bool>(
+          valueListenable: service.nativeStatusUnavailable,
+          builder: (_, unavailable, _) => unavailable
+              ? const SizedBox.shrink()
+              : const AndroidNativeDashboard(
+                  home: true,
+                  section: AndroidNativeSection.proxies,
+                ),
+        ),
+      );
+      await tester.tap(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is ListItem &&
+              widget.title is Text &&
+              (widget.title as Text).data == 'A' &&
+              widget.subtitle is Text &&
+              (widget.subtitle as Text).data!.contains('点击进行带宽测试'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(methods, [
+        'nativeSnapshot',
+        'startNativeQuality',
+        'nativeQualitySnapshot',
+      ]);
+      // Status value deliberately remains stale during the unmount.
+      service.nativeStatusUnavailable.value = true;
+      await tester.pump();
+      expect(find.byType(AndroidNativeDashboard), findsNothing);
+      expect(methods.length, 3);
+      service.nativeStatus.value = AndroidNativeStatus.fromMap({
+        'engine': 'sing-box',
+        'state': 'STARTED',
+        'startedAt': 2000,
+      });
+      service.nativeStatusUnavailable.value = false;
+      await tester.pumpAndSettle();
+      expect(methods, [
+        'nativeSnapshot',
+        'startNativeQuality',
+        'nativeQualitySnapshot',
+        'nativeSnapshot',
+      ]);
+      await tester.pump(const Duration(seconds: 4));
+      expect(methods, [
+        'nativeSnapshot',
+        'startNativeQuality',
+        'nativeQualitySnapshot',
+        'nativeSnapshot',
+        'nativeStatusSnapshot',
+      ]);
+      expect(find.text('取消本轮测速'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 8));
+      expect(methods.length, 5);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
