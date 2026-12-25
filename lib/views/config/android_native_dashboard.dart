@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/common/context.dart';
 import 'android_core.dart';
+import 'general.dart';
 import 'package:fl_clash/views/usage/usage.dart';
 import 'package:fl_clash/core/native_quality_ranking.dart';
 import 'package:fl_clash/core/native_quality_schedule.dart';
@@ -954,6 +955,8 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
                         title: Text(l.startupEngine),
                         builder: (_) => const AndroidCoreView(readOnly: false),
                       ),
+                    if (section == AndroidNativeSection.tools)
+                      const SpeedTestSettingsItem(),
                     ListItem.open(
                       title: Text(l.trafficUsage),
                       builder: (_) => const UsageView(),

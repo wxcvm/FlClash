@@ -4,6 +4,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/app.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/database.dart';
+import 'package:fl_clash/providers/state.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/config/general.dart';
 import 'package:fl_clash/views/config/network.dart';
@@ -11,6 +12,8 @@ import 'package:fl_clash/views/config/advanced.dart';
 import 'package:fl_clash/views/tools.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/logs.dart';
+import 'package:fl_clash/views/proxies/proxies.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +42,7 @@ void main() {
   Future<void> pumpGeneralView(
     WidgetTester tester, {
     Size window = const Size(1000, 3000),
+    Widget child = const GeneralView(),
   }) async {
     container.read(viewSizeProvider.notifier).value = window;
     tester.view.physicalSize = window;
@@ -49,7 +53,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const TestApp(child: GeneralView()),
+        child: TestApp(child: child),
       ),
     );
     await tester.pumpAndSettle();
@@ -121,7 +125,7 @@ void main() {
           (state) =>
               state.copyWith(generalOverrideKeys: {GeneralOverrideKey.testUrl}),
         );
-    await pumpGeneralView(tester);
+    await pumpGeneralView(tester, child: const SpeedTestSettingsView());
     final l = currentAppLocalizations;
 
     await tester.tap(find.text(l.testUrl));
@@ -135,7 +139,156 @@ void main() {
     await tester.tap(find.text(l.submit));
     await tester.pumpAndSettle();
     expect(config().testUrl, 'https://probe.test/204');
+    expect(container.read(realTestUrlProvider()), 'https://probe.test/204');
+    expect(
+      container.read(realTestUrlProvider('https://group.test/204')),
+      'https://group.test/204',
+    );
   });
+
+  testWidgets('speed test overrides preserve every other selected key', (
+    tester,
+  ) async {
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update(
+          (state) => state.copyWith(
+            testUrl: 'https://probe.test/204',
+            tcpConcurrent: !defaultClashConfig.tcpConcurrent,
+            generalOverrideKeys: {
+              GeneralOverrideKey.testUrl,
+              GeneralOverrideKey.tcpConcurrent,
+            },
+          ),
+        );
+    final l = currentAppLocalizations;
+    await pumpGeneralView(tester);
+    expect(find.text(l.testUrl), findsNothing);
+    expect(find.text(l.delayTestTimeout), findsNothing);
+    expect(find.text(l.downloadProbeUrl), findsNothing);
+    expect(find.text(l.tcpConcurrent), findsOneWidget);
+    await tester.tap(find.byTooltip(l.remove));
+    await tester.pumpAndSettle();
+    expect(config().generalOverrideKeys, {GeneralOverrideKey.testUrl});
+    expect(config().testUrl, 'https://probe.test/204');
+
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update(
+          (state) => state.copyWith(
+            tcpConcurrent: !defaultClashConfig.tcpConcurrent,
+            generalOverrideKeys: {
+              GeneralOverrideKey.testUrl,
+              GeneralOverrideKey.tcpConcurrent,
+            },
+          ),
+        );
+    await pumpGeneralView(tester, child: const SpeedTestSettingsView());
+    expect(find.text(l.tcpConcurrent), findsNothing);
+    expect(find.text(l.testUrl), findsOneWidget);
+    await tester.tap(find.byTooltip(l.remove));
+    await tester.pumpAndSettle();
+    expect(config().generalOverrideKeys, {GeneralOverrideKey.tcpConcurrent});
+    expect(config().tcpConcurrent, !defaultClashConfig.tcpConcurrent);
+    expect(config().testUrl, defaultClashConfig.testUrl);
+
+    await tester.tap(find.text(l.addOverrideEntry));
+    await tester.pumpAndSettle();
+    expect(find.text(l.testUrl), findsOneWidget);
+    expect(find.text(l.tcpConcurrent), findsNothing);
+    await tester.tap(find.text(l.testUrl));
+    await tester.pumpAndSettle();
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+    expect(config().generalOverrideKeys, {
+      GeneralOverrideKey.testUrl,
+      GeneralOverrideKey.tcpConcurrent,
+    });
+    expect(config().tcpConcurrent, !defaultClashConfig.tcpConcurrent);
+  });
+
+  testWidgets('Tools opens the canonical speed settings with no groups', (
+    tester,
+  ) async {
+    await mockPreferences();
+    await pumpGeneralView(tester, child: const ToolsView());
+    final l = currentAppLocalizations;
+    expect(find.byType(SpeedTestSettingsItem), findsOneWidget);
+    await tester.tap(find.text(l.speedTestSettings));
+    await tester.pumpAndSettle();
+    expect(find.byType(SpeedTestSettingsView), findsOneWidget);
+    expect(find.text(l.delayTestTimeout), findsOneWidget);
+    expect(find.text(l.downloadProbeUrl), findsOneWidget);
+    expect(find.text(l.speedTestSettingsScope), findsOneWidget);
+    expect(find.textContaining(l.speedTestOverrideScope), findsOneWidget);
+    await tester.tap(find.text(l.delayTestTimeout));
+    await tester.pumpAndSettle();
+    final nextTimeout = delayTestTimeoutOptions.firstWhere(
+      (value) => value != container.read(appSettingProvider).delayTestTimeout,
+    );
+    await tester.tap(find.text('$nextTimeout ms'));
+    await tester.pumpAndSettle();
+    expect(container.read(appSettingProvider).delayTestTimeout, nextTimeout);
+
+    await tester.tap(find.text(l.downloadProbeUrl));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'http://probe.test/file');
+    await tester.tap(find.text(l.submit));
+    await tester.pumpAndSettle();
+    expect(find.text(l.downloadProbeInvalidUrl), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'https://probe.test/file');
+    await tester.tap(find.text(l.submit));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(appSettingProvider).downloadProbeUrl,
+      'https://probe.test/file',
+    );
+    await tester.tap(find.text(l.downloadProbeUrl));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '');
+    await tester.tap(find.text(l.submit));
+    await tester.pumpAndSettle();
+    expect(container.read(appSettingProvider).downloadProbeUrl, isEmpty);
+  });
+
+  for (final style in ProxiesType.values) {
+    testWidgets(
+      'empty ${style.name} Proxies links to speed settings; picker does not',
+      (tester) async {
+        await mockPreferences();
+        container
+            .read(proxiesStyleSettingProvider.notifier)
+            .update((state) => state.copyWith(type: style));
+        await pumpGeneralView(tester, child: const ProxiesView());
+        final l = currentAppLocalizations;
+        final scaffold = tester.widget<Scaffold>(
+          find
+              .descendant(
+                of: find.byType(ProxiesView),
+                matching: find.byType(Scaffold),
+              )
+              .first,
+        );
+        final shortcut = scaffold.menuItems.singleWhere(
+          (item) => item.label == l.speedTestSettings,
+        );
+        shortcut.onPressed!();
+        await tester.pumpAndSettle();
+        expect(find.byType(SpeedTestSettingsView), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await pumpGeneralView(tester, child: const ProxiesView(picker: true));
+        final pickerScaffold = tester.widget<Scaffold>(
+          find
+              .descendant(
+                of: find.byType(ProxiesView),
+                matching: find.byType(Scaffold),
+              )
+              .first,
+        );
+        expect(pickerScaffold.menuItems, isEmpty);
+      },
+    );
+  }
 
   for (final window in [const Size(1000, 3000), const Size(400, 3000)]) {
     testWidgets(

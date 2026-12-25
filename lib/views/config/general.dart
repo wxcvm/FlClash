@@ -347,10 +347,6 @@ class GeneralView extends ConsumerWidget {
     ];
   }
 
-  List<Widget> _connectionItems() {
-    return [const DelayTestTimeoutItem(), const _DownloadProbeUrlItem()];
-  }
-
   List<Widget> _requestItems() {
     return [
       const UaItem(),
@@ -383,10 +379,6 @@ class GeneralView extends ConsumerWidget {
             items: _requestItems(),
             footer: appLocalizations.checkCertificateDesc,
           ),
-          generateSection(
-            title: appLocalizations.connection,
-            items: _connectionItems(),
-          ),
           OverrideSection(
             title: appLocalizations.core,
             spec: _generalOverrideSpec,
@@ -395,4 +387,44 @@ class GeneralView extends ConsumerWidget {
       ),
     );
   }
+}
+
+class SpeedTestSettingsView extends StatelessWidget {
+  const SpeedTestSettingsView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    return BaseScaffold(
+      title: l.speedTestSettings,
+      body: ListView(
+        padding: context.listInsets.page().copyWith(
+          top: context.sectionsTopPadding,
+          bottom: 16 + context.bottomInset,
+        ),
+        children: [
+          generateSection(
+            title: l.options,
+            items: const [DelayTestTimeoutItem(), _DownloadProbeUrlItem()],
+            footer: l.speedTestSettingsScope,
+          ),
+          OverrideSection(
+            title: l.core,
+            spec: _speedTestOverrideSpec,
+            footer: [l.speedTestOverrideScope],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class SpeedTestSettingsItem extends StatelessWidget {
+  const SpeedTestSettingsItem({super.key});
+
+  @override
+  Widget build(BuildContext context) => ListItem.open(
+    title: Text(context.appLocalizations.speedTestSettings),
+    builder: (_) => const SpeedTestSettingsView(),
+  );
 }

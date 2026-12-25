@@ -9,6 +9,16 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get speedTestOverrideScope => 'グループまたはノード固有の遅延テスト URL が優先されます。';
+
+  @override
+  String get speedTestSettings => 'Mihomo の速度テスト設定';
+
+  @override
+  String get speedTestSettingsScope =>
+      'これらの設定は Mihomo のテストに適用されます。他のコアは固有のテスト設定を使用します。';
+
+  @override
   String get subscriptionConnect => '追加して接続';
 
   @override

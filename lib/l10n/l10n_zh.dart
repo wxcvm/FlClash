@@ -9,6 +9,15 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get speedTestOverrideScope => '策略组或节点专用延迟测试地址仍优先使用。';
+
+  @override
+  String get speedTestSettings => 'Mihomo 测速设置';
+
+  @override
+  String get speedTestSettingsScope => '这些选项适用于 Mihomo 测速；其他内核使用各自的测速设置。';
+
+  @override
   String get subscriptionConnect => '添加并连接';
 
   @override

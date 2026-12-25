@@ -9,6 +9,17 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get speedTestOverrideScope =>
+      'Les URL de test de latence propres à un groupe ou à un nœud restent prioritaires.';
+
+  @override
+  String get speedTestSettings => 'Paramètres du test de débit Mihomo';
+
+  @override
+  String get speedTestSettingsScope =>
+      'Ces options concernent les tests Mihomo. Les autres cœurs utilisent leurs propres paramètres de test.';
+
+  @override
   String get subscriptionConnect => 'Ajouter et connecter';
 
   @override

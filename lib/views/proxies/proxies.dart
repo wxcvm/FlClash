@@ -3,6 +3,7 @@ import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/views/config/general.dart';
 import 'package:fl_clash/views/proxies/list.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -50,6 +51,15 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
         .toList();
     final action = ref.read(proxiesActionProvider.notifier);
     return [
+      PopupMenuItem(
+        glyph: AppGlyphs.settings,
+        label: appLocalizations.speedTestSettings,
+        section: const PopupMenuSection(),
+        onPressed: () => showNestedSheet<void>(
+          context,
+          builder: (_) => const SpeedTestSettingsView(),
+        ),
+      ),
       _optionsMenuItem(
         glyph: AppGlyphs.appsList,
         label: appLocalizations.style,

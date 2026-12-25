@@ -108,6 +108,24 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @speedTestOverrideScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Group- or node-specific latency test URLs still take priority.'**
+  String get speedTestOverrideScope;
+
+  /// No description provided for @speedTestSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Mihomo speed test settings'**
+  String get speedTestSettings;
+
+  /// No description provided for @speedTestSettingsScope.
+  ///
+  /// In en, this message translates to:
+  /// **'These options apply to Mihomo tests. Other cores have their own test settings.'**
+  String get speedTestSettingsScope;
+
   /// No description provided for @subscriptionConnect.
   ///
   /// In en, this message translates to:

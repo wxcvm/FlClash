@@ -1,4 +1,7 @@
 {
+  "speedTestOverrideScope": "Group- or node-specific latency test URLs still take priority.",
+  "speedTestSettings": "Mihomo speed test settings",
+  "speedTestSettingsScope": "These options apply to Mihomo tests. Other cores have their own test settings.",
   "subscriptionConnect": "Add and connect",
   "subscriptionConnectFailed": "Subscription saved, but the connection did not start",
   "downloadProbeUrl": "Download test URL",

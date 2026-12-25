@@ -9,6 +9,17 @@ class AppLocalizationsRu extends AppLocalizations {
   AppLocalizationsRu([String locale = 'ru']) : super(locale);
 
   @override
+  String get speedTestOverrideScope =>
+      'URL проверки задержки, заданный для группы или узла, по-прежнему имеет приоритет.';
+
+  @override
+  String get speedTestSettings => 'Настройки теста скорости Mihomo';
+
+  @override
+  String get speedTestSettingsScope =>
+      'Эти параметры относятся к тестам Mihomo. У других ядер собственные настройки тестов.';
+
+  @override
   String get subscriptionConnect => 'Добавить и подключиться';
 
   @override

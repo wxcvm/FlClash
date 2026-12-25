@@ -25,11 +25,14 @@ String _generalOverrideDescription(AppLocalizations l) => l.generalOverrideDesc;
 String? _validateTestUrl(String? value, AppLocalizations l) =>
     value?.isUrl == true ? null : l.urlTip(l.testUrl);
 
-const _generalOverrideSpec = _GeneralOverrideSpec();
+const _generalOverrideSpec = _GeneralOverrideSpec(testOnly: false);
+const _speedTestOverrideSpec = _GeneralOverrideSpec(testOnly: true);
 
 class _GeneralOverrideSpec
     extends OverrideSpec<GeneralOverrideKey, PatchClashConfig> {
-  const _GeneralOverrideSpec();
+  const _GeneralOverrideSpec({required this.testOnly});
+
+  final bool testOnly;
 
   @override
   OverrideTarget<GeneralOverrideKey, PatchClashConfig> get target =>
@@ -43,7 +46,10 @@ class _GeneralOverrideSpec
   String title(AppLocalizations l) => l.core;
 
   @override
-  List<GeneralOverrideKey> get values => GeneralOverrideKey.values;
+  List<GeneralOverrideKey> get values => [
+    for (final key in GeneralOverrideKey.values)
+      if ((key == GeneralOverrideKey.testUrl) == testOnly) key,
+  ];
 
   @override
   NullStatusIllustration get illustration => NullStatusIllustration.data;

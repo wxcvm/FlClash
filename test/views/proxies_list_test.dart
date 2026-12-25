@@ -1,7 +1,10 @@
+import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/scaffold/scaffold.dart';
+import 'package:fl_clash/views/config/general.dart';
 import 'package:fl_clash/views/proxies/card.dart';
 import 'package:fl_clash/views/proxies/list.dart';
 import 'package:fl_clash/views/views.dart';
@@ -87,6 +90,21 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
+    final l = currentAppLocalizations;
+    final scaffold = tester.widget<Scaffold>(
+      find
+          .descendant(
+            of: find.byType(ProxiesView),
+            matching: find.byType(Scaffold),
+          )
+          .first,
+    );
+    scaffold.menuItems
+        .singleWhere((item) => item.label == l.speedTestSettings)
+        .onPressed!();
+    await tester.pumpAndSettle();
+    expect(find.byType(SpeedTestSettingsView), findsOneWidget);
+    expect(container.read(groupsProvider), [group]);
   });
 
   testWidgets('builds only the headers near the view and pins a far one '

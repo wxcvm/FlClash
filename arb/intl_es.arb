@@ -1,4 +1,7 @@
 {
+  "speedTestOverrideScope": "Las URL de prueba de latencia específicas del grupo o nodo siguen teniendo prioridad.",
+  "speedTestSettings": "Ajustes de las pruebas de velocidad de Mihomo",
+  "speedTestSettingsScope": "Estas opciones se aplican a las pruebas de Mihomo. Otros núcleos tienen sus propios ajustes de prueba.",
   "subscriptionConnect": "Añadir y conectar",
   "subscriptionConnectFailed": "Se guardó la suscripción, pero no se inició la conexión",
   "downloadProbeUrl": "URL de la prueba de descarga",
