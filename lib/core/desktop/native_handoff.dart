@@ -34,6 +34,7 @@ final class NativeCoreHandoff {
   late final StreamSubscription<NativeCoreExit> _exitSubscription;
   bool _busy = false;
   bool _restoreMihomo = false;
+  bool Function()? _restoreAllowed;
   bool _unexpectedExit = false;
   bool _nativeProxyOwned = false;
   bool _nativeTunConfigured = false;
@@ -92,11 +93,18 @@ final class NativeCoreHandoff {
   Future<void> activate(
     NativeCoreSpec spec, {
     bool Function()? stillWanted,
+    bool Function()? shouldRestorePrevious,
   }) async {
     if (_busy || runtime.isRunning || _restoreMihomo || _nativeProxyOwned) {
       throw StateError('An external core is active or switching');
     }
     _setBusy(true);
+    void verifyWanted() {
+      if (stillWanted?.call() == false) {
+        throw StateError('Connection settings changed');
+      }
+    }
+
     try {
       // Reject an invalid configuration before taking down a working route.
       final config = await _fingerprint(spec);
@@ -124,9 +132,8 @@ final class NativeCoreHandoff {
         );
       }
       await _checkConfig(spec, config);
-      if (stillWanted?.call() == false) {
-        throw StateError('Connection settings changed');
-      }
+      verifyWanted();
+      _restoreAllowed = shouldRestorePrevious;
       runtime.setNativeMode(true);
       try {
         if (isMihomoRunning()) {
@@ -140,12 +147,16 @@ final class NativeCoreHandoff {
             _restoreMihomo = stopped || !isMihomoRunning();
           }
         }
+        verifyWanted();
         await releaseMihomoProxy();
+        verifyWanted();
         if (endpoint != null) {
-          await _startProxy(spec, endpoint, config);
+          await _startProxy(spec, endpoint, config, verifyWanted: verifyWanted);
         } else {
           await runtime.start(spec);
+          verifyWanted();
           await _checkConfig(spec, config);
+          verifyWanted();
           if (!runtime.isRunning) {
             throw StateError('Native core exited at startup');
           }
@@ -155,6 +166,7 @@ final class NativeCoreHandoff {
           // its TUN. The core itself still owns route creation and cleanup.
           await Future<void>.delayed(const Duration(milliseconds: 250));
           final routeEvidence = await verifyTun(tun);
+          verifyWanted();
           if (!runtime.isRunning) {
             throw StateError('sing-box exited while starting native TUN');
           }
@@ -184,10 +196,16 @@ final class NativeCoreHandoff {
             ? null
             : (spec: spec, endpoint: endpoint, config: config);
         _restartAttempted = false;
+        _restoreAllowed = null;
       } catch (error, stackTrace) {
         _clearRestartCandidate();
         // The external core failed: put the previous route back.
-        if (runtime.isRunning) await runtime.stop();
+        if (runtime.isRunning) {
+          if (!identical(runtime.activeSpec, spec)) {
+            Error.throwWithStackTrace(error, stackTrace);
+          }
+          await runtime.stop();
+        }
         _nativeTunConfigured = false;
         await _releaseProxy();
         await _restore();
@@ -197,6 +215,7 @@ final class NativeCoreHandoff {
       _setBusy(false);
       if (!runtime.isRunning && !_restoreMihomo && !_nativeProxyOwned) {
         runtime.setNativeMode(false);
+        _restoreAllowed = null;
       }
       if (_unexpectedExit) unawaited(_recoverAfterCrash());
     }
@@ -232,21 +251,25 @@ final class NativeCoreHandoff {
   Future<void> _startProxy(
     NativeCoreSpec spec,
     NativeHttpEndpoint endpoint,
-    Digest config,
-  ) async {
+    Digest config, {
+    void Function()? verifyWanted,
+  }) async {
     if (!await isHttpPortAvailable(endpoint)) {
       throw StateError(
         '${spec.kind.label} HTTP port ${endpoint.port} remains occupied',
       );
     }
     await _checkConfig(spec, config);
+    verifyWanted?.call();
     await runtime.start(spec);
+    verifyWanted?.call();
     if (!await waitForHttpEndpoint(endpoint) || !runtime.isRunning) {
       throw StateError(
         '${spec.kind.label} HTTP proxy did not pass a traffic check',
       );
     }
     await _checkConfig(spec, config);
+    verifyWanted?.call();
     if (!runtime.isRunning) {
       throw StateError('Native proxy exited before takeover');
     }
@@ -254,6 +277,7 @@ final class NativeCoreHandoff {
     if (!await activateNativeProxy(endpoint.port) || !runtime.isRunning) {
       throw StateError('Could not activate native system proxy');
     }
+    verifyWanted?.call();
   }
 
   Future<void> _releaseProxy() async {
@@ -263,7 +287,11 @@ final class NativeCoreHandoff {
   }
 
   Future<void> _restore() async {
-    if (!_restoreMihomo) return;
+    if (!_restoreMihomo || _restoreAllowed?.call() == false) {
+      _restoreMihomo = false;
+      _restoreAllowed = null;
+      return;
+    }
     runtime.setNativeMode(false);
     try {
       if (!await setMihomoRunning(true)) {
@@ -277,6 +305,7 @@ final class NativeCoreHandoff {
       rethrow;
     }
     _restoreMihomo = false;
+    _restoreAllowed = null;
     _emit('Mihomo network listeners restored');
   }
 

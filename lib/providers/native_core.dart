@@ -34,7 +34,7 @@ final nativeCoreHandoff = NativeCoreHandoff(
   isMihomoRunning: () => globalState.container.read(isStartProvider),
   setMihomoRunning: (running) => globalState.container
       .read(setupActionProvider.notifier)
-      .setRunning(running),
+      .setRunningForHandoff(running),
   releaseMihomoProxy: () async {
     // A state watcher can still have a pending OS-proxy write after
     // setRunning(false); queue an explicit release behind it.

@@ -55,6 +55,7 @@ class SetupAction extends _$SetupAction {
   final _listenerScheduler = SerialTaskScheduler();
   _RunRequest? _latestRunRequest;
   int _runIntentRevision = 0;
+  int _externalRunIntentRevision = 0;
   Future<void>? _initialRun;
   Future<void>? _readingInitialStatus;
   DateTime? _startTime;
@@ -66,6 +67,8 @@ class SetupAction extends _$SetupAction {
   var _pendingForceApply = false;
 
   int get runIntentRevision => _runIntentRevision;
+
+  int get externalRunIntentRevision => _externalRunIntentRevision;
 
   @override
   void build() {
@@ -285,6 +288,13 @@ class SetupAction extends _$SetupAction {
   }
 
   Future<bool> setRunning(bool running, {bool initialize = false}) {
+    if (!initialize) _externalRunIntentRevision++;
+    return _setRunning(running, initialize: initialize);
+  }
+
+  Future<bool> setRunningForHandoff(bool running) => _setRunning(running);
+
+  Future<bool> _setRunning(bool running, {bool initialize = false}) {
     if (!initialize) _runIntentRevision++;
     if (_androidNativeOwned) {
       // Native ownership must be changed through explicit service operations.

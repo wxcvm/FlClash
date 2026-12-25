@@ -49,6 +49,7 @@ class CommonAction extends _$CommonAction {
   }) async {
     final setup = ref.read(setupActionProvider.notifier);
     final intent = setup.runIntentRevision;
+    final handoffIntent = setup.externalRunIntentRevision;
     final profile = ref.read(currentProfileProvider);
     final config = ref.read(patchClashConfigProvider);
     final network = ref.read(networkSettingProvider);
@@ -260,13 +261,15 @@ class CommonAction extends _$CommonAction {
             ),
             stillWanted: () =>
                 ref.mounted &&
-                setup.runIntentRevision == intent &&
+                setup.externalRunIntentRevision == handoffIntent &&
                 ref.read(currentProfileProvider) == profile &&
                 ref.read(patchClashConfigProvider) == config &&
                 ref.read(networkSettingProvider) == network &&
                 tailnet ==
                     preferences.tailnetProfiles.value.contains(profile.id) &&
                 choice == preferences.startupCore.value,
+            shouldRestorePrevious: () =>
+                ref.mounted && setup.externalRunIntentRevision == handoffIntent,
           );
         } finally {
           retained = nativeCoreRuntime.activeSpec?.configPath == file.path;

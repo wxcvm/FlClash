@@ -219,6 +219,23 @@ void main() {
       expect(container.read(runTimeProvider), isNull);
     });
 
+    test('handoff steps do not mint external run intents', () async {
+      markInitialized();
+      final setup = container.read(setupActionProvider.notifier);
+      final before = setup.externalRunIntentRevision;
+
+      await setup.setRunning(true);
+      expect(setup.externalRunIntentRevision, before + 1);
+      final internalRevision = setup.runIntentRevision;
+      await setup.setRunningForHandoff(false);
+      expect(setup.runIntentRevision, internalRevision + 1);
+      expect(setup.externalRunIntentRevision, before + 1);
+      await setup.setRunningForHandoff(true);
+      expect(setup.externalRunIntentRevision, before + 1);
+      await setup.setRunning(false);
+      expect(setup.externalRunIntentRevision, before + 2);
+      expect(action.coreRunningCalls, [true, false, true, false]);
+    });
     test('an initialize request bypasses the init gate', () async {
       await container
           .read(setupActionProvider.notifier)
