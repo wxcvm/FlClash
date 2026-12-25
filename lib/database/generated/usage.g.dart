@@ -1519,6 +1519,636 @@ class UsageUnclassifiedReceiptsCompanion
   }
 }
 
+class $UsageUnclassifiedEpochsTable extends UsageUnclassifiedEpochs
+    with TableInfo<$UsageUnclassifiedEpochsTable, UsageUnclassifiedEpochRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $UsageUnclassifiedEpochsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _engineMeta = const VerificationMeta('engine');
+  @override
+  late final GeneratedColumn<String> engine = GeneratedColumn<String>(
+    'engine',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _epochMeta = const VerificationMeta('epoch');
+  @override
+  late final GeneratedColumn<String> epoch = GeneratedColumn<String>(
+    'epoch',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _retiredMeta = const VerificationMeta(
+    'retired',
+  );
+  @override
+  late final GeneratedColumn<bool> retired = GeneratedColumn<bool>(
+    'retired',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("retired" IN (0, 1))',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [engine, epoch, retired];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'usage_unclassified_epochs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<UsageUnclassifiedEpochRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('engine')) {
+      context.handle(
+        _engineMeta,
+        engine.isAcceptableOrUnknown(data['engine']!, _engineMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_engineMeta);
+    }
+    if (data.containsKey('epoch')) {
+      context.handle(
+        _epochMeta,
+        epoch.isAcceptableOrUnknown(data['epoch']!, _epochMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_epochMeta);
+    }
+    if (data.containsKey('retired')) {
+      context.handle(
+        _retiredMeta,
+        retired.isAcceptableOrUnknown(data['retired']!, _retiredMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_retiredMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {engine, epoch};
+  @override
+  UsageUnclassifiedEpochRow map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return UsageUnclassifiedEpochRow(
+      engine: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}engine'],
+      )!,
+      epoch: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}epoch'],
+      )!,
+      retired: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}retired'],
+      )!,
+    );
+  }
+
+  @override
+  $UsageUnclassifiedEpochsTable createAlias(String alias) {
+    return $UsageUnclassifiedEpochsTable(attachedDatabase, alias);
+  }
+}
+
+class UsageUnclassifiedEpochRow extends DataClass
+    implements Insertable<UsageUnclassifiedEpochRow> {
+  final String engine;
+  final String epoch;
+  final bool retired;
+  const UsageUnclassifiedEpochRow({
+    required this.engine,
+    required this.epoch,
+    required this.retired,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['engine'] = Variable<String>(engine);
+    map['epoch'] = Variable<String>(epoch);
+    map['retired'] = Variable<bool>(retired);
+    return map;
+  }
+
+  UsageUnclassifiedEpochsCompanion toCompanion(bool nullToAbsent) {
+    return UsageUnclassifiedEpochsCompanion(
+      engine: Value(engine),
+      epoch: Value(epoch),
+      retired: Value(retired),
+    );
+  }
+
+  factory UsageUnclassifiedEpochRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return UsageUnclassifiedEpochRow(
+      engine: serializer.fromJson<String>(json['engine']),
+      epoch: serializer.fromJson<String>(json['epoch']),
+      retired: serializer.fromJson<bool>(json['retired']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'engine': serializer.toJson<String>(engine),
+      'epoch': serializer.toJson<String>(epoch),
+      'retired': serializer.toJson<bool>(retired),
+    };
+  }
+
+  UsageUnclassifiedEpochRow copyWith({
+    String? engine,
+    String? epoch,
+    bool? retired,
+  }) => UsageUnclassifiedEpochRow(
+    engine: engine ?? this.engine,
+    epoch: epoch ?? this.epoch,
+    retired: retired ?? this.retired,
+  );
+  UsageUnclassifiedEpochRow copyWithCompanion(
+    UsageUnclassifiedEpochsCompanion data,
+  ) {
+    return UsageUnclassifiedEpochRow(
+      engine: data.engine.present ? data.engine.value : this.engine,
+      epoch: data.epoch.present ? data.epoch.value : this.epoch,
+      retired: data.retired.present ? data.retired.value : this.retired,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UsageUnclassifiedEpochRow(')
+          ..write('engine: $engine, ')
+          ..write('epoch: $epoch, ')
+          ..write('retired: $retired')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(engine, epoch, retired);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is UsageUnclassifiedEpochRow &&
+          other.engine == this.engine &&
+          other.epoch == this.epoch &&
+          other.retired == this.retired);
+}
+
+class UsageUnclassifiedEpochsCompanion
+    extends UpdateCompanion<UsageUnclassifiedEpochRow> {
+  final Value<String> engine;
+  final Value<String> epoch;
+  final Value<bool> retired;
+  final Value<int> rowid;
+  const UsageUnclassifiedEpochsCompanion({
+    this.engine = const Value.absent(),
+    this.epoch = const Value.absent(),
+    this.retired = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  UsageUnclassifiedEpochsCompanion.insert({
+    required String engine,
+    required String epoch,
+    required bool retired,
+    this.rowid = const Value.absent(),
+  }) : engine = Value(engine),
+       epoch = Value(epoch),
+       retired = Value(retired);
+  static Insertable<UsageUnclassifiedEpochRow> custom({
+    Expression<String>? engine,
+    Expression<String>? epoch,
+    Expression<bool>? retired,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (engine != null) 'engine': engine,
+      if (epoch != null) 'epoch': epoch,
+      if (retired != null) 'retired': retired,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  UsageUnclassifiedEpochsCompanion copyWith({
+    Value<String>? engine,
+    Value<String>? epoch,
+    Value<bool>? retired,
+    Value<int>? rowid,
+  }) {
+    return UsageUnclassifiedEpochsCompanion(
+      engine: engine ?? this.engine,
+      epoch: epoch ?? this.epoch,
+      retired: retired ?? this.retired,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (engine.present) {
+      map['engine'] = Variable<String>(engine.value);
+    }
+    if (epoch.present) {
+      map['epoch'] = Variable<String>(epoch.value);
+    }
+    if (retired.present) {
+      map['retired'] = Variable<bool>(retired.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UsageUnclassifiedEpochsCompanion(')
+          ..write('engine: $engine, ')
+          ..write('epoch: $epoch, ')
+          ..write('retired: $retired, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $UsageUnclassifiedHoursTable extends UsageUnclassifiedHours
+    with TableInfo<$UsageUnclassifiedHoursTable, UsageUnclassifiedHourRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $UsageUnclassifiedHoursTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _engineMeta = const VerificationMeta('engine');
+  @override
+  late final GeneratedColumn<String> engine = GeneratedColumn<String>(
+    'engine',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<int> day = GeneratedColumn<int>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _hourMeta = const VerificationMeta('hour');
+  @override
+  late final GeneratedColumn<int> hour = GeneratedColumn<int>(
+    'hour',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _upMeta = const VerificationMeta('up');
+  @override
+  late final GeneratedColumn<int> up = GeneratedColumn<int>(
+    'up',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _downMeta = const VerificationMeta('down');
+  @override
+  late final GeneratedColumn<int> down = GeneratedColumn<int>(
+    'down',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [engine, day, hour, up, down];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'usage_unclassified_hours';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<UsageUnclassifiedHourRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('engine')) {
+      context.handle(
+        _engineMeta,
+        engine.isAcceptableOrUnknown(data['engine']!, _engineMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_engineMeta);
+    }
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('hour')) {
+      context.handle(
+        _hourMeta,
+        hour.isAcceptableOrUnknown(data['hour']!, _hourMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_hourMeta);
+    }
+    if (data.containsKey('up')) {
+      context.handle(_upMeta, up.isAcceptableOrUnknown(data['up']!, _upMeta));
+    } else if (isInserting) {
+      context.missing(_upMeta);
+    }
+    if (data.containsKey('down')) {
+      context.handle(
+        _downMeta,
+        down.isAcceptableOrUnknown(data['down']!, _downMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_downMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {engine, day, hour};
+  @override
+  UsageUnclassifiedHourRow map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return UsageUnclassifiedHourRow(
+      engine: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}engine'],
+      )!,
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}day'],
+      )!,
+      hour: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}hour'],
+      )!,
+      up: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}up'],
+      )!,
+      down: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}down'],
+      )!,
+    );
+  }
+
+  @override
+  $UsageUnclassifiedHoursTable createAlias(String alias) {
+    return $UsageUnclassifiedHoursTable(attachedDatabase, alias);
+  }
+}
+
+class UsageUnclassifiedHourRow extends DataClass
+    implements Insertable<UsageUnclassifiedHourRow> {
+  final String engine;
+  final int day;
+  final int hour;
+  final int up;
+  final int down;
+  const UsageUnclassifiedHourRow({
+    required this.engine,
+    required this.day,
+    required this.hour,
+    required this.up,
+    required this.down,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['engine'] = Variable<String>(engine);
+    map['day'] = Variable<int>(day);
+    map['hour'] = Variable<int>(hour);
+    map['up'] = Variable<int>(up);
+    map['down'] = Variable<int>(down);
+    return map;
+  }
+
+  UsageUnclassifiedHoursCompanion toCompanion(bool nullToAbsent) {
+    return UsageUnclassifiedHoursCompanion(
+      engine: Value(engine),
+      day: Value(day),
+      hour: Value(hour),
+      up: Value(up),
+      down: Value(down),
+    );
+  }
+
+  factory UsageUnclassifiedHourRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return UsageUnclassifiedHourRow(
+      engine: serializer.fromJson<String>(json['engine']),
+      day: serializer.fromJson<int>(json['day']),
+      hour: serializer.fromJson<int>(json['hour']),
+      up: serializer.fromJson<int>(json['up']),
+      down: serializer.fromJson<int>(json['down']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'engine': serializer.toJson<String>(engine),
+      'day': serializer.toJson<int>(day),
+      'hour': serializer.toJson<int>(hour),
+      'up': serializer.toJson<int>(up),
+      'down': serializer.toJson<int>(down),
+    };
+  }
+
+  UsageUnclassifiedHourRow copyWith({
+    String? engine,
+    int? day,
+    int? hour,
+    int? up,
+    int? down,
+  }) => UsageUnclassifiedHourRow(
+    engine: engine ?? this.engine,
+    day: day ?? this.day,
+    hour: hour ?? this.hour,
+    up: up ?? this.up,
+    down: down ?? this.down,
+  );
+  UsageUnclassifiedHourRow copyWithCompanion(
+    UsageUnclassifiedHoursCompanion data,
+  ) {
+    return UsageUnclassifiedHourRow(
+      engine: data.engine.present ? data.engine.value : this.engine,
+      day: data.day.present ? data.day.value : this.day,
+      hour: data.hour.present ? data.hour.value : this.hour,
+      up: data.up.present ? data.up.value : this.up,
+      down: data.down.present ? data.down.value : this.down,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UsageUnclassifiedHourRow(')
+          ..write('engine: $engine, ')
+          ..write('day: $day, ')
+          ..write('hour: $hour, ')
+          ..write('up: $up, ')
+          ..write('down: $down')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(engine, day, hour, up, down);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is UsageUnclassifiedHourRow &&
+          other.engine == this.engine &&
+          other.day == this.day &&
+          other.hour == this.hour &&
+          other.up == this.up &&
+          other.down == this.down);
+}
+
+class UsageUnclassifiedHoursCompanion
+    extends UpdateCompanion<UsageUnclassifiedHourRow> {
+  final Value<String> engine;
+  final Value<int> day;
+  final Value<int> hour;
+  final Value<int> up;
+  final Value<int> down;
+  final Value<int> rowid;
+  const UsageUnclassifiedHoursCompanion({
+    this.engine = const Value.absent(),
+    this.day = const Value.absent(),
+    this.hour = const Value.absent(),
+    this.up = const Value.absent(),
+    this.down = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  UsageUnclassifiedHoursCompanion.insert({
+    required String engine,
+    required int day,
+    required int hour,
+    required int up,
+    required int down,
+    this.rowid = const Value.absent(),
+  }) : engine = Value(engine),
+       day = Value(day),
+       hour = Value(hour),
+       up = Value(up),
+       down = Value(down);
+  static Insertable<UsageUnclassifiedHourRow> custom({
+    Expression<String>? engine,
+    Expression<int>? day,
+    Expression<int>? hour,
+    Expression<int>? up,
+    Expression<int>? down,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (engine != null) 'engine': engine,
+      if (day != null) 'day': day,
+      if (hour != null) 'hour': hour,
+      if (up != null) 'up': up,
+      if (down != null) 'down': down,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  UsageUnclassifiedHoursCompanion copyWith({
+    Value<String>? engine,
+    Value<int>? day,
+    Value<int>? hour,
+    Value<int>? up,
+    Value<int>? down,
+    Value<int>? rowid,
+  }) {
+    return UsageUnclassifiedHoursCompanion(
+      engine: engine ?? this.engine,
+      day: day ?? this.day,
+      hour: hour ?? this.hour,
+      up: up ?? this.up,
+      down: down ?? this.down,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (engine.present) {
+      map['engine'] = Variable<String>(engine.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<int>(day.value);
+    }
+    if (hour.present) {
+      map['hour'] = Variable<int>(hour.value);
+    }
+    if (up.present) {
+      map['up'] = Variable<int>(up.value);
+    }
+    if (down.present) {
+      map['down'] = Variable<int>(down.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UsageUnclassifiedHoursCompanion(')
+          ..write('engine: $engine, ')
+          ..write('day: $day, ')
+          ..write('hour: $hour, ')
+          ..write('up: $up, ')
+          ..write('down: $down, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$UsageDatabase extends GeneratedDatabase {
   _$UsageDatabase(QueryExecutor e) : super(e);
   $UsageDatabaseManager get managers => $UsageDatabaseManager(this);
@@ -1527,6 +2157,10 @@ abstract class _$UsageDatabase extends GeneratedDatabase {
   late final $UsageMarksTable usageMarks = $UsageMarksTable(this);
   late final $UsageUnclassifiedReceiptsTable usageUnclassifiedReceipts =
       $UsageUnclassifiedReceiptsTable(this);
+  late final $UsageUnclassifiedEpochsTable usageUnclassifiedEpochs =
+      $UsageUnclassifiedEpochsTable(this);
+  late final $UsageUnclassifiedHoursTable usageUnclassifiedHours =
+      $UsageUnclassifiedHoursTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1536,6 +2170,8 @@ abstract class _$UsageDatabase extends GeneratedDatabase {
     usageRecords,
     usageMarks,
     usageUnclassifiedReceipts,
+    usageUnclassifiedEpochs,
+    usageUnclassifiedHours,
   ];
 }
 
@@ -2431,6 +3067,430 @@ typedef $$UsageUnclassifiedReceiptsTableProcessedTableManager =
       UsageUnclassifiedReceiptRow,
       PrefetchHooks Function()
     >;
+typedef $$UsageUnclassifiedEpochsTableCreateCompanionBuilder =
+    UsageUnclassifiedEpochsCompanion Function({
+      required String engine,
+      required String epoch,
+      required bool retired,
+      Value<int> rowid,
+    });
+typedef $$UsageUnclassifiedEpochsTableUpdateCompanionBuilder =
+    UsageUnclassifiedEpochsCompanion Function({
+      Value<String> engine,
+      Value<String> epoch,
+      Value<bool> retired,
+      Value<int> rowid,
+    });
+
+class $$UsageUnclassifiedEpochsTableFilterComposer
+    extends Composer<_$UsageDatabase, $UsageUnclassifiedEpochsTable> {
+  $$UsageUnclassifiedEpochsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get engine => $composableBuilder(
+    column: $table.engine,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get epoch => $composableBuilder(
+    column: $table.epoch,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get retired => $composableBuilder(
+    column: $table.retired,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$UsageUnclassifiedEpochsTableOrderingComposer
+    extends Composer<_$UsageDatabase, $UsageUnclassifiedEpochsTable> {
+  $$UsageUnclassifiedEpochsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get engine => $composableBuilder(
+    column: $table.engine,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get epoch => $composableBuilder(
+    column: $table.epoch,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get retired => $composableBuilder(
+    column: $table.retired,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$UsageUnclassifiedEpochsTableAnnotationComposer
+    extends Composer<_$UsageDatabase, $UsageUnclassifiedEpochsTable> {
+  $$UsageUnclassifiedEpochsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get engine =>
+      $composableBuilder(column: $table.engine, builder: (column) => column);
+
+  GeneratedColumn<String> get epoch =>
+      $composableBuilder(column: $table.epoch, builder: (column) => column);
+
+  GeneratedColumn<bool> get retired =>
+      $composableBuilder(column: $table.retired, builder: (column) => column);
+}
+
+class $$UsageUnclassifiedEpochsTableTableManager
+    extends
+        RootTableManager<
+          _$UsageDatabase,
+          $UsageUnclassifiedEpochsTable,
+          UsageUnclassifiedEpochRow,
+          $$UsageUnclassifiedEpochsTableFilterComposer,
+          $$UsageUnclassifiedEpochsTableOrderingComposer,
+          $$UsageUnclassifiedEpochsTableAnnotationComposer,
+          $$UsageUnclassifiedEpochsTableCreateCompanionBuilder,
+          $$UsageUnclassifiedEpochsTableUpdateCompanionBuilder,
+          (
+            UsageUnclassifiedEpochRow,
+            BaseReferences<
+              _$UsageDatabase,
+              $UsageUnclassifiedEpochsTable,
+              UsageUnclassifiedEpochRow
+            >,
+          ),
+          UsageUnclassifiedEpochRow,
+          PrefetchHooks Function()
+        > {
+  $$UsageUnclassifiedEpochsTableTableManager(
+    _$UsageDatabase db,
+    $UsageUnclassifiedEpochsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$UsageUnclassifiedEpochsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$UsageUnclassifiedEpochsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$UsageUnclassifiedEpochsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> engine = const Value.absent(),
+                Value<String> epoch = const Value.absent(),
+                Value<bool> retired = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => UsageUnclassifiedEpochsCompanion(
+                engine: engine,
+                epoch: epoch,
+                retired: retired,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String engine,
+                required String epoch,
+                required bool retired,
+                Value<int> rowid = const Value.absent(),
+              }) => UsageUnclassifiedEpochsCompanion.insert(
+                engine: engine,
+                epoch: epoch,
+                retired: retired,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $UsageUnclassifiedEpochsTable,
+                    UsageUnclassifiedEpochRow
+                  >(table),
+                  BaseReferences<
+                    _$UsageDatabase,
+                    $UsageUnclassifiedEpochsTable,
+                    UsageUnclassifiedEpochRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$UsageUnclassifiedEpochsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$UsageDatabase,
+      $UsageUnclassifiedEpochsTable,
+      UsageUnclassifiedEpochRow,
+      $$UsageUnclassifiedEpochsTableFilterComposer,
+      $$UsageUnclassifiedEpochsTableOrderingComposer,
+      $$UsageUnclassifiedEpochsTableAnnotationComposer,
+      $$UsageUnclassifiedEpochsTableCreateCompanionBuilder,
+      $$UsageUnclassifiedEpochsTableUpdateCompanionBuilder,
+      (
+        UsageUnclassifiedEpochRow,
+        BaseReferences<
+          _$UsageDatabase,
+          $UsageUnclassifiedEpochsTable,
+          UsageUnclassifiedEpochRow
+        >,
+      ),
+      UsageUnclassifiedEpochRow,
+      PrefetchHooks Function()
+    >;
+typedef $$UsageUnclassifiedHoursTableCreateCompanionBuilder =
+    UsageUnclassifiedHoursCompanion Function({
+      required String engine,
+      required int day,
+      required int hour,
+      required int up,
+      required int down,
+      Value<int> rowid,
+    });
+typedef $$UsageUnclassifiedHoursTableUpdateCompanionBuilder =
+    UsageUnclassifiedHoursCompanion Function({
+      Value<String> engine,
+      Value<int> day,
+      Value<int> hour,
+      Value<int> up,
+      Value<int> down,
+      Value<int> rowid,
+    });
+
+class $$UsageUnclassifiedHoursTableFilterComposer
+    extends Composer<_$UsageDatabase, $UsageUnclassifiedHoursTable> {
+  $$UsageUnclassifiedHoursTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get engine => $composableBuilder(
+    column: $table.engine,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get hour => $composableBuilder(
+    column: $table.hour,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get up => $composableBuilder(
+    column: $table.up,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get down => $composableBuilder(
+    column: $table.down,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$UsageUnclassifiedHoursTableOrderingComposer
+    extends Composer<_$UsageDatabase, $UsageUnclassifiedHoursTable> {
+  $$UsageUnclassifiedHoursTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get engine => $composableBuilder(
+    column: $table.engine,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get hour => $composableBuilder(
+    column: $table.hour,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get up => $composableBuilder(
+    column: $table.up,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get down => $composableBuilder(
+    column: $table.down,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$UsageUnclassifiedHoursTableAnnotationComposer
+    extends Composer<_$UsageDatabase, $UsageUnclassifiedHoursTable> {
+  $$UsageUnclassifiedHoursTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get engine =>
+      $composableBuilder(column: $table.engine, builder: (column) => column);
+
+  GeneratedColumn<int> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<int> get hour =>
+      $composableBuilder(column: $table.hour, builder: (column) => column);
+
+  GeneratedColumn<int> get up =>
+      $composableBuilder(column: $table.up, builder: (column) => column);
+
+  GeneratedColumn<int> get down =>
+      $composableBuilder(column: $table.down, builder: (column) => column);
+}
+
+class $$UsageUnclassifiedHoursTableTableManager
+    extends
+        RootTableManager<
+          _$UsageDatabase,
+          $UsageUnclassifiedHoursTable,
+          UsageUnclassifiedHourRow,
+          $$UsageUnclassifiedHoursTableFilterComposer,
+          $$UsageUnclassifiedHoursTableOrderingComposer,
+          $$UsageUnclassifiedHoursTableAnnotationComposer,
+          $$UsageUnclassifiedHoursTableCreateCompanionBuilder,
+          $$UsageUnclassifiedHoursTableUpdateCompanionBuilder,
+          (
+            UsageUnclassifiedHourRow,
+            BaseReferences<
+              _$UsageDatabase,
+              $UsageUnclassifiedHoursTable,
+              UsageUnclassifiedHourRow
+            >,
+          ),
+          UsageUnclassifiedHourRow,
+          PrefetchHooks Function()
+        > {
+  $$UsageUnclassifiedHoursTableTableManager(
+    _$UsageDatabase db,
+    $UsageUnclassifiedHoursTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$UsageUnclassifiedHoursTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$UsageUnclassifiedHoursTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$UsageUnclassifiedHoursTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> engine = const Value.absent(),
+                Value<int> day = const Value.absent(),
+                Value<int> hour = const Value.absent(),
+                Value<int> up = const Value.absent(),
+                Value<int> down = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => UsageUnclassifiedHoursCompanion(
+                engine: engine,
+                day: day,
+                hour: hour,
+                up: up,
+                down: down,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String engine,
+                required int day,
+                required int hour,
+                required int up,
+                required int down,
+                Value<int> rowid = const Value.absent(),
+              }) => UsageUnclassifiedHoursCompanion.insert(
+                engine: engine,
+                day: day,
+                hour: hour,
+                up: up,
+                down: down,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $UsageUnclassifiedHoursTable,
+                    UsageUnclassifiedHourRow
+                  >(table),
+                  BaseReferences<
+                    _$UsageDatabase,
+                    $UsageUnclassifiedHoursTable,
+                    UsageUnclassifiedHourRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$UsageUnclassifiedHoursTableProcessedTableManager =
+    ProcessedTableManager<
+      _$UsageDatabase,
+      $UsageUnclassifiedHoursTable,
+      UsageUnclassifiedHourRow,
+      $$UsageUnclassifiedHoursTableFilterComposer,
+      $$UsageUnclassifiedHoursTableOrderingComposer,
+      $$UsageUnclassifiedHoursTableAnnotationComposer,
+      $$UsageUnclassifiedHoursTableCreateCompanionBuilder,
+      $$UsageUnclassifiedHoursTableUpdateCompanionBuilder,
+      (
+        UsageUnclassifiedHourRow,
+        BaseReferences<
+          _$UsageDatabase,
+          $UsageUnclassifiedHoursTable,
+          UsageUnclassifiedHourRow
+        >,
+      ),
+      UsageUnclassifiedHourRow,
+      PrefetchHooks Function()
+    >;
 
 class $UsageDatabaseManager {
   final _$UsageDatabase _db;
@@ -2445,5 +3505,15 @@ class $UsageDatabaseManager {
       $$UsageUnclassifiedReceiptsTableTableManager(
         _db,
         _db.usageUnclassifiedReceipts,
+      );
+  $$UsageUnclassifiedEpochsTableTableManager get usageUnclassifiedEpochs =>
+      $$UsageUnclassifiedEpochsTableTableManager(
+        _db,
+        _db.usageUnclassifiedEpochs,
+      );
+  $$UsageUnclassifiedHoursTableTableManager get usageUnclassifiedHours =>
+      $$UsageUnclassifiedHoursTableTableManager(
+        _db,
+        _db.usageUnclassifiedHours,
       );
 }

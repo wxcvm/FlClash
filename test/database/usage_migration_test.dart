@@ -68,6 +68,13 @@ void main() {
         ),
       ]);
       expect(await database.hours(20260301), {12: classified});
+      expect(
+        await database.beginUnclassifiedEpoch(
+          engine: 'mihomo',
+          epoch: 'session-1',
+        ),
+        isTrue,
+      );
       expect(await database.ingestUnclassified(slot, first), isTrue);
       expect(await database.ingestUnclassified(slot, first), isFalse);
       await database.close();
@@ -96,6 +103,13 @@ void main() {
       addTearDown(database.close);
       final date = DateTime(2026, 3, 1, 12);
       expect(await database.historyRecorded(), isFalse);
+      expect(
+        await database.beginUnclassifiedEpoch(
+          engine: 'mihomo',
+          epoch: 'session-1',
+        ),
+        isTrue,
+      );
       final replay = await Future.wait([
         database.ingestUnclassified(date, first),
         database.ingestUnclassified(date, first),
@@ -103,22 +117,6 @@ void main() {
       expect(replay, unorderedEquals([true, false]));
       expect(await database.recorded(), isFalse);
       expect(await database.historyRecorded(), isTrue);
-      expect(
-        await database.ingestUnclassified(date, (
-          receipt: (engine: 'mihomo', epoch: 'session-2', sequence: 7),
-          up: 3,
-          down: 5,
-        )),
-        isTrue,
-      );
-      expect(
-        await database.ingestUnclassified(date, (
-          receipt: (engine: 'sing-box', epoch: 'session-1', sequence: 7),
-          up: 3,
-          down: 5,
-        )),
-        isTrue,
-      );
       await expectLater(
         database.ingestUnclassified(date, (
           receipt: first.receipt,
@@ -135,6 +133,36 @@ void main() {
         )),
         throwsArgumentError,
       );
+      expect(
+        await database.beginUnclassifiedEpoch(
+          engine: 'mihomo',
+          epoch: 'session-2',
+        ),
+        isTrue,
+      );
+      expect(
+        await database.ingestUnclassified(date, (
+          receipt: (engine: 'mihomo', epoch: 'session-2', sequence: 7),
+          up: 3,
+          down: 5,
+        )),
+        isTrue,
+      );
+      expect(
+        await database.beginUnclassifiedEpoch(
+          engine: 'sing-box',
+          epoch: 'session-1',
+        ),
+        isTrue,
+      );
+      expect(
+        await database.ingestUnclassified(date, (
+          receipt: (engine: 'sing-box', epoch: 'session-1', sequence: 7),
+          up: 3,
+          down: 5,
+        )),
+        isTrue,
+      );
       final totals = (await database.historyHours(20260301))[12]!;
       expect(totals.total, 24);
       expect(totals.proxy, 0);
@@ -144,7 +172,23 @@ void main() {
         await database.ranking(UsageDimension.app, 20260301, 20260301),
         isEmpty,
       );
+      expect(await database.ingestUnclassified(date, first), isFalse);
+      expect(
+        await database.beginUnclassifiedEpoch(
+          engine: 'mihomo',
+          epoch: 'session-1',
+        ),
+        isFalse,
+      );
       await database.clearHistory();
+      expect(await database.ingestUnclassified(date, first), isFalse);
+      expect(
+        await database.beginUnclassifiedEpoch(
+          engine: 'sing-box',
+          epoch: 'session-1',
+        ),
+        isFalse,
+      );
       expect(await database.historyHours(20260301), isEmpty);
       expect(await database.historyDays(20260301, 20260301), isEmpty);
       expect(await database.historyRecorded(), isFalse);
