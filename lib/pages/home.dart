@@ -1,18 +1,21 @@
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/core/android_concord.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/manager/app_manager.dart';
-import 'package:fl_clash/models/common.dart';
+import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/models/home_runtime_plan.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/views/config/android_native_dashboard.dart';
 import 'package:fl_clash/views/config/android_core.dart';
+import 'package:fl_clash/views/connection/requests.dart';
 import 'package:fl_clash/views/dashboard/concord_home.dart';
+import 'package:fl_clash/views/tools.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:prism_ui/prism_ui.dart';
 
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
@@ -28,66 +31,282 @@ class HomePage extends ConsumerWidget {
       return ColoredBox(color: SurfaceLevel.page.colorOf(context.colorScheme));
     }
     final android = service;
-    final normal = HomeBackScopeContainer(
-      child: AppSidebarContainer(
-        child: _HomeShell(
-          child: Consumer(
-            builder: (_, ref, _) {
-              final navigationItems = ref
-                  .watch(currentNavigationItemsStateProvider)
-                  .value;
-              final isMobile = ref.watch(isMobileViewProvider);
-              return _HomePageView(
-                navigationItems: navigationItems,
-                pageBuilder: (_, index) {
-                  final navigationItem = navigationItems[index];
-                  return _NavigationPage(
-                    key: ValueKey(navigationItem.label),
-                    item: navigationItem,
-                    isMobile: isMobile,
-                    view: navigationItem.builder(context),
-                  );
-                },
-              );
-            },
-          ),
-        ),
-      ),
+    final normal = Consumer(
+      builder: (_, ref, _) {
+        final navigationItems = ref
+            .watch(currentNavigationItemsStateProvider)
+            .value;
+        final isMobile = ref.watch(isMobileViewProvider);
+        return _HomePageView(
+          navigationItems: navigationItems,
+          pageBuilder: (_, index) {
+            final navigationItem = navigationItems[index];
+            return _NavigationPage(
+              key: ValueKey(navigationItem.label),
+              item: navigationItem,
+              isMobile: isMobile,
+              view: navigationItem.builder(context),
+            );
+          },
+        );
+      },
     );
-    if (android == null) return normal;
-    return AndroidRuntimeHome(status: android.nativeStatus, child: normal);
+    if (android != null) {
+      return AndroidRuntimeHome(
+        status: android.nativeStatus,
+        unavailable: android.nativeStatusUnavailable,
+        child: normal,
+      );
+    }
+    return _CanonicalHomeShell(child: normal);
   }
 }
 
-/// Keep a running VPN manageable across Activity recreation. The sing-box
-/// dashboard uses a different snapshot schema and cannot control Concord.
-class AndroidRuntimeHome extends StatelessWidget {
-  const AndroidRuntimeHome({
-    super.key,
-    required this.status,
-    required this.child,
-  });
-  final ValueListenable<AndroidNativeStatus?> status;
+class _CanonicalHomeShell extends StatelessWidget {
+  const _CanonicalHomeShell({required this.child});
+
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<AndroidNativeStatus?>(
-      valueListenable: status,
-      builder: (context, owner, normal) {
-        if (owner?.ownsRuntime != true) return normal!;
-        if (owner?.engine == 'sing-box') {
-          return const AndroidNativeDashboard(home: true);
-        }
-        if (owner?.engine == 'concord' && owner?.state == 'STARTED') {
-          return ConcordHome(
-            key: ValueKey(owner!.startedAt),
-            startedAt: owner.startedAt,
+    return HomeBackScopeContainer(
+      child: AppSidebarContainer(child: _HomeShell(child: child)),
+    );
+  }
+}
+
+class AndroidRuntimeHome extends ConsumerWidget {
+  const AndroidRuntimeHome({
+    super.key,
+    required this.status,
+    required this.unavailable,
+    required this.child,
+  });
+
+  final ValueListenable<AndroidNativeStatus?> status;
+  final ValueListenable<bool> unavailable;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return _CanonicalHomeShell(
+      child: ListenableBuilder(
+        listenable: Listenable.merge([status, unavailable]),
+        builder: (context, normal) {
+          final owner = status.value;
+          final plan = HomeRuntimePlan.android(
+            owner,
+            unavailable: unavailable.value,
           );
-        }
-        return const AndroidCoreView(readOnly: false);
-      },
-      child: child,
+          if (plan.owner == HomeRuntimeOwner.mihomo ||
+              plan.phase == HomeRuntimePhase.stopped) {
+            return normal!;
+          }
+          return _AndroidRuntimeContent(plan: plan);
+        },
+        child: child,
+      ),
+    );
+  }
+}
+
+class _AndroidRuntimeContent extends ConsumerStatefulWidget {
+  const _AndroidRuntimeContent({required this.plan});
+
+  final HomeRuntimePlan plan;
+
+  @override
+  ConsumerState<_AndroidRuntimeContent> createState() =>
+      _AndroidRuntimeContentState();
+}
+
+class _AndroidRuntimeContentState
+    extends ConsumerState<_AndroidRuntimeContent> {
+  AndroidNativeSection _lastSection = AndroidNativeSection.overview;
+  final _concordPages = <PageLabel>{};
+
+  @override
+  void didUpdateWidget(_AndroidRuntimeContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.plan.owner != widget.plan.owner ||
+        oldWidget.plan.generation != widget.plan.generation) {
+      _concordPages.clear();
+      _lastSection = AndroidNativeSection.overview;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final label = ref.watch(shownPageLabelProvider);
+    final plan = widget.plan;
+    if (plan.owner == HomeRuntimeOwner.singBox) {
+      final section = switch (label) {
+        PageLabel.dashboard => AndroidNativeSection.overview,
+        PageLabel.proxies => AndroidNativeSection.proxies,
+        PageLabel.tools => AndroidNativeSection.tools,
+        PageLabel.logs => AndroidNativeSection.logs,
+        _ => null,
+      };
+      if (section != null) _lastSection = section;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Offstage(
+            offstage: section == null,
+            child: TickerMode(
+              enabled: section != null,
+              child: AndroidNativeDashboard(
+                key: ValueKey(plan.generation),
+                home: true,
+                active: section != null,
+                section: _lastSection,
+              ),
+            ),
+          ),
+          if (section == null)
+            _UnavailableRuntimePage(label: label, plan: plan),
+        ],
+      );
+    }
+    if (plan.owner == HomeRuntimeOwner.concord) {
+      if (label == PageLabel.dashboard || label == PageLabel.proxies) {
+        _concordPages.add(label);
+      }
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          for (final page in _concordPages)
+            Offstage(
+              key: ValueKey((plan.generation, page)),
+              offstage: label != page,
+              child: TickerMode(
+                enabled: label == page,
+                child: ConcordRuntimePage(
+                  startedAt: plan.generation!,
+                  page: page,
+                  active: label == page,
+                ),
+              ),
+            ),
+          if (label == PageLabel.tools)
+            ToolsView(
+              morePageBuilder: (context, item) => switch (item.label) {
+                PageLabel.requests => AndroidConcordRequestsPage(
+                  startedAt: plan.generation!,
+                ),
+                PageLabel.logs => BaseScaffold(
+                  title: context.appLocalizations.logs,
+                  body: NullStatus(
+                    label: context.appLocalizations.serviceUnavailable,
+                    illustration: NullStatusIllustration.data,
+                  ),
+                ),
+                _ => item.builder(context),
+              },
+            )
+          else if (label == PageLabel.requests)
+            AndroidConcordRequestsPage(startedAt: plan.generation!)
+          else if (!_concordPages.contains(label))
+            _UnavailableRuntimePage(label: label, plan: plan),
+        ],
+      );
+    }
+    return label == PageLabel.dashboard || label == PageLabel.tools
+        ? const AndroidCoreView(readOnly: false)
+        : _UnavailableRuntimePage(label: label, plan: plan);
+  }
+}
+
+class AndroidConcordRequestsPage extends StatefulWidget {
+  const AndroidConcordRequestsPage({super.key, required this.startedAt});
+
+  final int startedAt;
+
+  @override
+  State<AndroidConcordRequestsPage> createState() =>
+      _AndroidConcordRequestsPageState();
+}
+
+class _AndroidConcordRequestsPageState
+    extends State<AndroidConcordRequestsPage> {
+  final _service = Service();
+  late AndroidConcord _owner = AndroidConcord(_service, widget.startedAt);
+
+  @override
+  void didUpdateWidget(AndroidConcordRequestsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.startedAt != widget.startedAt) {
+      _owner = AndroidConcord(_service, widget.startedAt);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        _service.nativeStatus,
+        _service.nativeStatusUnavailable,
+      ]),
+      builder: (context, _) => _owner.readySession != null
+          ? RequestsView(key: ValueKey(widget.startedAt), boundAndroid: _owner)
+          : BaseScaffold(
+              title: context.appLocalizations.requests,
+              body: NullStatus(
+                label: context.appLocalizations.serviceUnavailable,
+                illustration: NullStatusIllustration.data,
+              ),
+            ),
+    );
+  }
+}
+
+class _UnavailableRuntimePage extends ConsumerWidget {
+  const _UnavailableRuntimePage({required this.label, required this.plan});
+
+  final PageLabel label;
+  final HomeRuntimePlan plan;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.appLocalizations;
+    final profile = label == PageLabel.profiles
+        ? ref.watch(currentProfileProvider)
+        : null;
+    return BaseScaffold(
+      title: label.label,
+      body: ListView(
+        padding: context.listInsets.page(
+          top: context.sectionsTopPadding,
+          bottom: 20 + context.bottomInset,
+        ),
+        children: [
+          generateSection(
+            items: [
+              if (label == PageLabel.profiles)
+                ListItem(
+                  title: Text(l.profile),
+                  subtitle: Text(profile?.realLabel ?? '—'),
+                ),
+              ListItem(
+                title: Text(l.serviceUnavailable),
+                subtitle: Text(switch (plan.phase) {
+                  HomeRuntimePhase.running =>
+                    '${l.core}: ${plan.owner?.name ?? l.unknown}',
+                  HomeRuntimePhase.changing => l.connecting,
+                  HomeRuntimePhase.stopped => l.disconnected,
+                  HomeRuntimePhase.unavailable => l.engineReading,
+                }),
+              ),
+              ListItem(
+                title: Text(l.dashboard),
+                onTap: () => ref
+                    .read(currentPageLabelProvider.notifier)
+                    .toPage(PageLabel.dashboard),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

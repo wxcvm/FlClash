@@ -3,21 +3,24 @@ import 'dart:async';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/common/context.dart';
 import 'android_core.dart';
+import 'package:fl_clash/views/usage/usage.dart';
 import 'package:fl_clash/core/native_quality_ranking.dart';
 import 'package:fl_clash/core/native_quality_schedule.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
 
-enum AndroidNativeSection { all, overview, proxies, logs }
+enum AndroidNativeSection { all, overview, proxies, logs, tools }
 
 class AndroidNativeDashboard extends StatefulWidget {
   const AndroidNativeDashboard({
     super.key,
     this.home = false,
+    this.active = true,
     this.section = AndroidNativeSection.all,
   });
 
   final bool home;
+  final bool active;
 
   /// Change sections on the same mounted instance to retain the session and quality controller.
   final AndroidNativeSection section;
@@ -99,6 +102,22 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
   }
 
   @override
+  void didUpdateWidget(AndroidNativeDashboard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active == widget.active) return;
+    if (!widget.active) {
+      if (_polling) _liveRevision++;
+      _continuousTimer?.cancel();
+      if (_scheduledQualityRunning) {
+        _continuous.networkChanged(DateTime.now());
+        if (_qualityRequested) unawaited(_cancelQuality());
+      }
+    }
+    _scheduleLive();
+    _scheduleContinuous();
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
     if (!_foreground) {
@@ -115,8 +134,13 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
 
   void _scheduleLive() {
     _liveTimer?.cancel();
-    if (!widget.home || !_foreground || _sessionStartedAt == 0 || !mounted)
+    if (!widget.home ||
+        !widget.active ||
+        !_foreground ||
+        _sessionStartedAt == 0 ||
+        !mounted) {
       return;
+    }
     _liveTimer = Timer(
       const Duration(seconds: 4),
       () => unawaited(_pollLive()),
@@ -124,7 +148,8 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
   }
 
   Future<void> _pollLive() async {
-    if (!mounted || !_foreground || _sessionStartedAt == 0) return;
+    if (!mounted || !widget.active || !_foreground || _sessionStartedAt == 0)
+      return;
     if (_busy || _polling || ModalRoute.of(context)?.isCurrent == false) {
       _scheduleLive();
       return;
@@ -134,6 +159,7 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
     final session = _sessionStartedAt;
     bool current() =>
         mounted &&
+        widget.active &&
         _foreground &&
         revision == _liveRevision &&
         session == _sessionStartedAt;
@@ -162,6 +188,7 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
     _continuousTimer?.cancel();
     if (!mounted ||
         !widget.home ||
+        !widget.active ||
         !_foreground ||
         _sessionStartedAt == 0 ||
         _continuous.group == null)
@@ -197,8 +224,13 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
 
   Future<void> _runContinuous() async {
     final key = _continuous.group;
-    if (!mounted || !_foreground || key == null || _sessionStartedAt == 0)
+    if (!mounted ||
+        !widget.active ||
+        !_foreground ||
+        key == null ||
+        _sessionStartedAt == 0) {
       return;
+    }
     if (_busy || _polling || ModalRoute.of(context)?.isCurrent == false) {
       _scheduleContinuous(retry: const Duration(seconds: 15));
       return;
@@ -210,6 +242,7 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
       await _perform(() async {
         await _readSnapshot();
         if (!mounted ||
+            !widget.active ||
             !_foreground ||
             session != _sessionStartedAt ||
             revision != _continuous.revision ||
@@ -347,7 +380,8 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
         session == _sessionStartedAt &&
         !_cancelRequested &&
         (scheduledRevision == null ||
-            (_foreground &&
+            (widget.active &&
+                _foreground &&
                 _continuous.revision == scheduledRevision &&
                 ModalRoute.of(context)?.isCurrent != false));
     try {
@@ -587,7 +621,8 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
         section == AndroidNativeSection.proxies;
     final showLogs =
         section == AndroidNativeSection.all ||
-        section == AndroidNativeSection.logs;
+        section == AndroidNativeSection.logs ||
+        section == AndroidNativeSection.tools;
     final l = context.appLocalizations;
     return BaseScaffold(
       title: switch (section) {
@@ -596,6 +631,7 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
         AndroidNativeSection.overview => l.dashboard,
         AndroidNativeSection.proxies => l.proxies,
         AndroidNativeSection.logs => l.logs,
+        AndroidNativeSection.tools => l.tools,
       },
       body: ValueListenableBuilder<AndroidNativeStatus?>(
         valueListenable: _service.nativeStatus,
@@ -895,6 +931,24 @@ class _AndroidNativeDashboardState extends State<AndroidNativeDashboard>
                                 )
                               : null,
                         ),
+                  ],
+                ),
+              if (showLogs && section != AndroidNativeSection.all)
+                generateSection(
+                  items: [
+                    if (widget.home)
+                      ListItem.open(
+                        title: Text(l.startupEngine),
+                        builder: (_) => const AndroidCoreView(readOnly: false),
+                      ),
+                    ListItem.open(
+                      title: Text(l.trafficUsage),
+                      builder: (_) => const UsageView(),
+                    ),
+                    ListItem(
+                      title: const Text('刷新节点、流量和日志'),
+                      onTap: enabled ? () => unawaited(_refresh()) : null,
+                    ),
                   ],
                 ),
               if (showLogs && running && snapshot != null)

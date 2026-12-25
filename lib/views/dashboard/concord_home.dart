@@ -71,11 +71,13 @@ class ConcordRuntimePage extends StatelessWidget {
     super.key,
     required this.startedAt,
     required this.page,
+    this.active = true,
     this.onBusyChanged,
   }) : assert(page == PageLabel.dashboard || page == PageLabel.proxies);
 
   final int startedAt;
   final PageLabel page;
+  final bool active;
   final ValueChanged<bool>? onBusyChanged;
 
   @override
@@ -84,6 +86,7 @@ class ConcordRuntimePage extends StatelessWidget {
       key: ValueKey((startedAt, page)),
       startedAt: startedAt,
       page: page,
+      active: active,
       onBusyChanged: onBusyChanged,
     );
   }
@@ -94,11 +97,13 @@ class _ConcordRuntimePage extends ConsumerStatefulWidget {
     super.key,
     required this.startedAt,
     required this.page,
+    this.active = true,
     this.onBusyChanged,
   });
 
   final int startedAt;
   final PageLabel page;
+  final bool active;
   final ValueChanged<bool>? onBusyChanged;
 
   @override
@@ -129,7 +134,19 @@ class _ConcordRuntimePageState extends ConsumerState<_ConcordRuntimePage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    unawaited(_refresh());
+    if (widget.active) unawaited(_refresh());
+  }
+
+  @override
+  void didUpdateWidget(_ConcordRuntimePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active == widget.active) return;
+    if (!widget.active) {
+      _timer?.cancel();
+      if (!_busy) _revision++;
+    } else if (!_busy) {
+      unawaited(_refresh());
+    }
   }
 
   @override
@@ -143,7 +160,9 @@ class _ConcordRuntimePageState extends ConsumerState<_ConcordRuntimePage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _timer?.cancel();
     _revision++;
-    if (state == AppLifecycleState.resumed && !_busy) unawaited(_refresh());
+    if (state == AppLifecycleState.resumed && widget.active && !_busy) {
+      unawaited(_refresh());
+    }
   }
 
   Future<void> _refresh() async {
@@ -162,7 +181,11 @@ class _ConcordRuntimePageState extends ConsumerState<_ConcordRuntimePage>
     } catch (_) {
       if (_current && revision == _revision) setState(() => _failed = true);
     }
-    if (_current && revision == _revision && _isDashboard && !_failed) {
+    if (_current &&
+        revision == _revision &&
+        widget.active &&
+        _isDashboard &&
+        !_failed) {
       _timer = Timer(const Duration(seconds: 1), _refresh);
     }
   }
@@ -182,7 +205,7 @@ class _ConcordRuntimePageState extends ConsumerState<_ConcordRuntimePage>
         setState(() => _busy = false);
         widget.onBusyChanged?.call(false);
       }
-      if (_current && _isDashboard) unawaited(_refresh());
+      if (_current && widget.active && _isDashboard) unawaited(_refresh());
     }
   }
 
