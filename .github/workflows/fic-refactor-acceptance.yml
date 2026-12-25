@@ -1,0 +1,100 @@
+name: FIC refactor stage3 acceptance
+
+on:
+  push:
+    branches: [test/fic-refactor-stage3-20261225]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fic-refactor-acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BRANCH_CACHE: 'false'
+  FLUTTER_VERSION: '3.50.3'
+  GO_VERSION: '1.27.1'
+
+jobs:
+  dart:
+    name: Refactor Dart acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: true
+          persist-credentials: false
+
+      - name: Test git hooks
+        run: bash tool/hooks/test.sh
+
+      - name: Test preview CI waiting and branch scope
+        run: |
+          bash tool/ci/test-wait-main-ci.sh
+          bash tool/ci/test-branch-scope.sh
+          bash tool/ci/test-check-device-candidate.sh
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: ${{ env.BRANCH_CACHE }}
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Check format
+        run: dart format --output=none --set-exit-if-changed lib test tool plugins
+
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: plugins/rust_api/rust
+          cache-directories: .dart_tool/hooks_runner
+          save-if: ${{ env.BRANCH_CACHE }}
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Analyze with the rsFeature checks stripped
+        run: bash tool/strip_check.sh
+
+      - name: Skip the Go core build hook
+        run: |
+          yq -i '.hooks.user_defines.setup.build_assets = false' pubspec.yaml
+
+      - name: Verify changelog
+        run: dart run tool/changelog.dart verify
+
+      - name: Verify Concord desktop integration fixture
+        if: github.repository == 'wxcvm/FlClash'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cli="$RUNNER_TEMP/concord"
+          curl -fsSL --retry 4 -o "$cli" 'https://github.com/concord-net/concord/releases/download/v0.1.1%2B3/concord-v0.1.1.3-x86_64-unknown-linux-gnu'
+          echo "99494c8e2e63b7ffae1751477dd5ea1575e3290777be8824089998cd4cac9369  $cli" | sha256sum -c -
+          chmod 755 "$cli"
+          echo "FLCLASH_TEST_CONCORD=$cli" >> "$GITHUB_ENV"
+
+      - name: Focused refactor acceptance
+        run: |
+          flutter test test/plugins/service_test.dart test/providers/action_test.dart test/providers/system_action_test.dart
+          flutter test test/manager/core_manager_test.dart test/views/usage_view_test.dart test/database/usage_test.dart
+          flutter test test/core/desktop/concord_usage_test.dart test/views/dashboard/live_status_test.dart test/lint
+
+      - name: Run full tests including new fixtures
+        run: dart run tool/test.dart -- --reporter expanded --coverage
+
+      - name: Check coverage
+        run: dart run tool/check_coverage.dart coverage/lcov.info 75
