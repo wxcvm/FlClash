@@ -1,4 +1,6 @@
 import 'package:fl_clash/pages/home.dart';
+import 'package:fl_clash/enum/enum.dart';
+import 'package:fl_clash/views/dashboard/concord_home.dart';
 import 'package:fl_clash/core/android_concord.dart';
 import 'package:fl_clash/common/constant.dart';
 import 'package:fl_clash/common/preferences.dart';
@@ -159,6 +161,45 @@ void main() {
     },
   );
 
+  testWidgets('Concord dashboard and proxies are independent embedded pages', (
+    tester,
+  ) async {
+    status['engine'] = 'concord';
+    final owner = Service().nativeStatus;
+    owner.value = AndroidNativeStatus.fromMap(status);
+    final page = ValueNotifier(PageLabel.dashboard);
+    addTearDown(page.dispose);
+    await open(
+      tester,
+      home: ValueListenableBuilder<PageLabel>(
+        valueListenable: page,
+        builder: (_, label, _) => ConcordRuntimePage(
+          startedAt: status['startedAt'] as int,
+          page: label,
+        ),
+      ),
+    );
+    expect(find.text('Disconnect'), findsOneWidget);
+    expect(find.textContaining('302 B/s'), findsOneWidget);
+    expect(reads, ['nativeStatusSnapshot']);
+    page.value = PageLabel.proxies;
+    await tester.pumpAndSettle();
+    expect(find.text('Disconnect'), findsNothing);
+    expect(find.text('Route'), findsOneWidget);
+    expect(find.text('B'), findsOneWidget);
+    expect(reads, ['nativeStatusSnapshot', 'nativeSnapshot']);
+    page.value = PageLabel.dashboard;
+    await tester.pumpAndSettle();
+    expect(find.text('Route'), findsNothing);
+    expect(find.text('Disconnect'), findsOneWidget);
+    expect(reads, [
+      'nativeStatusSnapshot',
+      'nativeSnapshot',
+      'nativeStatusSnapshot',
+    ]);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('Concord commands use only the confirmed live VPN session', (
     tester,
   ) async {
