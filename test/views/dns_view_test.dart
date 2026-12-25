@@ -120,6 +120,7 @@ void main() {
         await pumpView(tester, child: const GeneralView(), window: window);
         final l = currentAppLocalizations;
         expect(find.byType(HostsItem), findsNothing);
+        expect(find.byType(WindowsAdGuardDnsItem), findsNothing);
         expect(find.text(l.appendSystemDns), findsNothing);
 
         container
@@ -175,6 +176,10 @@ void main() {
         await tester.tap(dns);
         await tester.pumpAndSettle();
         expect(find.byType(GlobalDnsSettingsView), findsOneWidget);
+        expect(
+          find.byType(WindowsAdGuardDnsItem),
+          system.isWindows ? findsOneWidget : findsNothing,
+        );
         expect(find.byType(HostsItem), findsOneWidget);
         expect(find.text(l.appendSystemDns), findsOneWidget);
         expect(find.text(l.overrideEntries), findsOneWidget);
@@ -225,6 +230,7 @@ void main() {
         expect(find.byType(DnsView), findsOneWidget);
         expect(find.text(emptyLabel()), findsOneWidget);
         expect(find.byType(HostsItem), findsNothing);
+        expect(find.byType(WindowsAdGuardDnsItem), findsNothing);
         expect(find.text(l.appendSystemDns), findsNothing);
         await openAddSheet(tester);
         await tester.tap(find.text('IPv6'));
@@ -262,6 +268,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.byType(HostsItem), findsNothing);
+        expect(find.byType(WindowsAdGuardDnsItem), findsNothing);
         expect(find.text(l.appendSystemDns), findsNothing);
         expect(find.byType(GlobalDnsSettingsView), findsNothing);
         expect(tester.takeException(), isNull);
