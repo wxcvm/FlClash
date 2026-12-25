@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/database/usage.dart';
 import 'package:fl_clash/models/usage_period.dart';
+import 'package:fl_clash/models/usage_history.dart';
 import 'package:fl_clash/providers/usage.dart';
+import 'package:fl_clash/providers/usage_history.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter/widgets.dart';
@@ -58,7 +60,9 @@ class _UsageAllViewState extends ConsumerState<UsageAllView> {
     final error = state.error;
     // A new query's first read keeps the last list up until it lands.
     final all = _shown = error == null ? state.value ?? _shown : null;
-    final total = ref.watch(usageTotalProvider(widget.from, widget.to)).value;
+    final total = ref
+        .watch(usageHistoryTotalProvider((widget.from, widget.to)))
+        .value;
     return Scaffold(
       title: usageDimensionTitle(context, widget.dimension),
       searchState: AppBarSearchState(onSearch: _onSearch),
@@ -108,7 +112,7 @@ class _List extends StatelessWidget {
   final UsageRange range;
   final int from;
   final int to;
-  final UsageSum? total;
+  final UsageHistoryTotals? total;
   final UsageAll all;
 
   @override
@@ -135,6 +139,14 @@ class _List extends StatelessWidget {
                     ),
             ),
           ),
+          if ((total?.unclassified ?? 0) != 0)
+            SliverToBoxAdapter(
+              child: ListFooter(
+                text:
+                    '${context.appLocalizations.unknown} · '
+                    '${dashboardTraffic(total!.unclassified)}',
+              ),
+            ),
           generateSliverSection<UsageRank>(
             atTop: true,
             items: rows,

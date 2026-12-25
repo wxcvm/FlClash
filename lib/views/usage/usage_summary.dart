@@ -4,7 +4,9 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/database/usage.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/usage_period.dart';
+import 'package:fl_clash/models/usage_history.dart';
 import 'package:fl_clash/providers/usage.dart';
+import 'package:fl_clash/providers/usage_history.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/percent_ring.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
@@ -91,17 +93,19 @@ class UsageFigures extends StatelessWidget {
     this.caption,
     this.style = AppTextStyle.largeTitle,
     this.ringSize = 76,
+    this.history,
   });
 
   final UsageSum sum;
   final String? caption;
   final AppTextStyle style;
   final double ringSize;
+  final UsageHistoryTotals? history;
 
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
-    final total = sum.total.traffic;
+    final total = (history?.total ?? sum.total).traffic;
     final secondary = _secondary(context);
     final caption = this.caption;
     return Row(
@@ -140,8 +144,12 @@ class UsageFigures extends StatelessWidget {
                 spacing: 12,
                 children: [
                   for (final (glyph, label, value) in [
-                    (AppGlyphs.arrowDown, l.download, sum.down),
-                    (AppGlyphs.arrowUp, l.upload, sum.up),
+                    (
+                      AppGlyphs.arrowDown,
+                      l.download,
+                      history?.down ?? sum.down,
+                    ),
+                    (AppGlyphs.arrowUp, l.upload, history?.up ?? sum.up),
                   ])
                     Semantics(
                       label: label,
@@ -163,16 +171,18 @@ class UsageFigures extends StatelessWidget {
             ],
           ),
         ),
-        _UsageRing(sum: sum, size: ringSize),
+        if ((history?.unclassified ?? 0) == 0)
+          _UsageRing(sum: sum, size: ringSize),
       ],
     );
   }
 }
 
 class UsageSplit extends StatelessWidget {
-  const UsageSplit({super.key, required this.sum});
+  const UsageSplit({super.key, required this.sum, this.history});
 
   final UsageSum sum;
+  final UsageHistoryTotals? history;
 
   @override
   Widget build(BuildContext context) {
@@ -183,6 +193,12 @@ class UsageSplit extends StatelessWidget {
         for (final (label, value, color) in [
           (l.usageProxy, sum.proxy, context.colorScheme.primary),
           (l.direct, sum.direct, DashboardColors.of(context).series2),
+          if ((history?.unclassified ?? 0) != 0)
+            (
+              l.unknown,
+              history!.unclassified,
+              context.colorScheme.onSurfaceVariant,
+            ),
         ])
           Expanded(
             child: FigureCard(
@@ -280,6 +296,7 @@ class UsageSummary extends StatelessWidget {
     required this.onOlder,
     required this.onNewer,
     required this.wide,
+    this.history,
   });
 
   static const _sideWidth = 280.0;
@@ -287,6 +304,7 @@ class UsageSummary extends StatelessWidget {
 
   final UsageRange range;
   final List<UsageSum> bars;
+  final List<UsageHistoryTotals>? history;
   final int? selected;
   final ValueChanged<int?> onSelect;
   final VoidCallback onOlder;
@@ -299,6 +317,12 @@ class UsageSummary extends StatelessWidget {
     final sum = selected != null && selected < bars.length
         ? bars[selected]
         : usageSumOf(bars);
+    final allHistory = history;
+    final selectedHistory = allHistory == null
+        ? null
+        : selected != null && selected < allHistory.length
+        ? allHistory[selected]
+        : historySumOf(allHistory);
     final header = _Header(
       range: range,
       selected: selected,
@@ -311,6 +335,7 @@ class UsageSummary extends StatelessWidget {
       selected: selected,
       onSelect: onSelect,
       wide: wide,
+      history: allHistory,
     );
     return UsageCard(
       padding: wide ? LargeCardInsets.wide : LargeCardInsets.narrow,
@@ -327,9 +352,9 @@ class UsageSummary extends StatelessWidget {
                       children: [
                         header,
                         const SizedBox(height: _blockSpacing),
-                        UsageFigures(sum: sum),
+                        UsageFigures(sum: sum, history: selectedHistory),
                         const Expanded(child: SizedBox(height: _blockSpacing)),
-                        UsageSplit(sum: sum),
+                        UsageSplit(sum: sum, history: selectedHistory),
                       ],
                     ),
                   ),
@@ -342,9 +367,9 @@ class UsageSummary extends StatelessWidget {
               spacing: _blockSpacing,
               children: [
                 header,
-                UsageFigures(sum: sum),
+                UsageFigures(sum: sum, history: selectedHistory),
                 chart,
-                UsageSplit(sum: sum),
+                UsageSplit(sum: sum, history: selectedHistory),
               ],
             ),
     );
@@ -432,10 +457,12 @@ class _Chart extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     required this.wide,
+    this.history,
   });
 
   final UsageRange range;
   final List<UsageSum> bars;
+  final List<UsageHistoryTotals>? history;
   final int? selected;
   final ValueChanged<int?> onSelect;
   final bool wide;
@@ -446,32 +473,42 @@ class _Chart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mixed = history?.any((value) => value.unclassified != 0) == true;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RepaintBoundary(
-          child: UsageBars(
+        if (mixed)
+          _HistoryBars(
             range: range,
-            bars: bars,
+            bars: history!,
             selected: selected,
             onSelect: onSelect,
-            height: wide ? _wideBarsHeight : 132,
             wide: wide,
-            peakLabelHeight: 2 * _peakClearance,
-            peakLabel: (context, peak) => Row(
-              spacing: 8,
-              children: [
-                DefaultTextStyle(
-                  style: AppTextStyle.caption2
-                      .of(context)
-                      .copyWith(color: context.colorScheme.onSurfaceVariant),
-                  child: peak,
-                ),
-                const Expanded(child: Divider(height: 1)),
-              ],
+          )
+        else
+          RepaintBoundary(
+            child: UsageBars(
+              range: range,
+              bars: bars,
+              selected: selected,
+              onSelect: onSelect,
+              height: wide ? _wideBarsHeight : 132,
+              wide: wide,
+              peakLabelHeight: 2 * _peakClearance,
+              peakLabel: (context, peak) => Row(
+                spacing: 8,
+                children: [
+                  DefaultTextStyle(
+                    style: AppTextStyle.caption2
+                        .of(context)
+                        .copyWith(color: context.colorScheme.onSurfaceVariant),
+                    child: peak,
+                  ),
+                  const Expanded(child: Divider(height: 1)),
+                ],
+              ),
             ),
           ),
-        ),
         const SizedBox(height: 6),
         Row(
           spacing: UsageBars.spacingOf(range, wide: wide),
@@ -481,6 +518,92 @@ class _Chart extends StatelessWidget {
                 child: _AxisLabel(range: range, index: index, wide: wide),
               ),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+class _HistoryBars extends StatelessWidget {
+  const _HistoryBars({
+    required this.range,
+    required this.bars,
+    required this.selected,
+    required this.onSelect,
+    required this.wide,
+  });
+
+  final UsageRange range;
+  final List<UsageHistoryTotals> bars;
+  final int? selected;
+  final ValueChanged<int?> onSelect;
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context) {
+    final peak = bars.fold(1, (peak, bar) => math.max(peak, bar.total));
+    final height = wide ? 202.0 : 132.0;
+    final color = context.colorScheme.onSurfaceVariant;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          spacing: 8,
+          children: [
+            Text(
+              '${context.appLocalizations.total} · ${dashboardTraffic(peak)}',
+              style: _secondary(context),
+            ),
+            const Expanded(child: Divider(height: 1)),
+          ],
+        ),
+        SizedBox(
+          height: height,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: UsageBars.spacingOf(range, wide: wide),
+            children: [
+              for (final (index, bar) in bars.indexed)
+                Expanded(
+                  child: Semantics(
+                    button: bar.total > 0,
+                    selected: selected == index,
+                    label:
+                        '${usageBarName(context, range, index)}, ${dashboardTraffic(bar.total)}',
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: bar.total == 0
+                          ? null
+                          : () => onSelect(selected == index ? null : index),
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: wide ? 44 : 28),
+                          child: ClipRSuperellipse(
+                            clipper: const _BarClipper(),
+                            child: SizedBox(
+                              width: double.infinity,
+                              height: math.max(3.0, height * bar.total / peak),
+                              child: ColoredBox(
+                                color: bar.total == 0
+                                    ? DashboardColors.of(context).track
+                                    : color.withValues(
+                                        alpha:
+                                            selected == null ||
+                                                selected == index
+                                            ? 1
+                                            : 0.35,
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ],
     );

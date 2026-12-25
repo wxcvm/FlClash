@@ -6,10 +6,12 @@ import 'package:fl_clash/core/start_policy.dart';
 import 'package:fl_clash/database/usage.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/usage_period.dart';
+import 'package:fl_clash/models/usage_history.dart';
 import 'package:fl_clash/plugins/app_icon.dart';
 import 'package:fl_clash/providers/concord_features.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/usage.dart';
+import 'package:fl_clash/providers/usage_history.dart';
 import 'package:fl_clash/providers/usage_availability.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/views/dashboard/style.dart';
@@ -33,7 +35,7 @@ typedef _Shown = ({
   int? selected,
   int from,
   int to,
-  List<UsageSum> bars,
+  List<UsageHistoryTotals> bars,
   List<UsageTop> tops,
 });
 
@@ -173,7 +175,7 @@ class _UsageViewState extends ConsumerState<UsageView>
         : usageDay(range.dateOfBar(_selected!));
     final from = day ?? range.from;
     final to = day ?? range.to;
-    final bars = ref.watch(usageBarsProvider(range)).value;
+    final bars = ref.watch(usageHistoryBarsProvider(range)).value;
     final tops = [
       for (final dimension in _dimensions)
         ref.watch(usageTopProvider(dimension, from, to)),
@@ -223,6 +225,9 @@ class _UsageViewState extends ConsumerState<UsageView>
             .update((state) => state.copyWith(usagePeriod: period));
       },
     );
+    final rankingHistory = hour || selected == null
+        ? historySumOf(bars)
+        : bars[selected];
     final sections = [
       for (final (index, dimension) in _dimensions.indexed)
         _Ranking(
@@ -250,7 +255,8 @@ class _UsageViewState extends ConsumerState<UsageView>
       const SizedBox(height: 12),
       UsageSummary(
         range: range,
-        bars: bars,
+        bars: bars.map(classifiedUsage).toList(),
+        history: bars,
         selected: selected,
         wide: wide,
         onSelect: (index) {
@@ -261,6 +267,12 @@ class _UsageViewState extends ConsumerState<UsageView>
         onOlder: () => _show(_period, _offset + 1),
         onNewer: _offset == 0 ? null : () => _show(_period, _offset - 1),
       ),
+      if (rankingHistory.unclassified != 0)
+        ListFooter(
+          text:
+              '${l.usageApps} / ${l.usageDomains} / ${l.usageNodes}: '
+              '${l.unknown} · ${dashboardTraffic(rankingHistory.unclassified)}',
+        ),
       if (wide)
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -295,7 +307,7 @@ class _UsageViewState extends ConsumerState<UsageView>
         runtime.availability == UsageAvailability.available &&
         recorder?.active == true;
     final notice = _usageNotice(context, runtime, _busy);
-    final history = recording ? null : ref.watch(usageRecordedProvider);
+    final history = recording ? null : ref.watch(usageHistoryRecordedProvider);
     final recorded = history == null || history.hasError ? true : history.value;
     final loading = recorded == null || (recorded && shown == null);
     return Scaffold(
