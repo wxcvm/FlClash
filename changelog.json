@@ -2,6 +2,127 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "0.9.15",
+      "tag": "v0.9.15",
+      "date": "2026-12-26",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "0143dc2",
+              "text": "Show unclassified traffic in historical usage"
+            },
+            {
+              "id": "95f3b9c",
+              "scope": "usage",
+              "text": "Wire consent-bound Android aggregate recorders"
+            },
+            {
+              "id": "eca533c",
+              "scope": "usage",
+              "text": "Serialize consent-bound aggregate recording"
+            },
+            {
+              "id": "aa4bac8",
+              "text": "Retire usage epochs and compact finalized receipts"
+            },
+            {
+              "id": "922c66c",
+              "text": "Preserve unknown traffic in versioned usage history"
+            },
+            {
+              "id": "747f8b3",
+              "scope": "usage",
+              "text": "Adapt verified aggregate counter sources"
+            },
+            {
+              "id": "efd79a1",
+              "text": "Model unclassified traffic history and source receipts"
+            },
+            {
+              "id": "e8a241a",
+              "scope": "usage",
+              "text": "Model consent-bound total counter deltas"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "e94faef",
+              "scope": "ui",
+              "text": "Discard stale desktop live traffic samples"
+            },
+            {
+              "id": "3fb71b3",
+              "scope": "ui",
+              "text": "Distinguish desktop Mihomo controller state in usage"
+            },
+            {
+              "id": "e2c3578",
+              "scope": "android",
+              "text": "Guard quality cancellation by confirmed session"
+            },
+            {
+              "id": "3054695",
+              "text": "Keep one profile editor in the normal dashboard"
+            },
+            {
+              "id": "b2a5eb4",
+              "scope": "desktop",
+              "text": "Reject superseded native handoffs safely"
+            },
+            {
+              "id": "a473fe7",
+              "text": "Bind usage controls to the current recorder session"
+            },
+            {
+              "id": "f7caf71",
+              "scope": "android",
+              "text": "Report observed state after a rejected core switch"
+            },
+            {
+              "id": "89fd350",
+              "scope": "android",
+              "text": "Classify observed native start outcomes"
+            },
+            {
+              "id": "a3d4947",
+              "scope": "navigation",
+              "text": "Keep proxy destination stable while runtime changes"
+            },
+            {
+              "id": "5c0040d",
+              "scope": "usage",
+              "text": "Distinguish core availability from recording consent"
+            },
+            {
+              "id": "ebf8d39",
+              "scope": "android",
+              "text": "Retain verified update on unsuccessful install"
+            },
+            {
+              "id": "e4a098a",
+              "scope": "windows",
+              "text": "Require persisted configuration before staging update"
+            }
+          ]
+        },
+        {
+          "type": "revert",
+          "entries": [
+            {
+              "id": "3ca3cf1",
+              "text": "Remove unused portable-data root model"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "0.9.14",
       "tag": "v0.9.14",
       "date": "2026-12-24",

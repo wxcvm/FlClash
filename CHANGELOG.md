@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.9.15 (2026-12-26)
+
+**Features**
+
+- Show unclassified traffic in historical usage (0143dc2)
+- **usage** Wire consent-bound Android aggregate recorders (95f3b9c)
+- **usage** Serialize consent-bound aggregate recording (eca533c)
+- Retire usage epochs and compact finalized receipts (aa4bac8)
+- Preserve unknown traffic in versioned usage history (922c66c)
+- **usage** Adapt verified aggregate counter sources (747f8b3)
+- Model unclassified traffic history and source receipts (efd79a1)
+- **usage** Model consent-bound total counter deltas (e8a241a)
+
+**Bug Fixes**
+
+- **ui** Discard stale desktop live traffic samples (e94faef)
+- **ui** Distinguish desktop Mihomo controller state in usage (3fb71b3)
+- **android** Guard quality cancellation by confirmed session (e2c3578)
+- Keep one profile editor in the normal dashboard (3054695)
+- **desktop** Reject superseded native handoffs safely (b2a5eb4)
+- Bind usage controls to the current recorder session (a473fe7)
+- **android** Report observed state after a rejected core switch (f7caf71)
+- **android** Classify observed native start outcomes (89fd350)
+- **navigation** Keep proxy destination stable while runtime changes (a3d4947)
+- **usage** Distinguish core availability from recording consent (5c0040d)
+- **android** Retain verified update on unsuccessful install (ebf8d39)
+- **windows** Require persisted configuration before staging update (e4a098a)
+
+**Reverts**
+
+- Remove unused portable-data root model (3ca3cf1)
+
 ## v0.9.14 (2026-12-24)
 
 **Bug Fixes**
