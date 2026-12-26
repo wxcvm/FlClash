@@ -63,12 +63,16 @@ class CodexProxyLauncher {
       if (!await portListening(port) || !isCurrent()) {
         return CodexProxyLaunchResult.unavailable;
       }
-      await start(alias, [
-        '--proxy-server=${proxy.url}',
-        '--proxy-bypass-list=localhost;127.0.0.1;[::1]',
-        // Match the packaged notification entry's Chromium instance.
-        '--user-data-dir=$profile',
-      ], proxy.environment);
+      await start(
+        alias,
+        [
+          '--proxy-server=${proxy.url}',
+          '--proxy-bypass-list=localhost;127.0.0.1;[::1]',
+          // Match the packaged notification entry's Chromium instance.
+          '--user-data-dir=$profile',
+        ],
+        {...proxy.environment, 'NODE_USE_ENV_PROXY': '1'},
+      );
       return CodexProxyLaunchResult.requested;
     } on ProcessException {
       return CodexProxyLaunchResult.failed;

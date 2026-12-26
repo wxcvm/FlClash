@@ -10,7 +10,7 @@ void main() {
 
   const roaming = r'C:\Users\demo user\AppData\Roaming';
 
-  test('shares the notification profile and keeps both proxy paths', () async {
+  test('proxies Chromium, CLI and Node WebSockets in one profile', () async {
     final launch = CodexProxyLauncher(
       isElevated: () => false,
       localAppData: () => root,
@@ -30,6 +30,7 @@ void main() {
           'HTTPS_PROXY': 'http://127.0.0.1:17890',
           'ALL_PROXY': 'http://127.0.0.1:17890',
           'NO_PROXY': 'localhost,127.0.0.1,::1',
+          'NODE_USE_ENV_PROXY': '1',
         });
       },
     );
