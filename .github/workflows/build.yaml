@@ -23,6 +23,7 @@ env:
   # See CI Caches in .agents/commands.md.
   BRANCH_CACHE: ${{ !startsWith(github.ref, 'refs/tags/') }}
   FLUTTER_VERSION: '3.50.3'
+  WINDOWS_FLUTTER_VERSION: '3.52.0-0.2.pre'
   GO_VERSION: '1.27.1'
   NDK_VERSION: r28c
 
@@ -200,8 +201,8 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ matrix.platform == 'windows' && 'beta' || 'stable' }}
+          flutter-version: ${{ matrix.platform == 'windows' && env.WINDOWS_FLUTTER_VERSION || env.FLUTTER_VERSION }}
           cache: true
 
       - name: Install Linux build dependencies
@@ -556,13 +557,13 @@ jobs:
       - name: Install pinned Flutter SDK for Windows
         if: matrix.platform == 'windows' && matrix.arch == 'amd64'
         shell: pwsh
-        run: ./tool/ci/install-flutter-windows.ps1
+        run: ./tool/ci/install-flutter-windows.ps1 -Channel beta -Version $env:WINDOWS_FLUTTER_VERSION
       - name: Setup Flutter
         if: matrix.platform != 'windows' || matrix.arch != 'amd64'
         uses: subosito/flutter-action@v2
         with:
           channel: ${{ matrix.flutter-channel || 'stable' }}
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          flutter-version: ${{ matrix.platform == 'windows' && env.WINDOWS_FLUTTER_VERSION || env.FLUTTER_VERSION }}
           cache: ${{ env.BRANCH_CACHE }}
 
       - name: Setup Xcode
@@ -787,6 +788,10 @@ jobs:
         if: github.repository == 'wxcvm/FlClash' && matrix.platform == 'windows' && matrix.arch == 'amd64'
         shell: powershell
         run: |
+          $engine = 'build/windows/x64/runner/Release/flutter_windows.dll'
+          if ((Get-FileHash -LiteralPath $engine -Algorithm SHA256).Hash -ne 'C19FAED6BE77E28937359DF8548B8D4FE45487BCCFE3159D97E3E2BB1B9A41EF') {
+            throw 'Unexpected Windows engine. Verify the stale accessibility child fix (flutter/flutter#197435) before updating the pin.'
+          }
           $installers = @(Get-ChildItem -LiteralPath dist -File -Filter '*-windows-amd64-setup.exe')
           if ($installers.Count -ne 1) { throw 'Expected one Windows x64 installer' }
           tool/windows/test-preview-installer.ps1 -InstallerPath $installers[0].FullName

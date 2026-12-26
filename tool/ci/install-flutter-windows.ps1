@@ -1,8 +1,13 @@
+param(
+    [ValidateSet('stable', 'beta')][string]$Channel = 'stable',
+    [string]$Version = $env:FLUTTER_VERSION
+)
+
 $ErrorActionPreference = 'Stop'
 $mirror = 'https://storage.googleapis.com/flutter_infra_release/releases'
 $manifest = Invoke-RestMethod "$mirror/releases_windows.json"
-$archive = "stable/windows/flutter_windows_${env:FLUTTER_VERSION}-stable.zip"
-$sdk = @($manifest.releases | Where-Object { $_.archive -eq $archive -and $_.channel -eq 'stable' -and $_.version -eq $env:FLUTTER_VERSION })
+$archive = "$Channel/windows/flutter_windows_${Version}-$Channel.zip"
+$sdk = @($manifest.releases | Where-Object { $_.archive -eq $archive -and $_.channel -eq $Channel -and $_.version -eq $Version })
 if ($sdk.Count -ne 1 -or $sdk[0].sha256 -notmatch '^[0-9a-f]{64}$') { throw 'Pinned official SDK unavailable' }
 $zip = Join-Path $env:RUNNER_TEMP 'flclash-flutter.zip'
 $dir = Join-Path $env:RUNNER_TEMP 'flclash-flutter'

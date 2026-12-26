@@ -13,6 +13,17 @@ Hotfix releases (3.50.x) carry only cherry-picks listed in the SDK's `CHANGELOG.
 The SDK checkout carries the engine sources under `engine/src/flutter`, so an entry below that names an engine file can
 be checked against the new SDK with a plain `diff` of that file between the two checkouts.
 
+## Windows accessibility child enumeration
+
+The Windows SDK override in `build.yaml` carries [flutter/flutter#197435](https://github.com/flutter/flutter/pull/197435).
+In Flutter 3.50.3 and 3.50.4 a stale accessibility index can return no child. Windows UI Automation
+then crashes the host in `FlutterPlatformNodeDelegate::ChildAtIndex` while enumerating children.
+Use the complete Windows SDK, including its AOT toolchain, never a DLL from another engine build.
+Check the SHA-256 in the x64 installer smoke test against the official release engine when changing the pin.
+Remove the override once stable contains the null check in
+`engine/src/flutter/shell/platform/common/flutter_platform_node_delegate.cc` and the Windows package
+passes accessibility traversal during changing lists. Keep the other platforms on stable.
+
 ## Impeller disabled on Intel macOS release builds
 
 - **Bug:** two failures on Intel (x86_64) Macs under Impeller. On 3.47,

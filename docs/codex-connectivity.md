@@ -6,6 +6,17 @@ Codex may report reconnecting, stream disconnected before completion, connection
 
 ## Check the actual route
 
+On Windows, **Tools → Codex** sets the Chromium proxy flag, the CLI proxy variables and
+`NODE_USE_ENV_PROXY=1` for the launched process tree only. Recent desktop builds use this opt-in
+for the Node WebSocket agent serving the long-lived cloud connection. A working conversation is
+not evidence that this separate connection works. An existing desktop instance keeps its original
+environment: let active tasks finish, exit normally, then launch from Tools.
+
+Compare the local source ports of the desktop and CLI processes with FlClash's connections.
+Check the cloud backend, executor and conversation hosts separately. A WebSocket error for
+`hostKind=durable` before TLS differs from a `pong_timeout` on an established executor connection.
+Do not force a global connection reset to migrate an active task after a node change.
+
 1. Keep the current working FlClash and AdGuard configuration intact. Check the active mixed port in FlClash.
 2. In PowerShell, inspect proxy environment variables (do not share credentials or tokens):
 
